@@ -59,12 +59,15 @@ public partial class ServerLauncherWindow : Window
 		addSaved.Pressed += OnAddSaved;
 		Button removeSaved = new() { Text = "Remove Saved" };
 		removeSaved.Pressed += OnRemoveSaved;
-		Button setList = new() { Text = "Set List URL" };
-		setList.Pressed += OnSetListUrl;
+		Button addList = new() { Text = "Add List URL" };
+		addList.Pressed += OnAddListUrl;
+		Button manageLists = new() { Text = "Manage Lists" };
+		manageLists.Pressed += OnManageLists;
 		actions.AddChild(_refreshButton);
 		actions.AddChild(addSaved);
 		actions.AddChild(removeSaved);
-		actions.AddChild(setList);
+		actions.AddChild(addList);
+		actions.AddChild(manageLists);
 		root.AddChild(actions);
 
 		_serverList = new ItemList { CustomMinimumSize = new Vector2(580, 320), SizeFlagsVertical = Control.SizeFlags.ExpandFill };
@@ -182,19 +185,57 @@ public partial class ServerLauncherWindow : Window
 		dialog.PopupCentered();
 	}
 
-	private void OnSetListUrl()
+	private void OnAddListUrl()
 	{
-		AcceptDialog dialog = new() { Title = "Server List URL", OkButtonText = "Save" };
+		AcceptDialog dialog = new() { Title = "Add Server List URL", OkButtonText = "Add" };
 		VBoxContainer box = new();
-		LineEdit url = new() { PlaceholderText = "https://script.google.com/macros/s/.../exec", CustomMinimumSize = new(360, 0), Text = ServerListService.Url ?? "" };
-		box.AddChild(new Label { Text = "Paste your Apps Script web app URL. Leave blank to use the built-in list.", AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new(360, 0) });
+		LineEdit url = new() { PlaceholderText = "https://script.google.com/macros/s/.../exec", CustomMinimumSize = new(360, 0) };
+		box.AddChild(new Label { Text = "Paste an Apps Script web app URL (reads a Google Sheet). Servers from all added lists are merged.", AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new(360, 0) });
 		box.AddChild(url);
 		dialog.AddChild(box);
 		dialog.Confirmed += () =>
 		{
-			ServerListService.Url = string.IsNullOrWhiteSpace(url.Text) ? null : url.Text.Trim();
+			if (!string.IsNullOrWhiteSpace(url.Text))
+				ServerListService.Add(url.Text.Trim());
 			_ = Refresh(true, false);
 		};
+		AddChild(dialog);
+		dialog.PopupCentered();
+	}
+
+	private void OnManageLists()
+	{
+		AcceptDialog dialog = new() { Title = "Server Lists", OkButtonText = "Done" };
+		VBoxContainer box = new();
+		box.AddChild(new Label { Text = "Saved list URLs. Select one and Remove to delete it.", AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new(360, 0) });
+		ItemList list = new() { CustomMinimumSize = new(360, 160) };
+		foreach (string u in ServerListService.Urls) list.AddItem(u);
+		box.AddChild(list);
+		HBoxContainer row = new();
+		Button remove = new() { Text = "Remove Selected" };
+		remove.Pressed += () =>
+		{
+			int idx = (int)list.GetSelectedItems().FirstOrDefault();
+			if (idx >= 0 && idx < list.ItemCount)
+			{
+				string[] urls = ServerListService.Urls.ToArray();
+				if (idx < urls.Length) ServerListService.Remove(urls[idx]);
+				list.Clear();
+				foreach (string u in ServerListService.Urls) list.AddItem(u);
+				_ = Refresh(true, false);
+			}
+		};
+		Button clear = new() { Text = "Clear All" };
+		clear.Pressed += () =>
+		{
+			ServerListService.Clear();
+			list.Clear();
+			_ = Refresh(true, false);
+		};
+		row.AddChild(remove);
+		row.AddChild(clear);
+		box.AddChild(row);
+		dialog.AddChild(box);
 		AddChild(dialog);
 		dialog.PopupCentered();
 	}

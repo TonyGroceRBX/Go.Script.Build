@@ -10,7 +10,9 @@
 //   3. Extensions -> Apps Script, paste this file, save.
 //   4. Project Settings -> Script Properties -> add SPREADSHEET_ID (from the sheet URL).
 //   5. Deploy -> New deployment -> Web app -> Execute as: Me, Who has access: Anyone.
-//   6. Copy the /exec URL. In the launcher: "Set List URL" -> paste it.
+//   6. Copy the /exec URL. In the launcher: "Add List URL" -> paste it.
+//      (You can add several lists; servers from all of them are merged.)
+//      Manage/remove them under "Manage Lists".
 //
 // The launcher sends GET; this returns the array. No writes are exposed.
 

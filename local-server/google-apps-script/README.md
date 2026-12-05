@@ -39,11 +39,13 @@ This stores values in the spreadsheet's `PlayerData` tab, scoped to the server's
 A simple, owner-curated server list that shows up for everyone opening the launcher. Only you can edit the sheet; players only see the list.
 
 1. Create a Google Sheet, add a tab named **Servers**.
-2. Row 1 headers: `name | address | port | players | maxPlayers | map | genre`.
+2. Row 1 headers: `name | address | port | players | maxPlayers | map | genre`. A ready-to-fill template is in `servers.template.csv` (import it via **File → Import**, or copy the rows).
 3. Add one row per server (address = your public IP, port = your game port, e.g. `24221`).
 4. Open **Extensions → Apps Script**, replace the code with `ServerList.gs`, save.
 5. **Project Settings → Script Properties** → add `SPREADSHEET_ID` (the ID from the sheet URL).
 6. **Deploy → New deployment → Web app**: **Execute as** = your account, **Who has access** = **Anyone**. Copy the `/exec` URL.
-7. In the GoScriptBuild Launcher, click **Set List URL**, paste the `/exec` URL, and refresh the **Internet** tab.
+7. In the GoScriptBuild Launcher, click **Add List URL**, paste the `/exec` URL, and refresh the **Internet** tab.
+
+You can add **several** list URLs (e.g. one per community); servers from all of them are merged in the Internet tab. Use **Manage Lists** to remove or clear them. A sample of the JSON the script returns is in `servers.example.json`.
 
 When someone asks to be listed, you add their server row to the sheet yourself. The script only reads the sheet (no public writes), so nobody else can change the list. To take a server down, delete or blank its row.
