@@ -33,3 +33,17 @@ This stores values in the spreadsheet's `PlayerData` tab, scoped to the server's
 - The first account row gets user ID `1`; IDs are assigned from spreadsheet rows and should not be manually reordered or deleted.
 - The endpoint allows public register/login requests. Add abuse controls and account recovery before a public launch.
 - Current ENet gameplay transport is not encrypted. Passwords travel only over HTTPS, and the short-lived token is one-use, but gameplay packets and tokens are not protected against a network attacker. Do not treat this as production-grade account security until transport encryption is added.
+
+## Server list (Sheets + Apps Script)
+
+A simple, owner-curated server list that shows up for everyone opening the launcher. Only you can edit the sheet; players only see the list.
+
+1. Create a Google Sheet, add a tab named **Servers**.
+2. Row 1 headers: `name | address | port | players | maxPlayers | map | genre`.
+3. Add one row per server (address = your public IP, port = your game port, e.g. `24221`).
+4. Open **Extensions → Apps Script**, replace the code with `ServerList.gs`, save.
+5. **Project Settings → Script Properties** → add `SPREADSHEET_ID` (the ID from the sheet URL).
+6. **Deploy → New deployment → Web app**: **Execute as** = your account, **Who has access** = **Anyone**. Copy the `/exec` URL.
+7. In the GoScriptBuild Launcher, click **Set List URL**, paste the `/exec` URL, and refresh the **Internet** tab.
+
+When someone asks to be listed, you add their server row to the sheet yourself. The script only reads the sheet (no public writes), so nobody else can change the list. To take a server down, delete or blank its row.

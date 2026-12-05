@@ -43,7 +43,3 @@ Related to #
 ## Screenshots / video
 
 <!-- Required for visual changes. Provide screenshots or a short video demonstrating the changes. -->
-
-## AI/LLM use
-
-<!-- Describe AI use, or write "None" if not applicable -->

@@ -51,7 +51,17 @@ public sealed class LanServerDiscoveryHost : IDisposable
 	public static async Task<IReadOnlyList<LanServerInfo>> DiscoverPublicAsync(CancellationToken cancellationToken = default)
 	{
 		string endpoint = PublicDirectoryEndpoint ?? throw new InvalidOperationException("Set GSB_SERVER_DIRECTORY_URL to use the Internet server list.");
-		using HttpResponseMessage response = await DirectoryClient.GetAsync(endpoint + "/v1/servers", cancellationToken);
+		return await DiscoverFromUrlAsync(endpoint + "/v1/servers", cancellationToken);
+	}
+
+	/// <summary>
+	/// Fetches a server list from any URL that returns a JSON array of
+	/// {name,address,port,players,maxPlayers,map,genre}. Used for the
+	/// Google Sheets + Apps Script server list.
+	/// </summary>
+	public static async Task<IReadOnlyList<LanServerInfo>> DiscoverFromUrlAsync(string url, CancellationToken cancellationToken = default)
+	{
+		using HttpResponseMessage response = await DirectoryClient.GetAsync(url, cancellationToken);
 		response.EnsureSuccessStatusCode();
 		using JsonDocument document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken));
 		List<LanServerInfo> servers = [];

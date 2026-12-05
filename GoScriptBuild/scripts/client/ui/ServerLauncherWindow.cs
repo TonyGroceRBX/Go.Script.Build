@@ -59,9 +59,12 @@ public partial class ServerLauncherWindow : Window
 		addSaved.Pressed += OnAddSaved;
 		Button removeSaved = new() { Text = "Remove Saved" };
 		removeSaved.Pressed += OnRemoveSaved;
+		Button setList = new() { Text = "Set List URL" };
+		setList.Pressed += OnSetListUrl;
 		actions.AddChild(_refreshButton);
 		actions.AddChild(addSaved);
 		actions.AddChild(removeSaved);
+		actions.AddChild(setList);
 		root.AddChild(actions);
 
 		_serverList = new ItemList { CustomMinimumSize = new Vector2(580, 320), SizeFlagsVertical = Control.SizeFlags.ExpandFill };
@@ -111,7 +114,7 @@ public partial class ServerLauncherWindow : Window
 		try
 		{
 			_servers = internetMode
-				? await LanServerDiscoveryHost.DiscoverPublicAsync()
+				? await ServerListService.FetchAsync()
 				: await LanServerDiscoveryHost.DiscoverAsync();
 			_serverList.Clear();
 			foreach (LanServerInfo server in _servers)
@@ -174,6 +177,23 @@ public partial class ServerLauncherWindow : Window
 			if (string.IsNullOrWhiteSpace(address.Text)) return;
 			SavedServersService.Add(name.Text, address.Text, (int)port.Value);
 			_ = Refresh(false, true);
+		};
+		AddChild(dialog);
+		dialog.PopupCentered();
+	}
+
+	private void OnSetListUrl()
+	{
+		AcceptDialog dialog = new() { Title = "Server List URL", OkButtonText = "Save" };
+		VBoxContainer box = new();
+		LineEdit url = new() { PlaceholderText = "https://script.google.com/macros/s/.../exec", CustomMinimumSize = new(360, 0), Text = ServerListService.Url ?? "" };
+		box.AddChild(new Label { Text = "Paste your Apps Script web app URL. Leave blank to use the built-in list.", AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new(360, 0) });
+		box.AddChild(url);
+		dialog.AddChild(box);
+		dialog.Confirmed += () =>
+		{
+			ServerListService.Url = string.IsNullOrWhiteSpace(url.Text) ? null : url.Text.Trim();
+			_ = Refresh(true, false);
 		};
 		AddChild(dialog);
 		dialog.PopupCentered();
