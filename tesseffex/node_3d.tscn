@@ -1,0 +1,11 @@
+[gd_scene format=3 uid="uid://x6cwkfgaaek0"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_a202f"]
+uv1_triplanar = true
+stencil_flags = 2
+
+[node name="Node3D" type="Node3D" unique_id=1772018626]
+
+[node name="CSGBox3D" type="CSGBox3D" parent="." unique_id=1257393630]
+size = Vector3(8, 1, 8)
+material = SubResource("StandardMaterial3D_a202f")

@@ -1,0 +1,33 @@
+body {
+    font-family: 'Courier New', Courier, monospace;
+    background-color: #ccddff;
+}
+
+h4 {
+    margin: 0px;
+    margin-top: 4px;
+    margin-bottom: 16px;
+}
+
+p {
+    margin: 0px;
+}
+
+.center {
+    padding: 4px;
+
+    width: 400px;
+    height: 400px;
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
+
+    margin: auto;
+
+    /*border: 8px solid;*/
+    outline: 8px ridge;
+
+    background-color: white;
+}
