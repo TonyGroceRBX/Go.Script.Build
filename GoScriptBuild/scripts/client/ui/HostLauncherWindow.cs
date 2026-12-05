@@ -94,6 +94,15 @@ public partial class HostLauncherWindow : Window
 		start.Pressed += OnStart;
 		root.AddChild(start);
 
+		HBoxContainer saveRow = new();
+		Button save = new() { Text = "Save Server", CustomMinimumSize = new(0, 36), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+		save.Pressed += OnSave;
+		saveRow.AddChild(save);
+		Button copyIp = new() { Text = "Copy IP", CustomMinimumSize = new(0, 36), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+		copyIp.Pressed += OnCopyIp;
+		saveRow.AddChild(copyIp);
+		root.AddChild(saveRow);
+
 		_restart = new Button { Text = "Restart Saved Server", CustomMinimumSize = new(0, 36), Disabled = saved == null };
 		_restart.Pressed += OnRestartSaved;
 		root.AddChild(_restart);
@@ -148,27 +157,62 @@ public partial class HostLauncherWindow : Window
 			return;
 		}
 
-		string zipPath = "";
+		string zipPath = await PackWorld(projectFolder);
+		if (zipPath == null) return;
+
+		HostServerConfig config = CurrentConfig();
+		HostServerSave.Save(config, zipPath);
+		LaunchServer(zipPath, config);
+	}
+
+	private async void OnSave()
+	{
+		if (string.IsNullOrWhiteSpace(_worldPath.Text))
+		{
+			_status.Text = "Pick a world file first.";
+			return;
+		}
+		string projectFolder = Path.GetDirectoryName(_worldPath.Text) ?? "";
+		if (!File.Exists(Path.Join(projectFolder, "project.gsbproj")))
+		{
+			_status.Text = "That folder has no project.gsbproj.";
+			return;
+		}
+		string zipPath = await PackWorld(projectFolder);
+		if (zipPath == null) return;
+		HostServerSave.Save(CurrentConfig(), zipPath);
+		_restart.Disabled = false;
+		_status.Text = "Server saved. Use Restart Saved Server to launch it again.";
+	}
+
+	private async System.Threading.Tasks.Task<string?> PackWorld(string projectFolder)
+	{
 #if CREATOR
 		_status.Text = "Packing world...";
-		zipPath = Path.Join(Path.GetTempPath(), "gsb_host_" + new System.DateTimeOffset(System.DateTime.Now).Millisecond + ".zip");
+		string zipPath = Path.Join(Path.GetTempPath(), "gsb_host_" + new System.DateTimeOffset(System.DateTime.Now).Millisecond + ".zip");
 		try
 		{
 			await PackedFormat.PackProjectToFile(projectFolder, zipPath, null);
+			return zipPath;
 		}
 		catch (System.Exception ex)
 		{
 			GSB.PrintErr("Host pack failed: ", ex);
 			_status.Text = "Failed to pack world.";
-			return;
+			return null;
 		}
 #else
 		_status.Text = "Hosting requires the Creator build.";
-		return;
+		return null;
 #endif
-		HostServerConfig config = CurrentConfig();
-		HostServerSave.Save(config, zipPath);
-		LaunchServer(zipPath, config);
+	}
+
+	private void OnCopyIp()
+	{
+		string[] ips = LanServerDiscoveryHost.GetLocalIPv4Addresses();
+		string ip = ips.Length > 0 ? ips[0] : "127.0.0.1";
+		DisplayServer.ClipboardSet($"{ip}:{_port.Value}");
+		_status.Text = $"Copied {ip}:{_port.Value}";
 	}
 
 	private void OnRestartSaved()

@@ -4,6 +4,7 @@
 
 using Godot;
 using GoScriptBuild.Client.Settings;
+using GoScriptBuild.Networking;
 using System.Linq;
 
 namespace GoScriptBuild.Client.UI;
@@ -122,12 +123,57 @@ public sealed partial class UIMenuSettings : UIMenuViewBase
 			child.QueueFree();
 		}
 
+		if (key == "server")
+		{
+			_viewContainer.AddChild(BuildServerPage());
+			return;
+		}
+
 		SettingsSectionPage page = new()
 		{
 			SectionKey = key
 		};
 
 		_viewContainer.AddChild(page);
+	}
+
+	private Control BuildServerPage()
+	{
+		VBoxContainer page = new() { CustomMinimumSize = new Vector2(0, 0) };
+		page.AddChild(new Label { Text = "Server", CustomMinimumSize = new Vector2(0, 30) });
+		page.AddChild(new HSeparator());
+
+		var net = CoreUIRoot.Singleton.Root.Network;
+		string port = (net?.CurrentPort ?? 24221).ToString();
+		string connected = net?.ConnectedAddress ?? "";
+
+		string info;
+		string copyText;
+		if (!string.IsNullOrEmpty(connected))
+		{
+			info = $"Connected to server:\n{connected}:{port}";
+			copyText = $"{connected}:{port}";
+		}
+		else
+		{
+			string[] ips = LanServerDiscoveryHost.GetLocalIPv4Addresses();
+			string list = ips.Length > 0 ? string.Join("\n", ips) : "127.0.0.1";
+			info = $"This server's address (share with players):\n{list}\n\nPort: {port}";
+			copyText = (ips.Length > 0 ? ips[0] : "127.0.0.1") + ":" + port;
+		}
+
+		page.AddChild(new Label
+		{
+			Text = info,
+			AutowrapMode = TextServer.AutowrapMode.WordSmart,
+			CustomMinimumSize = new Vector2(0, 60)
+		});
+
+		Button copy = new() { Text = "Copy Address", CustomMinimumSize = new Vector2(0, 36) };
+		copy.Pressed += () => DisplayServer.ClipboardSet(copyText);
+		page.AddChild(copy);
+
+		return page;
 	}
 
 	private void UpdateCategoryButtons()

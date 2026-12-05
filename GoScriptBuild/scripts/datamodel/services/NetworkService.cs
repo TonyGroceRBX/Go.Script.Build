@@ -46,6 +46,12 @@ public sealed partial class NetworkService : Instance
 	private const float LoadProgressIntervalSec = 5;
 	private const int NetObjDispatchTimeoutMs = 10000; // Time wait before NetObj dispatch is dropped
 
+	/// <summary>The port this server/client is using (set by CreateServer/CreateClient).</summary>
+	public int CurrentPort { get; private set; } = 24221;
+
+	/// <summary>For a client, the address of the server it connected to; null when hosting.</summary>
+	public string? ConnectedAddress { get; private set; }
+
 	// TODO: Narrow this down
 	private const int MaxBroadcastPacketPerSec = 100;
 
@@ -412,6 +418,7 @@ public sealed partial class NetworkService : Instance
 
 	public void CreateServer(int port = 24221)
 	{
+		CurrentPort = port;
 		Engine.MaxPhysicsStepsPerFrame = MaxServerPhysicsSteps;
 		SetupNetwork();
 		RuntimeHelpers.RunClassConstructor(typeof(PropSyncRegistry).TypeHandle);
@@ -482,6 +489,8 @@ public sealed partial class NetworkService : Instance
 
 	public async void CreateClient(string address, int port = 24221)
 	{
+		CurrentPort = port;
+		ConnectedAddress = address;
 		SetupNetwork();
 
 		NetInstance = new();

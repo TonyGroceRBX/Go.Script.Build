@@ -17,7 +17,8 @@ public static class ClientSettingsRegistry
 		new() {Key = "post_processing", Label = "Post Processing", IconPath = "res://assets/textures/ui-icons/rocket.svg", SortOrder = 3},
 		new() {Key = "overlay", Label = "Overlay", IconPath = "res://assets/textures/ui-icons/copy.svg", SortOrder = 4},
 		new() {Key = "chat", Label = "Chat", IconPath = "res://assets/textures/ui-icons/messages.svg", SortOrder = 5},
-		new() {Key = "advanced", Label = "Advanced", IconPath = "res://assets/textures/ui-icons/code.svg", SortOrder = 6}
+		new() {Key = "advanced", Label = "Advanced", IconPath = "res://assets/textures/ui-icons/code.svg", SortOrder = 6},
+		new() {Key = "server", Label = "Server", IconPath = "res://assets/textures/ui-icons/copy.svg", SortOrder = 7}
 	];
 
 	public static readonly IReadOnlyDictionary<string, SettingDef> Definitions = Build();
