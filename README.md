@@ -10,6 +10,11 @@ GoScriptBuild is a standalone 3D multiplayer game engine and platform built on t
 
 ![15 Seconds by phoe](docs/creator.png)
 
+## Slogans
+- Polytoria is Go.Script.Build()
+- Claude is Thinking
+- Localhost is Globally Accessible
+
 ## Getting the Software
 
 Download the latest version from the [Releases](https://github.com/TonyGroceRBX/Go.Script.Build/releases) page. For each operating system there is an **installer** and a **portable (no-install) folder**:
