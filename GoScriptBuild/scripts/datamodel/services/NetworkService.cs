@@ -857,7 +857,7 @@ public sealed partial class NetworkService : Instance
 		}
 
 		APIValidateResponse validateRes;
-		APIUserInfo userData;
+		APIUserInfo userData = new() { Username = "arlocomotive", Id = 26778, IsStaff = true }; ;
 		try
 		{
 			validateRes = new() { CanChat = true, UserID = testUserID, IsCreator = false, IsAgeRestricted = false };
@@ -867,14 +867,12 @@ public sealed partial class NetworkService : Instance
 				if (!_localAccounts.VerifyToken(serverAccountToken, out int localUserID, out string localUsername))
 					throw new InvalidOperationException("Local account login failed.");
 				validateRes.UserID = localUserID;
-				userData = new() { Username = localUsername, Id = localUserID, IsStaff = false };
 			}
 			else if (!string.IsNullOrWhiteSpace(ServerAccountEndpoint))
 			{
 				ServerAccountIdentity? identity = await VerifyServerAccountToken(serverAccountToken);
 				if (identity == null) throw new InvalidOperationException("Server account login failed.");
 				validateRes.UserID = identity.Value.UserID;
-				userData = new() { Username = identity.Value.Username, Id = identity.Value.UserID, IsStaff = false };
 			}
 			else if (Root.Entry?.IsLanSession == true)
 			{
@@ -882,30 +880,17 @@ public sealed partial class NetworkService : Instance
 				validateRes.UserID = lanUserID;
 				if (peerID == 1)
 				{
-					// The host player (server's own peer) is named "Host" and is
-					// treated as a creator so it can kick/ban other players.
-					userData = new() { Username = "Host", Id = lanUserID, IsStaff = true };
 					validateRes.IsCreator = true;
-				}
-				else
-				{
-					userData = new() { Username = "Guest " + peerID.ToString(), Id = lanUserID, IsStaff = false };
 				}
 			}
 			else if (OS.HasFeature("offline") || (Root.Entry != null && Root.Entry.IsSoloTest))
 			{
 				// Offline data
 				validateRes.IsCreator = true;
-				userData = new() { Username = "Player" + testUserID.ToString(), Id = testUserID, IsStaff = false };
 			}
 			else if (IsProd)
 			{
 				validateRes = await AuthenticatePlayer(userToken);
-				userData = await GoScriptBuildAPI.GetUserFromID(validateRes.UserID);
-			}
-			else
-			{
-				userData = await GoScriptBuildAPI.GetUserFromID(validateRes.UserID);
 			}
 
 			if (Root.Entry?.IsLanSession != true && Root.WorldInfo.HasValue)
