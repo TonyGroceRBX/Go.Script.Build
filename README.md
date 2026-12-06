@@ -12,11 +12,11 @@ GoScriptBuild is a standalone 3D multiplayer game engine and platform built on t
 
 ## Getting the Software
 
-Download the latest version from the [Releases](https://github.com/TonyGroceRBX/Go.Script.Build/releases) page. For each operating system there is an **installer** and a **portable (no-install) folder**:
+Download the latest version from the [Releases](https://github.com/TonyGroceRBX/Go.Script.Build/releases) page. For each operating system there is a **portable (no-install) folder**:
 
-- **Windows:** run the `.msi` installer, or unzip the portable folder and run the binary.
-- **macOS:** run the installer `.command`, or unzip the portable folder and open the `.app`.
-- **Linux:** run `bash install.sh`, or unzip the portable folder and run the binary directly.
+- **Windows:** unzip the portable folder and run the binary.
+- **macOS:** unzip the portable folder and open the `.app`.
+- **Linux:** unzip the portable folder and run the binary directly.
 
 ### Apps
 - **GoScriptBuild** — play games.
