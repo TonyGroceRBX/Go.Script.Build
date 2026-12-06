@@ -86,7 +86,7 @@
 
 	<!-- Build Target Configurations -->
 	<PropertyGroup>
-		<IsCreator>true</IsCreator>
+		<IsCreator>false</IsCreator>
 		<IsMobile>false</IsMobile>
 		<IsCreator Condition="'$(PT_BUILD_TARGET)' == 'CREATOR'">true</IsCreator>
 		<IsMobile Condition="'$(PT_BUILD_TARGET)' == 'MOBILE'">true</IsMobile>
