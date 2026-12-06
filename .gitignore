@@ -25,3 +25,6 @@ Thumbs.db
 
 # AI tool config (not part of the project)
 .kilo/
+
+# EOSG credentials (paste your Epic Developer Portal keys here)
+eos_config.cfg
