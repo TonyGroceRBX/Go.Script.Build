@@ -2,7 +2,8 @@
 	<PropertyGroup>
 		<TargetFramework>net10.0</TargetFramework>
 		<Nullable>enable</Nullable>
-		<PublishAot>true</PublishAot>
+		<PublishAot Condition="'$(GodotTargetPlatform)' == 'android' Or '$(GodotTargetPlatform)' == 'ios'">true</PublishAot>
+		<PublishAot Condition="'$(GodotTargetPlatform)' != 'android' And '$(GodotTargetPlatform)' != 'ios'">false</PublishAot>
 		<EnableDynamicLoading>true</EnableDynamicLoading>
 		<InvariantGlobalization>true</InvariantGlobalization>
 		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
@@ -114,7 +115,7 @@
 		<DebugSymbols>True</DebugSymbols>
 	</PropertyGroup>
 
-	<!-- Strip out Creator -->
+	<!-- Creator code included only for Creator builds -->
 	<ItemGroup Condition="'$(IsCreator)' != 'true'">
 		<Compile Remove="scripts/creator/**/*.cs" />
 		<Compile Remove="scripts/datamodel/creator/**/*.cs" />
