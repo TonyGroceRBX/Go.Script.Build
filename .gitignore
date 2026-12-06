@@ -6,6 +6,7 @@ obj/
 *.user
 *.suo
 *.DotSettings.user
+*.uid
 
 # Release artifacts (attached to GitHub Releases, not committed)
 release/

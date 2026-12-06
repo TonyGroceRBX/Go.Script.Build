@@ -32,6 +32,17 @@ public partial class EOSNetworkManager : Node
 	private Node? _wrapper;
 	private bool _platformReady = false;
 
+	// TaskCompletionSource for bridging GDScript signals to C# Tasks
+	private TaskCompletionSource<bool>? _initTcs;
+	private TaskCompletionSource<bool>? _loginTcs;
+	private TaskCompletionSource<bool>? _createLobbyTcs;
+	private TaskCompletionSource<bool>? _findLobbiesTcs;
+	private TaskCompletionSource<bool>? _joinLobbyTcs;
+	private TaskCompletionSource<bool>? _leaveLobbyTcs;
+	private TaskCompletionSource<bool>? _initP2PTcs;
+	private TaskCompletionSource<bool>? _connectPeerTcs;
+	private Godot.Collections.Array? _pendingLobbies;
+
 	public override void _Ready()
 	{
 		var tree = GetTree();
@@ -52,7 +63,7 @@ public partial class EOSNetworkManager : Node
 		}
 		else
 		{
-			// Connect GDScript signals to C# signals
+			// Connect GDScript signals to C# handlers
 			_wrapper.Connect("platform_ready", Callable.From(OnPlatformReady));
 			_wrapper.Connect("login_succeeded", Callable.From<string>(OnLoginSucceeded));
 			_wrapper.Connect("login_failed", Callable.From<long>(OnLoginFailed));
@@ -90,11 +101,15 @@ public partial class EOSNetworkManager : Node
 	public async Task<bool> InitializeEOSAsync(bool isServer = false)
 	{
 		if (_wrapper == null) return false;
-		var callable = _wrapper.GetCallable("initialize_eos_async");
-		var task = callable.CallAsync(isServer);
-		var result = await task;
-		_platformReady = result.AsBool();
-		return _platformReady;
+
+		_initTcs = new TaskCompletionSource<bool>();
+		_wrapper.Call("initialize_eos_async", isServer);
+
+		// Timeout after 30 seconds
+		using var cts = new System.Threading.CancellationTokenSource(30000);
+		cts.Token.Register(() => _initTcs?.TrySetCanceled());
+
+		return await _initTcs.Task;
 	}
 
 	/// <summary>
@@ -103,10 +118,14 @@ public partial class EOSNetworkManager : Node
 	public async Task<bool> LoginDeviceIdAsync(string displayName = "Player")
 	{
 		if (_wrapper == null) return false;
-		var callable = _wrapper.GetCallable("login_device_id_async");
-		var task = callable.CallAsync(displayName);
-		var result = await task;
-		return result.AsBool();
+
+		_loginTcs = new TaskCompletionSource<bool>();
+		_wrapper.Call("login_device_id_async", displayName);
+
+		using var cts = new System.Threading.CancellationTokenSource(30000);
+		cts.Token.Register(() => _loginTcs?.TrySetCanceled());
+
+		return await _loginTcs.Task;
 	}
 
 	/// <summary>
@@ -115,10 +134,14 @@ public partial class EOSNetworkManager : Node
 	public async Task<bool> CreateLobbyAsync(string serverName, string mapName, string genre, int maxPlayers = 16)
 	{
 		if (_wrapper == null) return false;
-		var callable = _wrapper.GetCallable("create_lobby_async");
-		var task = callable.CallAsync(serverName, mapName, genre, maxPlayers);
-		var result = await task;
-		return result.AsBool();
+
+		_createLobbyTcs = new TaskCompletionSource<bool>();
+		_wrapper.Call("create_lobby_async", serverName, mapName, genre, maxPlayers);
+
+		using var cts = new System.Threading.CancellationTokenSource(30000);
+		cts.Token.Register(() => _createLobbyTcs?.TrySetCanceled());
+
+		return await _createLobbyTcs.Task;
 	}
 
 	/// <summary>
@@ -129,25 +152,32 @@ public partial class EOSNetworkManager : Node
 		var lobbies = new List<LobbyInfo>();
 		if (_wrapper == null) return lobbies;
 
-		var callable = _wrapper.GetCallable("find_lobbies_async");
-		var task = callable.CallAsync(maxResults);
-		var result = await task;
-		var array = result.AsGodotArray();
+		_findLobbiesTcs = new TaskCompletionSource<bool>();
+		_pendingLobbies = new Godot.Collections.Array();
+		_wrapper.Call("find_lobbies_async", maxResults);
 
-		foreach (Variant v in array)
+		using var cts = new System.Threading.CancellationTokenSource(30000);
+		cts.Token.Register(() => _findLobbiesTcs?.TrySetCanceled());
+
+		await _findLobbiesTcs.Task;
+
+		if (_pendingLobbies != null)
 		{
-			var dict = v.AsGodotDictionary();
-			lobbies.Add(new LobbyInfo
+			foreach (Variant v in _pendingLobbies)
 			{
-				LobbyId = dict.Get("lobby_id", "").AsString(),
-				OwnerUserId = dict.Get("owner_user_id", "").AsString(),
-				ServerName = dict.Get("server_name", "Unknown").AsString(),
-				MapName = dict.Get("map_name", "Unknown").AsString(),
-				Genre = dict.Get("genre", "Unknown").AsString(),
-				PlayerCount = (int)dict.Get("player_count", 0).AsInt64(),
-				MaxPlayers = (int)dict.Get("max_players", 16).AsInt64(),
-				HasSlot = (bool)dict.Get("has_slot", false).AsBool(),
-			});
+				var dict = v.AsGodotDictionary();
+				lobbies.Add(new LobbyInfo
+				{
+					LobbyId = dict["lobby_id"].AsString(),
+					OwnerUserId = dict["owner_user_id"].AsString(),
+					ServerName = dict["server_name"].AsString(),
+					MapName = dict["map_name"].AsString(),
+					Genre = dict["genre"].AsString(),
+					PlayerCount = (int)dict["player_count"].AsInt64(),
+					MaxPlayers = (int)dict["max_players"].AsInt64(),
+				});
+			}
+			_pendingLobbies = null;
 		}
 
 		return lobbies;
@@ -159,10 +189,14 @@ public partial class EOSNetworkManager : Node
 	public async Task<bool> JoinLobbyAsync(string lobbyId)
 	{
 		if (_wrapper == null) return false;
-		var callable = _wrapper.GetCallable("join_lobby_async");
-		var task = callable.CallAsync(lobbyId);
-		var result = await task;
-		return result.AsBool();
+
+		_joinLobbyTcs = new TaskCompletionSource<bool>();
+		_wrapper.Call("join_lobby_async", lobbyId);
+
+		using var cts = new System.Threading.CancellationTokenSource(30000);
+		cts.Token.Register(() => _joinLobbyTcs?.TrySetCanceled());
+
+		return await _joinLobbyTcs.Task;
 	}
 
 	/// <summary>
@@ -171,10 +205,14 @@ public partial class EOSNetworkManager : Node
 	public async Task<bool> LeaveLobbyAsync()
 	{
 		if (_wrapper == null) return true;
-		var callable = _wrapper.GetCallable("leave_lobby_async");
-		var task = callable.CallAsync();
-		var result = await task;
-		return result.AsBool();
+
+		_leaveLobbyTcs = new TaskCompletionSource<bool>();
+		_wrapper.Call("leave_lobby_async");
+
+		using var cts = new System.Threading.CancellationTokenSource(30000);
+		cts.Token.Register(() => _leaveLobbyTcs?.TrySetCanceled());
+
+		return await _leaveLobbyTcs.Task;
 	}
 
 	/// <summary>
@@ -184,10 +222,14 @@ public partial class EOSNetworkManager : Node
 	public async Task<bool> InitializeP2PAsync(bool isServer)
 	{
 		if (_wrapper == null) return false;
-		var callable = _wrapper.GetCallable("initialize_p2p_async");
-		var task = callable.CallAsync(isServer);
-		var result = await task;
-		return result.AsBool();
+
+		_initP2PTcs = new TaskCompletionSource<bool>();
+		_wrapper.Call("initialize_p2p_async", isServer);
+
+		using var cts = new System.Threading.CancellationTokenSource(30000);
+		cts.Token.Register(() => _initP2PTcs?.TrySetCanceled());
+
+		return await _initP2PTcs.Task;
 	}
 
 	/// <summary>
@@ -196,10 +238,14 @@ public partial class EOSNetworkManager : Node
 	public async Task<bool> ConnectPeerAsync(string remoteUserId)
 	{
 		if (_wrapper == null) return false;
-		var callable = _wrapper.GetCallable("connect_peer_async");
-		var task = callable.CallAsync(remoteUserId);
-		var result = await task;
-		return result.AsBool();
+
+		_connectPeerTcs = new TaskCompletionSource<bool>();
+		_wrapper.Call("connect_peer_async", remoteUserId);
+
+		using var cts = new System.Threading.CancellationTokenSource(30000);
+		cts.Token.Register(() => _connectPeerTcs?.TrySetCanceled());
+
+		return await _connectPeerTcs.Task;
 	}
 
 	/// <summary>
@@ -228,11 +274,9 @@ public partial class EOSNetworkManager : Node
 	public async Task<bool> ShutdownAsync()
 	{
 		if (_wrapper == null) return true;
-		var callable = _wrapper.GetCallable("shutdown_async");
-		var task = callable.CallAsync();
-		var result = await task;
+		var result = await LeaveLobbyAsync();
 		_platformReady = false;
-		return result.AsBool();
+		return result;
 	}
 
 	// ---- Signal handlers ----
@@ -240,6 +284,8 @@ public partial class EOSNetworkManager : Node
 	private void OnPlatformReady()
 	{
 		_platformReady = true;
+		_initTcs?.TrySetResult(true);
+		_initTcs = null;
 		EmitSignal(SignalName.PlatformReady);
 		GD.Print("EOSNetworkManager: Platform ready signal received");
 	}
@@ -247,36 +293,49 @@ public partial class EOSNetworkManager : Node
 	private void OnLoginSucceeded(string productUserId)
 	{
 		GD.Print($"EOSNetworkManager: Login succeeded: {productUserId}");
+		_loginTcs?.TrySetResult(true);
+		_loginTcs = null;
 		EmitSignal(SignalName.LoginSucceeded, productUserId);
 	}
 
 	private void OnLoginFailed(long resultCode)
 	{
 		GD.PushError($"EOSNetworkManager: Login failed: {resultCode}");
+		_loginTcs?.TrySetResult(false);
+		_loginTcs = null;
 		EmitSignal(SignalName.LoginFailed, resultCode);
 	}
 
 	private void OnLobbyCreated(string lobbyId)
 	{
 		GD.Print($"EOSNetworkManager: Lobby created: {lobbyId}");
+		_createLobbyTcs?.TrySetResult(true);
+		_createLobbyTcs = null;
 		EmitSignal(SignalName.LobbyCreated, lobbyId);
 	}
 
 	private void OnLobbyJoined(string lobbyId)
 	{
 		GD.Print($"EOSNetworkManager: Lobby joined: {lobbyId}");
+		_joinLobbyTcs?.TrySetResult(true);
+		_joinLobbyTcs = null;
 		EmitSignal(SignalName.LobbyJoined, lobbyId);
 	}
 
 	private void OnLobbyListUpdated(Godot.Collections.Array lobbies)
 	{
 		GD.Print($"EOSNetworkManager: Lobby list updated: {lobbies.Count} lobbies");
+		_pendingLobbies = lobbies;
+		_findLobbiesTcs?.TrySetResult(true);
+		_findLobbiesTcs = null;
 		EmitSignal(SignalName.LobbyListUpdated, lobbies);
 	}
 
 	private void OnP2PConnected(string remoteUserId)
 	{
 		GD.Print($"EOSNetworkManager: P2P connected: {remoteUserId}");
+		_connectPeerTcs?.TrySetResult(true);
+		_connectPeerTcs = null;
 		EmitSignal(SignalName.P2PConnectionEstablished, remoteUserId);
 	}
 
