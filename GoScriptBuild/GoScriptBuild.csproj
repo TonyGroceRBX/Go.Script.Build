@@ -115,11 +115,11 @@
 		<DebugSymbols>True</DebugSymbols>
 	</PropertyGroup>
 
-	<!-- Creator code included only for Creator builds -->
-	<ItemGroup Condition="'$(IsCreator)' != 'true'">
+	<!-- Creator code always included (Creator features work in all builds) -->
+	<!-- ItemGroup Condition="'$(IsCreator)' != 'true'">
 		<Compile Remove="scripts/creator/**/*.cs" />
 		<Compile Remove="scripts/datamodel/creator/**/*.cs" />
-	</ItemGroup>
+	</ItemGroup -->
 
 	<!-- Strip out Mobile -->
 	<ItemGroup Condition="'$(IsMobile)' != 'true'">
@@ -142,7 +142,7 @@
 	</ItemGroup>
 
 	<!-- CREATOR Constant -->
-	<PropertyGroup Condition="'$(IsCreator)' == 'true'">
+	<PropertyGroup Condition="'$(PT_BUILD_TARGET)' == 'CREATOR'">
 		<DefineConstants>$(DefineConstants);CREATOR</DefineConstants>
 	</PropertyGroup>
 
