@@ -34,7 +34,8 @@ public partial class EOSNetworkManager : Node
 	[Signal] public delegate void VoiceParticipantJoinedEventHandler(string userId);
 	[Signal] public delegate void VoiceParticipantLeftEventHandler(string userId);
 
-	private Label? _micHud;
+	private ColorRect? _micBarFill;
+	private ColorRect? _micBarBg;
 	private AudioStreamPlayer? _micPlayer;
 	private AudioEffectCapture? _micCapture;
 	private Node? _wrapper;
@@ -133,12 +134,13 @@ public partial class EOSNetworkManager : Node
 		AddChild(_micPlayer);
 		_micPlayer.Play();
 
-		// Corner HUD mic indicator
-		var canvas = new CanvasLayer();
-		_micHud = new Label { Text = "[MIC muted]", MouseFilter = Control.MouseFilterEnum.Ignore };
-		_micHud.Position = new Vector2(16, 16);
-		canvas.AddChild(_micHud);
-		AddChild(canvas);
+		// Corner HUD mic indicator (visual green level bar)
+		var micCanvas = new CanvasLayer();
+		_micBarBg = new ColorRect { Color = new Color(0.2f, 0.2f, 0.2f, 0.5f), Size = new Vector2(60, 8), Position = new Vector2(16, 16) };
+		_micBarFill = new ColorRect { Color = new Color(0.2f, 0.8f, 0.2f, 0.9f), Size = new Vector2(0, 8), Position = new Vector2(16, 16) };
+		micCanvas.AddChild(_micBarBg);
+		micCanvas.AddChild(_micBarFill);
+		AddChild(micCanvas);
 	}
 
 	public override void _Process(double delta)
@@ -176,9 +178,10 @@ public partial class EOSNetworkManager : Node
 				RpcId(1, nameof(ReportVoiceLevel), LocalPlayerName, 0);
 			}
 		}
-		if (_micHud != null)
+		if (_micBarFill != null)
 		{
-			_micHud.Text = IsSpeaking ? $"[MIC {MicLevelDots()}]" : "[MIC muted]";
+			_micBarFill.Size = new Vector2(60f * CurrentMicLevel, 8f);
+			_micBarFill.Visible = CurrentMicLevel > 0.01f;
 		}
 	}
 

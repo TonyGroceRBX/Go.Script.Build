@@ -5078,27 +5078,27 @@ shape = SubResource("CapsuleShape3D_ltuxp")
 
 [node name="Head" type="MeshInstance3D" parent="Character/Poly/Skeleton3D/O_Head" unique_id=1883675003]
 mesh = ExtResource("1_2unpt")
-transform = Transform3D(2.75, 0, 0, 0, 2.75, 0, 0, 0, 2.75, 0, 0, 0)
+transform = Transform3D(2.75, 0, 0, 0, 2.75, 0, 0, 0, 2.75, 0, -4.92525, 0)
 
 [node name="LeftArm" type="MeshInstance3D" parent="Character/Poly/Skeleton3D/O_UpperArm_L" unique_id=1365283376]
 mesh = ExtResource("2_0wxqo")
-transform = Transform3D(2.75, 0, 0, 0, 2.75, 0, 0, 0, 2.75, 0, 0, 0)
+transform = Transform3D(2.75, 0, 0, 0, 2.75, 0, 0, 0, 2.75, 1.54, -3.35775, 0)
 
 [node name="LeftLeg" type="MeshInstance3D" parent="Character/Poly/Skeleton3D/O_UpperLeg_L" unique_id=1726234152]
 mesh = ExtResource("3_bh3ai")
-transform = Transform3D(2.75, 0, 0, 0, 2.75, 0, 0, 0, 2.75, 0, 0, 0)
+transform = Transform3D(2.75, 0, 0, 0, 2.75, 0, 0, 0, 2.75, 0.5225, -1.0725, 0)
 
 [node name="RightArm" type="MeshInstance3D" parent="Character/Poly/Skeleton3D/O_UpperArm_R" unique_id=359062912]
 mesh = ExtResource("4_onddc")
-transform = Transform3D(2.75, 0, 0, 0, 2.75, 0, 0, 0, 2.75, 0, 0, 0)
+transform = Transform3D(2.75, 0, 0, 0, 2.75, 0, 0, 0, 2.75, -1.54, -3.35775, 0)
 
 [node name="RightLeg" type="MeshInstance3D" parent="Character/Poly/Skeleton3D/O_UpperLeg_R" unique_id=32095518]
 mesh = ExtResource("5_b75bp")
-transform = Transform3D(2.75, 0, 0, 0, 2.75, 0, 0, 0, 2.75, 0, 0, 0)
+transform = Transform3D(2.75, 0, 0, 0, 2.75, 0, 0, 0, 2.75, -0.5225, -1.0725, 0)
 
 [node name="Torso" type="MeshInstance3D" parent="Character/Poly/Skeleton3D/O_UpperTorso" unique_id=963869532]
 mesh = ExtResource("6_0vr36")
-transform = Transform3D(2.75, 0, 0, 0, 2.75, 0, 0, 0, 2.75, 0, 0, 0)
+transform = Transform3D(2.75, 0, 0, 0, 2.75, 0, 0, 0, 2.75, 0, -3.2175, 0)
 
 [node name="AnimationPlayer" type="AnimationPlayer" parent="Character" unique_id=989824973]
 libraries/ = SubResource("AnimationLibrary_2unpt")

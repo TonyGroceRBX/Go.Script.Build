@@ -282,12 +282,12 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 		Skeleton = GDNode.GetNode<Skeleton3D>("Character/Poly/Skeleton3D");
 		Skeleton.ShowRestOnly = false;
 		_ragdollBoneSim = GDNode.GetNode<PhysicalBoneSimulator3D>("Character/Poly/Skeleton3D/RagdollBone");
-		HeadMeshInstance = GDNode.GetNode<MeshInstance3D>("Character/Poly/Skeleton3D/Head");
-		TorsoMeshInstance = GDNode.GetNode<MeshInstance3D>("Character/Poly/Skeleton3D/Torso");
-		LeftArmMeshInstance = GDNode.GetNode<MeshInstance3D>("Character/Poly/Skeleton3D/LeftArm");
-		RightArmMeshInstance = GDNode.GetNode<MeshInstance3D>("Character/Poly/Skeleton3D/RightArm");
-		LeftLegMeshInstance = GDNode.GetNode<MeshInstance3D>("Character/Poly/Skeleton3D/LeftLeg");
-		RightLegMeshInstance = GDNode.GetNode<MeshInstance3D>("Character/Poly/Skeleton3D/RightLeg");
+		HeadMeshInstance = GDNode.GetNodeOrNull<MeshInstance3D>("Character/Poly/Skeleton3D/O_Head/Head");
+		TorsoMeshInstance = GDNode.GetNodeOrNull<MeshInstance3D>("Character/Poly/Skeleton3D/O_UpperTorso/Torso");
+		LeftArmMeshInstance = GDNode.GetNodeOrNull<MeshInstance3D>("Character/Poly/Skeleton3D/O_UpperArm_L/LeftArm");
+		RightArmMeshInstance = GDNode.GetNodeOrNull<MeshInstance3D>("Character/Poly/Skeleton3D/O_UpperArm_R/RightArm");
+		LeftLegMeshInstance = GDNode.GetNodeOrNull<MeshInstance3D>("Character/Poly/Skeleton3D/O_UpperLeg_L/LeftLeg");
+		RightLegMeshInstance = GDNode.GetNodeOrNull<MeshInstance3D>("Character/Poly/Skeleton3D/O_UpperLeg_R/RightLeg");
 		Pivot = GDNode.GetNode<Node3D>("Character/Poly");
 
 		LeftHandPivot = GDNode.GetNodeOrNull<Node3D>("Character/Poly/Skeleton3D/LeftHandPivot");
@@ -325,12 +325,12 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 
 		Pivot.Scale = NodeSize;
 
-		HeadMeshInstance.MaterialOverride = _headMat;
-		TorsoMeshInstance.MaterialOverride = _torsoMat;
-		LeftArmMeshInstance.MaterialOverride = _leftArmMat;
-		RightArmMeshInstance.MaterialOverride = _rightArmMat;
-		LeftLegMeshInstance.MaterialOverride = _leftLegMat;
-		RightLegMeshInstance.MaterialOverride = _rightLegMat;
+		if (HeadMeshInstance != null) HeadMeshInstance.MaterialOverride = _headMat;
+		if (TorsoMeshInstance != null) TorsoMeshInstance.MaterialOverride = _torsoMat;
+		if (LeftArmMeshInstance != null) LeftArmMeshInstance.MaterialOverride = _leftArmMat;
+		if (RightArmMeshInstance != null) RightArmMeshInstance.MaterialOverride = _rightArmMat;
+		if (LeftLegMeshInstance != null) LeftLegMeshInstance.MaterialOverride = _leftLegMat;
+		if (RightLegMeshInstance != null) RightLegMeshInstance.MaterialOverride = _rightLegMat;
 
 		AnimTree = GDNode.GetNode<AnimationTree>("AnimationTree");
 		AnimTree.Active = true;
@@ -645,7 +645,28 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 
 	private static void ApplyBodyPart(Node source, MeshInstance3D target, string sourceName)
 	{
-		if (source.GetNodeOrNull($"Poly/Skeleton3D/{sourceName}") is MeshInstance3D m3d)
+		MeshInstance3D m3d = null;
+
+		// Try new path (mesh nested under BoneAttachment3D, e.g. Poly/Skeleton3D/O_Head/Head)
+		var boneAttachMap = new Dictionary<string, string>
+		{
+			{"Head", "O_Head"},
+			{"Torso", "O_UpperTorso"},
+			{"LeftArm", "O_UpperArm_L"},
+			{"RightArm", "O_UpperArm_R"},
+			{"LeftLeg", "O_UpperLeg_L"},
+			{"RightLeg", "O_UpperLeg_R"}
+		};
+
+		if (boneAttachMap.TryGetValue(sourceName, out var boneAttachName))
+		{
+			m3d = source.GetNodeOrNull<MeshInstance3D>($"Poly/Skeleton3D/{boneAttachName}/{sourceName}");
+		}
+
+		// Fallback to old path (direct child of Skeleton3D)
+		m3d ??= source.GetNodeOrNull<MeshInstance3D>($"Poly/Skeleton3D/{sourceName}");
+
+		if (m3d != null)
 		{
 			target.Mesh = m3d.Mesh;
 		}
