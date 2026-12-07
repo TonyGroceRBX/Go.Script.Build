@@ -325,12 +325,6 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 
 		Pivot.Scale = NodeSize;
 
-		// GSB Avatar proportions: athletic broader torso & shoulders
-		TorsoMeshInstance.Scale = new Vector3(1.15f, 1.05f, 1.12f);
-		LeftArmMeshInstance.Scale = new Vector3(1.08f, 1.0f, 1.0f);
-		RightArmMeshInstance.Scale = new Vector3(1.08f, 1.0f, 1.0f);
-		HeadMeshInstance.Scale = new Vector3(0.95f, 0.95f, 0.95f);
-
 		HeadMeshInstance.MaterialOverride = _headMat;
 		TorsoMeshInstance.MaterialOverride = _torsoMat;
 		LeftArmMeshInstance.MaterialOverride = _leftArmMat;
