@@ -295,6 +295,26 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 		if (RightHandClawThumb != null) RightHandClawThumb.MaterialOverride = _rightArmMat;
 		if (RightHandClawGripper != null) RightHandClawGripper.MaterialOverride = _rightArmMat;
 
+		// Ensure visible claw grippers exist under hand pivots (runtime-created BoxMesh/CapsuleMesh fallback)
+		if (LeftHandPivot != null && LeftHandPivot.GetChildCount() == 0)
+		{
+			var leftThumb = new MeshInstance3D { Name = "LeftHandClawThumbRuntime", Mesh = new BoxMesh { Size = new Vector3(0.06f, 0.06f, 0.18f) }, MaterialOverride = _leftArmMat };
+			leftThumb.Position = new Vector3(0, -0.04f, 0);
+			LeftHandPivot.AddChild(leftThumb);
+			var leftGripper = new MeshInstance3D { Name = "LeftHandClawGripperRuntime", Mesh = new BoxMesh { Size = new Vector3(0.08f, 0.04f, 0.14f) }, MaterialOverride = _leftArmMat };
+			leftGripper.Position = new Vector3(0, 0.05f, 0);
+			LeftHandPivot.AddChild(leftGripper);
+		}
+		if (RightHandPivot != null && RightHandPivot.GetChildCount() == 0)
+		{
+			var rightThumb = new MeshInstance3D { Name = "RightHandClawThumbRuntime", Mesh = new BoxMesh { Size = new Vector3(0.06f, 0.06f, 0.18f) }, MaterialOverride = _rightArmMat };
+			rightThumb.Position = new Vector3(0, 0.04f, 0);
+			RightHandPivot.AddChild(rightThumb);
+			var rightGripper = new MeshInstance3D { Name = "RightHandClawGripperRuntime", Mesh = new BoxMesh { Size = new Vector3(0.08f, 0.04f, 0.14f) }, MaterialOverride = _rightArmMat };
+			rightGripper.Position = new Vector3(0, -0.05f, 0);
+			RightHandPivot.AddChild(rightGripper);
+		}
+
 		Pivot.Scale = NodeSize;
 
 		HeadMeshInstance.MaterialOverride = _headMat;
@@ -318,6 +338,8 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 
 		base.Init();
 		SetProcess(true);
+
+		GD.Print("[GoScriptBuildModel] Spawned GSB Avatar successfully!");
 	}
 
 	public override void PreDelete()
