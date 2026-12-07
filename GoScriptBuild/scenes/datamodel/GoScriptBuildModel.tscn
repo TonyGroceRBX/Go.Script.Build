@@ -4740,6 +4740,11 @@ bone_idx = 5
 [node name="RightHandAttachment" type="Node3D" parent="Character/Poly/Skeleton3D/O_Hand_R" unique_id=1109495100]
 transform = Transform3D(0.060304437, -0.23175769, -0.97090244, -0.9677746, -0.25181872, -1.550449e-07, -0.24449147, 0.93961465, -0.23947492, 0.022496456, 1.0546179, -0.09121032)
 
+[node name="RightHandPivot" type="BoneAttachment3D" parent="Character/Poly/Skeleton3D" unique_id=2999999991]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
+bone_name = "Hand.R"
+bone_idx = 5
+
 [node name="O_LowerArm_R" type="BoneAttachment3D" parent="Character/Poly/Skeleton3D" unique_id=1408807028]
 transform = Transform3D(4.4237822e-08, -0.25881907, -0.9659257, -7.21775e-08, -0.9659257, 0.25881907, -0.9999999, 6.4825144e-08, 2.2817403e-08, -1.509738, 7.17211, 4.4644914e-08)
 bone_name = "LowerArm.R"
@@ -4763,6 +4768,11 @@ bone_idx = 8
 
 [node name="LeftHandAttachment" type="Node3D" parent="Character/Poly/Skeleton3D/O_Hand_L" unique_id=1174012934]
 transform = Transform3D(0.060304303, 0.23175763, 0.97090256, 0.9677746, -0.25181875, -4.1950234e-08, 0.24449149, 0.9396148, -0.23947483, -0.022497147, 1.0546184, -0.09121002)
+
+[node name="LeftHandPivot" type="BoneAttachment3D" parent="Character/Poly/Skeleton3D" unique_id=2999999992]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
+bone_name = "Hand.L"
+bone_idx = 8
 
 [node name="O_LowerArm_L" type="BoneAttachment3D" parent="Character/Poly/Skeleton3D" unique_id=1634730990]
 transform = Transform3D(4.284084e-08, 0.258819, 0.9659258, 7.194467e-08, -0.9659255, 0.2588191, 0.99999976, 6.481969e-08, 2.188608e-08, 1.5097378, 7.1721106, 4.4644885e-08)

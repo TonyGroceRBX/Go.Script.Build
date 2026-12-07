@@ -6,6 +6,7 @@ using Godot;
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using GoScriptBuild;
 
 namespace GoScriptBuild.Networking;
 
@@ -90,6 +91,19 @@ public partial class EOSNetworkManager : Node
 		}
 		else
 		{
+			// Load live EOS credentials from EOSConfig.cs and pass to GDScript wrapper
+			_wrapper.Call("set_credentials", new Godot.Collections.Dictionary
+			{
+				{ "product_id", EOSConfig.ProductId },
+				{ "sandbox_id", EOSConfig.SandboxId },
+				{ "deployment_id", EOSConfig.DeploymentId },
+				{ "client_id", EOSConfig.ClientId },
+				{ "client_secret", EOSConfig.ClientSecret },
+				{ "product_name", "GoScriptBuild" },
+				{ "product_version", "1.0.0" },
+			});
+			GD.Print("EOSNetworkManager: EOS credentials loaded from EOSConfig.cs");
+
 			// Connect GDScript signals to C# handlers
 			_wrapper.Connect("platform_ready", Callable.From(OnPlatformReady));
 			_wrapper.Connect("login_succeeded", Callable.From<string>(OnLoginSucceeded));
@@ -372,6 +386,9 @@ public partial class EOSNetworkManager : Node
 		_initTcs = null;
 		EmitSignal(SignalName.PlatformReady);
 		GD.Print("EOSNetworkManager: Platform ready signal received");
+
+		// Auto-login via EOS Connect Device ID (zero Epic login popup)
+		_ = LoginDeviceIdAsync("Player");
 	}
 
 	private void OnLoginSucceeded(string productUserId)

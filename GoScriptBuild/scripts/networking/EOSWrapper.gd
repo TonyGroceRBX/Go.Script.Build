@@ -50,6 +50,17 @@ func _process(_delta: float) -> void:
 		EOS.Lobby.LobbyInterface.tick()
 		EOS.P2P.P2PInterface.tick()
 
+## Set EOS credentials directly from C# (EOSConfig.cs)
+func set_credentials(credentials: Dictionary) -> void:
+	config.product_id = credentials.get("product_id", "")
+	config.sandbox_id = credentials.get("sandbox_id", "")
+	config.deployment_id = credentials.get("deployment_id", "")
+	config.client_id = credentials.get("client_id", "")
+	config.client_secret = credentials.get("client_secret", "")
+	config.product_name = credentials.get("product_name", "GoScriptBuild")
+	config.product_version = credentials.get("product_version", "1.0.0")
+	config.encryption_key = credentials.get("encryption_key", "")
+
 ## Load config from eos_config.cfg
 func load_config(config_path: String = "eos_config.cfg") -> bool:
 	var config_file = ConfigFile.new()
@@ -156,7 +167,7 @@ func create_lobby_async(server_name: String, map_name: String, genre: String, ma
 		return false
 
 	var opts = EOS.Lobby.CreateLobbyOptions.new()
-	opts.bucket_id = "goscriptbuild:lobby"
+	opts.bucket_id = "GoScriptBuild_v1"
 	opts.max_lobby_members = max_players
 	opts.permission_level = EOS.Lobby.LobbyPermissionLevel.PublicAdvertised
 	opts.presence_enabled = false
@@ -208,7 +219,7 @@ func find_lobbies_async(max_results: int = 20) -> Array:
 
 	var param_opts = EOS.Lobby.LobbySearchSetParameterOptions.new()
 	param_opts.key = EOS.Lobby.SEARCH_BUCKET_ID
-	param_opts.value = "goscriptbuild:lobby"
+	param_opts.value = "GoScriptBuild_v1"
 	param_opts.value_type = EOS.AttributeType.String
 	param_opts.comparison_op = EOS.ComparisonOp.Equal
 	search.set_parameter(param_opts)
@@ -303,7 +314,7 @@ func initialize_p2p_async(is_server: bool = false) -> bool:
 	is_host = is_server
 
 	var relay_opts = EOS.P2P.SetRelayControlOptions.new()
-	relay_opts.relay_control = EOS.P2P.RelayControl.AllowRelays
+	relay_opts.relay_control = EOS.P2P.RelayControl.ForceRelays
 	var relay_result = EOS.P2P.P2PInterface.set_relay_control(relay_opts)
 	if not EOS.is_success(relay_result):
 		push_error("EOSWrapper: Failed to set relay control: %s" % relay_result)

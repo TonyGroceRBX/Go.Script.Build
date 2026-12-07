@@ -35,6 +35,8 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 	internal MeshInstance3D LeftLegMeshInstance = null!;
 	internal MeshInstance3D RightLegMeshInstance = null!;
 	internal Node3D Pivot = null!;
+	internal Node3D? LeftHandPivot;
+	internal Node3D? RightHandPivot;
 
 	private const float BlendSpeed = 5f;
 	private const float LookBlendSpeed = 15f;
@@ -46,6 +48,9 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 	private static readonly Rect2I _clothingRect = new(0, 0, ClothingWidth, ClothingHeight);
 
 	private int _loadAppearanceCount = 0;
+	private float _handClampTarget = 0f;
+	private float _handClampCurrent = 0f;
+	private const float HandClampSpeed = 6f;
 
 	internal Skeleton3D Skeleton = null!;
 	internal AnimationTree AnimTree = null!;
@@ -273,6 +278,9 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 		RightLegMeshInstance = GDNode.GetNode<MeshInstance3D>("Character/Poly/Skeleton3D/RightLeg");
 		Pivot = GDNode.GetNode<Node3D>("Character/Poly");
 
+		LeftHandPivot = GDNode.GetNodeOrNull<Node3D>("Character/Poly/Skeleton3D/LeftHandPivot");
+		RightHandPivot = GDNode.GetNodeOrNull<Node3D>("Character/Poly/Skeleton3D/RightHandPivot");
+
 		Pivot.Scale = NodeSize;
 
 		HeadMeshInstance.MaterialOverride = _headMat;
@@ -474,6 +482,20 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 		if (_screenNotifier != null && AnimTree.Active)
 		{
 			AnimTree.Advance(delta);
+		}
+
+		// Claw-clamping hands: interpolate clamp amount and rotate hand pivots
+		if (LeftHandPivot != null || RightHandPivot != null)
+		{
+			_handClampCurrent = Mathf.Lerp(_handClampCurrent, _handClampTarget, (float)delta * HandClampSpeed);
+			if (Mathf.IsEqualApprox(_handClampCurrent, _handClampTarget, 0.001f))
+				_handClampCurrent = _handClampTarget;
+
+			float clampAngle = _handClampCurrent * 45f; // 0 to 45 degrees curl
+			if (LeftHandPivot != null)
+				LeftHandPivot.Rotation = new Vector3(0, 0, Mathf.DegToRad(clampAngle));
+			if (RightHandPivot != null)
+				RightHandPivot.Rotation = new Vector3(0, 0, -Mathf.DegToRad(clampAngle)); // mirrored
 		}
 	}
 
@@ -917,6 +939,14 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 	public void SetAnimationOverrideTo(bool to)
 	{
 		AnimTree.Active = !to;
+	}
+
+	/// <summary>
+	/// Set claw-clamp amount for both hands (0 = open, 1 = fully clamped).
+	/// </summary>
+	public void SetHandClamp(float amount)
+	{
+		_handClampTarget = Mathf.Clamp(amount, 0f, 1f);
 	}
 
 	internal struct AvatarLoadResponse()
