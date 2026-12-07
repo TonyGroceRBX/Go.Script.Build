@@ -24,8 +24,8 @@ public partial class UIHealthbar : Control
 
 	public override void _EnterTree()
 	{
-		_healthFullColor = Color.FromHtml("#38BDF8");
-		_healthOutColor = Color.FromHtml("#F87171");
+		_healthFullColor = Color.FromHtml("#4fe883");
+		_healthOutColor = Color.FromHtml("#DD5555");
 		base._EnterTree();
 	}
 

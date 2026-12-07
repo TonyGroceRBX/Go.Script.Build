@@ -4,27 +4,22 @@
 [ext_resource type="Texture2D" uid="uid://cp5mhf8m2hfep" path="res://assets/textures/client/ui/heart.png" id="2_c56d4"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_wpnxa"]
-bg_color = Color(0.07058824, 0.09411765, 0.14901961, 0.85)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(0.21960784, 0.7372549, 0.98039216, 1)
-corner_radius_top_left = 12
-corner_radius_top_right = 12
-corner_radius_bottom_right = 12
-corner_radius_bottom_left = 12
-anti_aliasing = true
+bg_color = Color(0, 0, 0, 0.49803922)
+corner_radius_top_left = 80
+corner_radius_top_right = 80
+corner_radius_bottom_right = 80
+corner_radius_bottom_left = 80
+anti_aliasing = false
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_s0es3"]
-bg_color = Color(0.21960784, 0.7372549, 0.98039216, 1)
+bg_color = Color(1, 1, 1, 1)
 border_width_bottom = 2
-border_color = Color(1, 1, 1, 1)
-corner_radius_top_left = 12
-corner_radius_top_right = 12
-corner_radius_bottom_right = 12
-corner_radius_bottom_left = 12
-anti_aliasing = true
+border_color = Color(0.81, 0.81, 0.81, 1)
+corner_radius_top_left = 80
+corner_radius_top_right = 80
+corner_radius_bottom_right = 80
+corner_radius_bottom_left = 80
+anti_aliasing = false
 
 [sub_resource type="Animation" id="Animation_e84r2"]
 length = 0.001
@@ -112,7 +107,7 @@ grow_horizontal = 2
 grow_vertical = 0
 
 [node name="Health" type="ProgressBar" parent="HealthStats" unique_id=1391553370]
-modulate = Color(0.21960784, 0.7372549, 0.98039216, 1)
+modulate = Color(0.30980393, 0.9098039, 0.5137255, 1)
 layout_mode = 1
 anchors_preset = 14
 anchor_top = 0.5
@@ -157,7 +152,7 @@ root_node = NodePath("../..")
 libraries/ = SubResource("AnimationLibrary_e84r2")
 
 [node name="Heart" type="TextureRect" parent="HealthStats" unique_id=129043780]
-modulate = Color(0.21960784, 0.7372549, 0.98039216, 1)
+modulate = Color(0.30980393, 0.9098039, 0.5137255, 1)
 layout_mode = 1
 anchors_preset = 4
 anchor_top = 0.5

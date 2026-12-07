@@ -198,20 +198,6 @@ offset_left = -260.0
 offset_bottom = 16.0
 grow_horizontal = 0
 size_flags_horizontal = 3
-theme_override_styles/panel = SubResource("StyleBoxFlat_romx1")
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_romx1"]
-bg_color = Color(0.07058824, 0.09411765, 0.14901961, 0.9)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(0.21960784, 0.7372549, 0.98039216, 1)
-corner_radius_top_left = 12
-corner_radius_top_right = 12
-corner_radius_bottom_right = 12
-corner_radius_bottom_left = 12
-anti_aliasing = true
 
 [node name="Leaderboard" parent="Pivot/Pivot/Pivot/PlayerlistPivot/Container" unique_id=461652606 node_paths=PackedStringArray("_container", "_userCard", "UserOptions") instance=ExtResource("4_d1mg5")]
 layout_mode = 2

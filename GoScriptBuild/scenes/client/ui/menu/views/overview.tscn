@@ -77,7 +77,7 @@ _reportButton = NodePath("PlaceBackground/ReportButton")
 FirstFocus = NodePath("Panel/ActionMenu/Screenshot")
 
 [node name="PlaceBackground" type="TextureRect" parent="." unique_id=1072770244]
-self_modulate = Color(1, 1, 1, 1)
+self_modulate = Color(0.6052743, 0.6052743, 0.6052743, 1)
 custom_minimum_size = Vector2(0, 220)
 layout_mode = 2
 texture = ExtResource("1_55t5x")
