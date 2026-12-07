@@ -1,6 +1,10 @@
 [gd_scene format=3 uid="uid://dobfkys8wf0uc"]
 
 [ext_resource type="Script" uid="uid://dnev3eaahxpav" path="res://scripts/client/ui/playerlist/UILeaderboardUserItem.cs" id="1_dghsi"]
+[ext_resource type="Texture2D" uid="uid://mic0tex2024" path="res://assets/textures/client/ui/playerlist/mic_0.png" id="mic_0_tex"]
+[ext_resource type="Texture2D" uid="uid://mic1tex2024" path="res://assets/textures/client/ui/playerlist/mic_1.png" id="mic_1_tex"]
+[ext_resource type="Texture2D" uid="uid://mic2tex2024" path="res://assets/textures/client/ui/playerlist/mic_2.png" id="mic_2_tex"]
+[ext_resource type="Texture2D" uid="uid://mic3tex2024" path="res://assets/textures/client/ui/playerlist/mic_3.png" id="mic_3_tex"]
 
 [node name="UserItem" type="Button" unique_id=1315937502 node_paths=PackedStringArray("_usernameLabel", "_statsBox", "_badgeRect")]
 custom_minimum_size = Vector2(0, 20)
@@ -27,10 +31,10 @@ theme_override_constants/separation = 0
 [node name="PlayerInfo" type="HBoxContainer" parent="Item" unique_id=1979284014]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/separation = 0
+theme_override_constants/separation = 6
 
 [node name="Badge" type="TextureRect" parent="Item/PlayerInfo" unique_id=1331594007]
-custom_minimum_size = Vector2(16, 0)
+custom_minimum_size = Vector2(18, 18)
 layout_mode = 2
 expand_mode = 1
 stretch_mode = 5
@@ -45,6 +49,13 @@ size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 13
 text = "Username"
 text_overrun_behavior = 5
+
+[node name="MicIcon" type="TextureRect" parent="Item/PlayerInfo" unique_id=444888999]
+custom_minimum_size = Vector2(18, 18)
+layout_mode = 2
+expand_mode = 1
+stretch_mode = 5
+texture = ExtResource("mic_0_tex")
 
 [node name="Spacer" type="Control" parent="Item" unique_id=366019082]
 custom_minimum_size = Vector2(8, 0)
