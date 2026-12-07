@@ -1,3 +1,7 @@
+# Copyright (c) 2026 Tony Groce. All rights reserved.
+# This file is part of the proprietary Epic Online Services (EOS) integration
+# for GoScriptBuild and MUST be excluded from any public MPL-2.0 source export.
+#
 ## EOSWrapper.gd - GDScript wrapper for EOSG high-level API
 ## Called from C# EOSNetworkManager via Godot interop
 

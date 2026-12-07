@@ -8,6 +8,9 @@ They must be stripped from any public MPL-2.0 source export.
 ### Scripts
 - `GoScriptBuild/scripts/goscriptbuild/` — All GSB Avatar and platform service code
   - `GoScriptBuild/scripts/goscriptbuild/EOSConfig.cs` — Live Epic Online Services credentials
+- `GoScriptBuild/scripts/networking/` — Proprietary EOS networking layer
+  - `GoScriptBuild/scripts/networking/EOSWrapper.gd` — GDScript EOSG high-level API wrapper
+  - `GoScriptBuild/scripts/networking/EOSNetworkManager.cs` — C# EOS lobby/P2P/network manager
 
 ### Assets
 - `GoScriptBuild/assets/goscriptbuild/` — All GSB Avatar mesh and texture resources

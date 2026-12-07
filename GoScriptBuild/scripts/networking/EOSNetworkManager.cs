@@ -1,3 +1,7 @@
+// Copyright (c) 2026 Tony Groce. All rights reserved.
+// This file is part of the proprietary Epic Online Services (EOS) networking
+// integration for GoScriptBuild and MUST be excluded from any public MPL-2.0 source export.
+//
 // EOSG Network Manager - C# wrapper around GDScript EOSWrapper
 // Provides: Anonymous device ID login, lobby-based server discovery, P2P relayed multiplayer
 
