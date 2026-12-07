@@ -4749,11 +4749,11 @@ bone_idx = 5
 
 [node name="RightHandClawThumb" type="MeshInstance3D" parent="Character/Poly/Skeleton3D/RightHandPivot" unique_id=2999999993]
 mesh = ExtResource("7_clawt")
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.04, 0, 0)
+transform = Transform3D(2.75, 0, 0, 0, 2.75, 0, 0, 0, 2.75, 0.04, 0, 0)
 
 [node name="RightHandClawGripper" type="MeshInstance3D" parent="Character/Poly/Skeleton3D/RightHandPivot" unique_id=2999999994]
 mesh = ExtResource("8_clawg")
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.05, 0, 0)
+transform = Transform3D(2.75, 0, 0, 0, 2.75, 0, 0, 0, 2.75, -0.05, 0, 0)
 
 [node name="O_LowerArm_R" type="BoneAttachment3D" parent="Character/Poly/Skeleton3D" unique_id=1408807028]
 transform = Transform3D(4.4237822e-08, -0.25881907, -0.9659257, -7.21775e-08, -0.9659257, 0.25881907, -0.9999999, 6.4825144e-08, 2.2817403e-08, -1.509738, 7.17211, 4.4644914e-08)
@@ -4786,11 +4786,11 @@ bone_idx = 8
 
 [node name="LeftHandClawThumb" type="MeshInstance3D" parent="Character/Poly/Skeleton3D/LeftHandPivot" unique_id=2999999995]
 mesh = ExtResource("7_clawt")
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.04, 0, 0)
+transform = Transform3D(2.75, 0, 0, 0, 2.75, 0, 0, 0, 2.75, -0.04, 0, 0)
 
 [node name="LeftHandClawGripper" type="MeshInstance3D" parent="Character/Poly/Skeleton3D/LeftHandPivot" unique_id=2999999996]
 mesh = ExtResource("8_clawg")
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.05, 0, 0)
+transform = Transform3D(2.75, 0, 0, 0, 2.75, 0, 0, 0, 2.75, 0.05, 0, 0)
 
 [node name="O_LowerArm_L" type="BoneAttachment3D" parent="Character/Poly/Skeleton3D" unique_id=1634730990]
 transform = Transform3D(4.284084e-08, 0.258819, 0.9659258, 7.194467e-08, -0.9659255, 0.2588191, 0.99999976, 6.481969e-08, 2.188608e-08, 1.5097378, 7.1721106, 4.4644885e-08)
@@ -5076,35 +5076,29 @@ joint_constraints/angular_limit_relaxation = 1.0
 transform = Transform3D(0.99998343, -4.4249464e-07, -4.414469e-07, -6.3329935e-07, 3.054738e-07, 0.9999774, -2.4365727e-07, -0.9999888, 9.49949e-08, -2.3841858e-07, 4.4703484e-08, -0.12410712)
 shape = SubResource("CapsuleShape3D_ltuxp")
 
-[node name="Head" type="MeshInstance3D" parent="Character/Poly/Skeleton3D" unique_id=1883675003]
+[node name="Head" type="MeshInstance3D" parent="Character/Poly/Skeleton3D/O_Head" unique_id=1883675003]
 mesh = ExtResource("1_2unpt")
-skin = SubResource("Skin_hpqvw")
-skeleton = NodePath("..")
+transform = Transform3D(2.75, 0, 0, 0, 2.75, 0, 0, 0, 2.75, 0, 0, 0)
 
-[node name="LeftArm" type="MeshInstance3D" parent="Character/Poly/Skeleton3D" unique_id=1365283376]
+[node name="LeftArm" type="MeshInstance3D" parent="Character/Poly/Skeleton3D/O_UpperArm_L" unique_id=1365283376]
 mesh = ExtResource("2_0wxqo")
-skin = SubResource("Skin_hpqvw")
-skeleton = NodePath("..")
+transform = Transform3D(2.75, 0, 0, 0, 2.75, 0, 0, 0, 2.75, 0, 0, 0)
 
-[node name="LeftLeg" type="MeshInstance3D" parent="Character/Poly/Skeleton3D" unique_id=1726234152]
+[node name="LeftLeg" type="MeshInstance3D" parent="Character/Poly/Skeleton3D/O_UpperLeg_L" unique_id=1726234152]
 mesh = ExtResource("3_bh3ai")
-skin = SubResource("Skin_hpqvw")
-skeleton = NodePath("..")
+transform = Transform3D(2.75, 0, 0, 0, 2.75, 0, 0, 0, 2.75, 0, 0, 0)
 
-[node name="RightArm" type="MeshInstance3D" parent="Character/Poly/Skeleton3D" unique_id=359062912]
+[node name="RightArm" type="MeshInstance3D" parent="Character/Poly/Skeleton3D/O_UpperArm_R" unique_id=359062912]
 mesh = ExtResource("4_onddc")
-skin = SubResource("Skin_hpqvw")
-skeleton = NodePath("..")
+transform = Transform3D(2.75, 0, 0, 0, 2.75, 0, 0, 0, 2.75, 0, 0, 0)
 
-[node name="RightLeg" type="MeshInstance3D" parent="Character/Poly/Skeleton3D" unique_id=32095518]
+[node name="RightLeg" type="MeshInstance3D" parent="Character/Poly/Skeleton3D/O_UpperLeg_R" unique_id=32095518]
 mesh = ExtResource("5_b75bp")
-skin = SubResource("Skin_hpqvw")
-skeleton = NodePath("..")
+transform = Transform3D(2.75, 0, 0, 0, 2.75, 0, 0, 0, 2.75, 0, 0, 0)
 
-[node name="Torso" type="MeshInstance3D" parent="Character/Poly/Skeleton3D" unique_id=963869532]
+[node name="Torso" type="MeshInstance3D" parent="Character/Poly/Skeleton3D/O_UpperTorso" unique_id=963869532]
 mesh = ExtResource("6_0vr36")
-skin = SubResource("Skin_hpqvw")
-skeleton = NodePath("..")
+transform = Transform3D(2.75, 0, 0, 0, 2.75, 0, 0, 0, 2.75, 0, 0, 0)
 
 [node name="AnimationPlayer" type="AnimationPlayer" parent="Character" unique_id=989824973]
 libraries/ = SubResource("AnimationLibrary_2unpt")
