@@ -44,6 +44,12 @@ STEP2_EXPORT="$GODOT_BIN --headless --path $GSB_DIR --export-release \"$GODOT_EX
 # ============================================================================
 # 4. RENDERER / AUDIO / STORAGE RULES
 # ============================================================================
+# Always keep dotnet/embed_build_outputs=false in export_presets.cfg so Godot
+# loads the compiled C# assemblies from data_GoScriptBuild_linuxbsd_x86_64/.
+# Setting this to true makes Godot look for embedded assemblies in the .pck,
+# which fails because dotnet publish outputs them to the sibling data folder.
+# Without this fix, every Creator UI script fails with "class could not be found".
+# ============================================================================
 RENDERER_DRIVER="opengl3"        # GT 755M max Vulkan 1.2 → always OpenGL3 compatibility
 RENDERING_METHOD="gl_compatibility"  # project.godot rendering/renderer/rendering_method
 AUDIO_INPUT_ENABLED="true"       # project.godot [audio] audio/driver/enable_input=true
