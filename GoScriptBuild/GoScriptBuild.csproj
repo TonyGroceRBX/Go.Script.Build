@@ -115,11 +115,10 @@
 		<DebugSymbols>True</DebugSymbols>
 	</PropertyGroup>
 
-	<!-- Creator code always included (Creator features work in all builds) -->
-	<!-- ItemGroup Condition="'$(IsCreator)' != 'true'">
+	<ItemGroup Condition="'$(PT_BUILD_TARGET)' != 'CREATOR'">
 		<Compile Remove="scripts/creator/**/*.cs" />
 		<Compile Remove="scripts/datamodel/creator/**/*.cs" />
-	</ItemGroup -->
+	</ItemGroup>
 
 	<!-- Strip out Mobile -->
 	<ItemGroup Condition="'$(IsMobile)' != 'true'">
@@ -138,7 +137,7 @@
 
 	<!-- Remove android temporary .cs files -->
 	<ItemGroup>
-		<Compile Remove="android/build/**/*.cs" />
+		<Compile Remove="addons/**/*.cs" />
 	</ItemGroup>
 
 	<!-- CREATOR Constant -->

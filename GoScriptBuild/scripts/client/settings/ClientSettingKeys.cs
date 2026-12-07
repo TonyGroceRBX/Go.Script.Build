@@ -10,6 +10,8 @@ public static class ClientSettingKeys
 	{
 		public const string CtrlLock = "general.ctrl_lock";
 		public const string MasterVolume = "general.master_volume";
+		public const string MicVolume = "general.mic_volume";
+		public const string PushToTalk = "general.push_to_talk";
 		public const string CameraSensitivity = "general.camera_sensitivity";
 	}
 

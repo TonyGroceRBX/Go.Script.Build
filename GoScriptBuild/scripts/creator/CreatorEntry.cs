@@ -20,6 +20,8 @@ public partial class CreatorEntry : Node
 {
 	public const int CreatorPort = 24220;
 
+	private string? _pendingProjectPath;
+
 	public async override void _EnterTree()
 	{
 		Dictionary<string, string> cmdargs = Globals.ReadCmdArgs();
@@ -41,12 +43,8 @@ public partial class CreatorEntry : Node
 
 		GetViewport().GuiEmbedSubwindows = true;
 
-		// Open project
-		cmdargs.TryGetValue("proj", out string? creatorFilePath);
-		if (creatorFilePath != null)
-		{
-			_ = CreatorService.Singleton.CreateNewSession(creatorFilePath);
-		}
+		// Defer project opening to _Ready so the full UI tree (incl. Tabs) is ready first
+		cmdargs.TryGetValue("proj", out _pendingProjectPath);
 
 		// Import legacy world cmd arguments
 		cmdargs.TryGetValue("liin", out string? legacyImportIn);
@@ -62,5 +60,15 @@ public partial class CreatorEntry : Node
 		{
 			await GoScriptBuildCreatorAPI.LoginWithToken(launchToken);
 		}
+	}
+
+	public override void _Ready()
+	{
+		if (_pendingProjectPath != null)
+		{
+			_ = CreatorService.Singleton.CreateNewSession(_pendingProjectPath);
+			_pendingProjectPath = null;
+		}
+		base._Ready();
 	}
 }

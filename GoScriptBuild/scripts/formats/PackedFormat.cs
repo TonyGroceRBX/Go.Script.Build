@@ -410,8 +410,8 @@ public static partial class PackedFormat
 		public AddonMetadata Metadata;
 		public Script EntryScript;
 	}
-#endif
 
+#endif
 	public static CreatorProjectMetadata ReadProjectMetadata(string content)
 	{
 		return JsonSerializer.Deserialize(content, ProjectJSONGenerationContext.Default.CreatorProjectMetadata);

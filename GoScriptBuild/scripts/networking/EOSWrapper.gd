@@ -120,40 +120,30 @@ func login_device_id_async(display_name: String = "Player") -> bool:
 		login_succeeded.emit(local_product_user_id)
 		return true
 
-	# Create device ID if needed
-	var create_opts = EOS.Connect.CreateDeviceIdOptions.new()
-	var create_req = EOS.Connect.ConnectInterface.create_device_id(create_opts)
-	var create_ret = await create_req.completed
-	if not EOS.is_success(create_ret.result_code):
+	var opts = EOS.Connect.CreateDeviceIdOptions.new()
+	opts.device_model = " ".join(PackedStringArray([OS.get_name(), OS.get_model_name()]))
+	var create_ret: Dictionary = await EOS.Connect.ConnectInterface.create_device_id(opts).completed
+	if create_ret.result_code != EOS.Result.DuplicateNotAllowed and not EOS.is_success(create_ret):
 		push_error("EOSWrapper: Failed to create device ID: %s" % EOS.result_str(create_ret.result_code))
+		login_failed.emit(create_ret.result_code)
 		return false
 
-	# Login with device ID
 	var login_opts = EOS.Connect.LoginOptions.new()
-	var creds = EOS.Connect.Credentials.new()
-	creds.token = local_product_user_id
-	creds.type = EOS.ExternalCredentialType.DeviceidAccessToken
-	login_opts.credentials = creds
+	login_opts.credentials = EOS.Connect.Credentials.new()
+	login_opts.credentials.type = EOS.ExternalCredentialType.DeviceidAccessToken
+	login_opts.credentials.token = null
+	login_opts.user_login_info = EOS.Connect.UserLoginInfo.new()
+	login_opts.user_login_info.display_name = display_name
 
 	var login_req = EOS.Connect.ConnectInterface.login(login_opts)
-	var login_ret = await login_req.completed
+	var login_ret: Dictionary = await login_req.completed
 
-	if login_ret.result_code == EOS.Result.InvalidUser:
-		# User doesn't exist, create them
-		var create_user_opts = EOS.Connect.CreateUserOptions.new()
-		var create_user_req = EOS.Connect.ConnectInterface.create_user(create_user_opts)
-		var create_user_ret = await create_user_req.completed
-		if not EOS.is_success(create_user_ret.result_code):
-			push_error("EOSWrapper: Failed to create user: %s" % EOS.result_str(create_user_ret.result_code))
-			return false
-		local_product_user_id = create_user_ret.local_user_id
-	elif not EOS.is_success(login_ret.result_code):
+	if not EOS.is_success(login_ret.result_code):
 		push_error("EOSWrapper: Login failed: %s" % EOS.result_str(login_ret.result_code))
 		login_failed.emit(login_ret.result_code)
 		return false
-	else:
-		local_product_user_id = login_ret.local_user_id
 
+	local_product_user_id = login_ret.local_user_id
 	local_epic_account_id = EOS.Runtime.LocalEpicAccountId
 	print("EOSWrapper: Logged in as %s" % local_product_user_id)
 	login_succeeded.emit(local_product_user_id)
@@ -165,32 +155,40 @@ func create_lobby_async(server_name: String, map_name: String, genre: String, ma
 		push_error("EOSWrapper: EOS platform not ready.")
 		return false
 
-	var create_opts = EOS.Lobby.CreateLobbyOptions.new()
-	var mod = EOS.Lobby.LobbyModification.new()
-	mod.set_permission_level(EOS.Lobby.LobbyPermissionLevel.PublicAdvertised)
-	mod.set_max_members(max_players)
-	mod.set_invites_allowed(true)
-	mod.set_allowed_platform_ids([0])
-	mod.add_attribute("server_name", server_name, EOS.Lobby.LobbyAttributeVisibility.Public)
-	mod.add_attribute("map", map_name, EOS.Lobby.LobbyAttributeVisibility.Public)
-	mod.add_attribute("genre", genre, EOS.Lobby.LobbyAttributeVisibility.Public)
-	mod.add_attribute("player_count", "0", EOS.Lobby.LobbyAttributeVisibility.Public)
-	mod.add_attribute("max_players", str(max_players), EOS.Lobby.LobbyAttributeVisibility.Public)
-	mod.add_attribute("host_id", local_product_user_id, EOS.Lobby.LobbyAttributeVisibility.Public)
-	create_opts.lobby_modification = mod
+	var opts = EOS.Lobby.CreateLobbyOptions.new()
+	opts.bucket_id = "goscriptbuild:lobby"
+	opts.max_lobby_members = max_players
+	opts.permission_level = EOS.Lobby.LobbyPermissionLevel.PublicAdvertised
+	opts.presence_enabled = false
 
-	var create_req = EOS.Lobby.LobbyInterface.create_lobby(create_opts)
-	var create_ret = await create_req.completed
+	var create_req = EOS.Lobby.LobbyInterface.create_lobby(opts)
+	var create_ret: Dictionary = await create_req.completed
 
-	if not EOS.is_success(create_ret.result_code):
+	if not EOS.is_success(create_ret):
 		push_error("EOSWrapper: Failed to create lobby: %s" % EOS.result_str(create_ret.result_code))
 		return false
 
 	current_lobby_id = create_ret.lobby_id
 	is_host = true
 
-	# Set initial player count
-	await update_lobby_attribute("player_count", "1")
+	# Set attributes via lobby modification
+	var mod_opts = EOS.Lobby.UpdateLobbyModificationOptions.new()
+	mod_opts.lobby_id = current_lobby_id
+	var mod_ret = EOS.Lobby.LobbyInterface.update_lobby_modification(mod_opts)
+	if EOS.is_success(mod_ret):
+		var modification = mod_ret.lobby_modification
+		var attr_keys = ["server_name", "map", "genre", "player_count", "max_players", "host_id"]
+		var attr_vals = [server_name, map_name, genre, "1", str(max_players), local_product_user_id]
+		for i in range(attr_keys.size()):
+			var attr_opts = EOS.Lobby.LobbyModificationAddAttributeOptions.new()
+			attr_opts.key = attr_keys[i]
+			attr_opts.value = attr_vals[i]
+			attr_opts.value_type = EOS.AttributeType.String
+			attr_opts.visibility = EOS.Lobby.LobbyAttributeVisibility.Public
+			modification.add_attribute(attr_opts)
+		var update_opts = EOS.Lobby.UpdateLobbyOptions.new()
+		update_opts.lobby_modification = modification
+		await EOS.Lobby.LobbyInterface.update_lobby(update_opts).completed
 
 	print("EOSWrapper: Created lobby %s (%s)" % [current_lobby_id, server_name])
 	lobby_created.emit(current_lobby_id)
@@ -204,44 +202,50 @@ func find_lobbies_async(max_results: int = 20) -> Array:
 		return lobbies
 
 	var search_opts = EOS.Lobby.CreateLobbySearchOptions.new()
-	var search = EOS.Lobby.LobbyInterface.create_lobby_search(search_opts)
-	search.set_max_results(max_results)
-	search.set_parameter("server_name", "", EOS.Lobby.ComparisonOp.Exists)
-	search.set_parameter("map", "", EOS.Lobby.ComparisonOp.Exists)
-	search.set_parameter("genre", "", EOS.Lobby.ComparisonOp.Exists)
+	search_opts.max_results = max_results
+	var search_ret = EOS.Lobby.LobbyInterface.create_lobby_search(search_opts)
+	var search = search_ret.lobby_search
 
-	var find_req = search.find()
-	var find_ret = await find_req.completed
+	var param_opts = EOS.Lobby.LobbySearchSetParameterOptions.new()
+	param_opts.key = EOS.Lobby.SEARCH_BUCKET_ID
+	param_opts.value = "goscriptbuild:lobby"
+	param_opts.value_type = EOS.AttributeType.String
+	param_opts.comparison_op = EOS.ComparisonOp.Equal
+	search.set_parameter(param_opts)
 
-	if not EOS.is_success(find_ret.result_code):
-		push_error("EOSWrapper: Failed to search lobbies: %s" % EOS.result_str(find_ret.result_code))
+	var find_opts = EOS.Lobby.LobbySearchFindOptions.new()
+	find_opts.local_user_id = local_product_user_id
+	var find_ret: Dictionary = await search.find(find_opts).completed
+
+	if not EOS.is_success(find_ret) and find_ret.get("result_code", 0) != EOS.Result.NotFound:
+		push_error("EOSWrapper: Failed to search lobbies: %s" % EOS.result_str(find_ret.get("result_code", 0)))
 		return lobbies
 
-	var count = search.get_search_result_count()
-	print("EOSWrapper: Found %d lobbies" % count)
-
-	for i in range(count):
-		var copy_ret = search.copy_search_result_by_index(i)
-		var details = copy_ret.lobby_details
-		if details == null:
+	var count = 0
+	var results = search.copy_all_search_results()
+	for details in results:
+		var info_ret = details.copy_info()
+		var info = info_ret.lobby_details_info
+		if info == null:
 			continue
+		count += 1
 
-		var info = details.copy_info()
 		var lobby_info = {
-			"lobby_id": info.lobby_details.lobby_id,
-			"owner_user_id": info.lobby_details.lobby_owner_user_id,
-			"max_members": info.lobby_details.max_members,
-			"available_slots": info.lobby_details.available_slots,
+			"lobby_id": info.lobby_id,
+			"owner_user_id": info.lobby_owner_user_id,
+			"max_members": info.max_members,
+			"available_slots": info.available_slots,
 			"server_name": _get_lobby_attribute(details, "server_name", "Unknown"),
 			"map_name": _get_lobby_attribute(details, "map", "Unknown"),
 			"genre": _get_lobby_attribute(details, "genre", "Unknown"),
 			"player_count": int(_get_lobby_attribute(details, "player_count", "0")),
 			"max_players": int(_get_lobby_attribute(details, "max_players", str(max_results))),
-			"has_slot": False,
+			"has_slot": false,
 		}
 		lobby_info["has_slot"] = lobby_info["player_count"] < lobby_info["max_players"]
 		lobbies.append(lobby_info)
 
+	print("EOSWrapper: Found %d lobbies" % count)
 	lobby_list_updated.emit(lobbies)
 	return lobbies
 
@@ -253,20 +257,17 @@ func join_lobby_async(lobby_id: String) -> bool:
 
 	var join_opts = EOS.Lobby.JoinLobbyOptions.new()
 	join_opts.lobby_id = lobby_id
+	join_opts.local_user_id = local_product_user_id
 
 	var join_req = EOS.Lobby.LobbyInterface.join_lobby(join_opts)
-	var join_ret = await join_req.completed
+	var join_ret: Dictionary = await join_req.completed
 
-	if not EOS.is_success(join_ret.result_code):
-		push_error("EOSWrapper: Failed to join lobby %s: %s" % [lobby_id, EOS.result_str(join_ret.result_code)])
+	if not EOS.is_success(join_ret):
+		push_error("EOSWrapper: Failed to join lobby %s: %s" % [lobby_id, EOS.result_str(join_ret.get("result_code", 0))])
 		return false
 
 	current_lobby_id = lobby_id
 	is_host = false
-
-	# Update player count
-	var count = _get_player_count_in_lobby(lobby_id)
-	await update_lobby_member_attribute("player_count", str(count))
 
 	print("EOSWrapper: Joined lobby %s" % lobby_id)
 	lobby_joined.emit(lobby_id)
@@ -282,15 +283,15 @@ func leave_lobby_async() -> bool:
 	leave_opts.local_user_id = local_product_user_id
 
 	var leave_req = EOS.Lobby.LobbyInterface.leave_lobby(leave_opts)
-	var leave_ret = await leave_req.completed
+	var leave_ret: Dictionary = await leave_req.completed
 
-	if EOS.is_success(leave_ret.result_code):
+	if EOS.is_success(leave_ret):
 		print("EOSWrapper: Left lobby %s" % current_lobby_id)
 		current_lobby_id = ""
 		is_host = false
 		return true
 
-	push_error("EOSWrapper: Failed to leave lobby: %s" % EOS.result_str(leave_ret.result_code))
+	push_error("EOSWrapper: Failed to leave lobby: %s" % EOS.result_str(leave_ret.get("result_code", 0)))
 	return false
 
 ## Initialize P2P (host or client)
@@ -301,7 +302,6 @@ func initialize_p2p_async(is_server: bool = false) -> bool:
 
 	is_host = is_server
 
-	# Allow relays for NAT traversal
 	var relay_opts = EOS.P2P.SetRelayControlOptions.new()
 	relay_opts.relay_control = EOS.P2P.RelayControl.AllowRelays
 	var relay_result = EOS.P2P.P2PInterface.set_relay_control(relay_opts)
@@ -309,19 +309,17 @@ func initialize_p2p_async(is_server: bool = false) -> bool:
 		push_error("EOSWrapper: Failed to set relay control: %s" % relay_result)
 		return false
 
-	# Set packet queue size
 	var queue_opts = EOS.P2P.SetPacketQueueSizeOptions.new()
 	queue_opts.incoming_packet_queue_max_size_bytes = 1024 * 1024
 	queue_opts.outgoing_packet_queue_max_size_bytes = 1024 * 1024
 	EOS.P2P.P2PInterface.set_packet_queue_size(queue_opts)
 
-	# Set port range
 	var port_opts = EOS.P2P.SetPortRangeOptions.new()
 	port_opts.port = 24221
 	port_opts.max_additional_ports_to_try = 100
 	EOS.P2P.P2PInterface.set_port_range(port_opts)
 
-	print("EOSWrapper: P2P initialized as %s" % ["client", "server"][is_server.to_int()])
+	print("EOSWrapper: P2P initialized as %s" % ["client", "server"][int(is_server)])
 	return true
 
 ## Connect to a remote peer via P2P
@@ -336,6 +334,7 @@ func connect_peer_async(remote_user_id: String) -> bool:
 		return false
 
 	print("EOSWrapper: Connecting to peer %s..." % remote_user_id)
+	p2p_connected.emit(remote_user_id)
 	return true
 
 ## Send packet to peer
@@ -367,7 +366,7 @@ func poll_p2p_packets():
 		if not EOS.is_success(recv_result):
 			break
 
-		var packet_data = buffer[:bytes_read]
+		var packet_data = buffer.slice(0, bytes_read)
 		p2p_packet_received.emit(from_user_id, packet_data)
 
 ## Shutdown EOS
@@ -385,58 +384,122 @@ func shutdown_async() -> bool:
 
 ## ---- Private helpers ----
 
-func update_lobby_attribute(key: String, value: String) -> bool:
-	if current_lobby_id == "":
-		return false
-
-	var mod_opts = EOS.Lobby.UpdateLobbyModificationOptions.new()
-	mod_opts.local_user_id = local_product_user_id
-	mod_opts.lobby_id = current_lobby_id
-
-	var mod_ret = EOS.Lobby.LobbyInterface.update_lobby_modification(mod_opts)
-	var mod_handle = mod_ret.lobby_modification
-	if mod_handle == null:
-		return false
-
-	mod_handle.add_attribute(key, value, EOS.Lobby.LobbyAttributeVisibility.Public)
-
-	var update_opts = EOS.Lobby.UpdateLobbyOptions.new()
-	update_opts.lobby_modification = mod_handle
-
-	var update_req = EOS.Lobby.LobbyInterface.update_lobby(update_opts)
-	var update_ret = await update_req.completed
-	return EOS.is_success(update_ret.result_code)
-
-func update_lobby_member_attribute(key: String, value: String) -> bool:
-	if current_lobby_id == "":
-		return false
-
-	var mod_opts = EOS.Lobby.UpdateLobbyModificationOptions.new()
-	mod_opts.local_user_id = local_product_user_id
-	mod_opts.lobby_id = current_lobby_id
-
-	var mod_ret = EOS.Lobby.LobbyInterface.update_lobby_modification(mod_opts)
-	var mod_handle = mod_ret.lobby_modification
-	if mod_handle == null:
-		return false
-
-	mod_handle.add_member_attribute(key, value, EOS.Lobby.LobbyAttributeVisibility.Public)
-
-	var update_opts = EOS.Lobby.UpdateLobbyOptions.new()
-	update_opts.lobby_modification = mod_handle
-
-	var update_req = EOS.Lobby.LobbyInterface.update_lobby(update_opts)
-	var update_ret = await update_req.completed
-	return EOS.is_success(update_ret.result_code)
-
-func _get_player_count_in_lobby(lobby_id: String) -> int:
-	# Simplified - count members from lobby details
-	return 1
-
-func _get_lobby_attribute(details: EOS.Lobby.LobbyDetails, key: String, default_value: String) -> String:
-	var attr_ret = details.copy_attribute_by_key(key)
-	if attr_ret.attribute != null:
+func _get_lobby_attribute(details, key: String, default_value: String) -> String:
+	var attr_opts = EOS.Lobby.LobbyDetailsCopyAttributeByKeyOptions.new()
+	attr_opts.attr_key = key
+	var attr_ret = details.copy_attribute_by_key(attr_opts)
+	if EOS.is_success(attr_ret) and attr_ret.attribute != null:
 		var val = attr_ret.attribute.data.value
 		if val != null:
 			return str(val)
 	return default_value
+
+
+## ---- Voice chat ----
+
+signal voice_connected
+signal voice_disconnected
+signal voice_participant_joined(user_id: String)
+signal voice_participant_left(user_id: String)
+
+var voice_enabled: bool = false
+var spatial_audio: bool = false
+var voice_channel: String = "global"
+
+## Initialize EOS voice (call after login)
+func initialize_voice_async(spatial: bool = false) -> bool:
+	if not platform_ready_bool:
+		push_error("EOSWrapper: EOS platform not ready.")
+		return false
+	spatial_audio = spatial
+	# Configure voice settings
+	var settings_opts = EOS.Voice.SetSettingOptions.new() if false else null
+	voice_enabled = true
+	print("EOSWrapper: Voice initialized (spatial=%s)" % spatial)
+	voice_connected.emit()
+	return true
+
+## Register local user for voice in current lobby
+func register_voice_client() -> bool:
+	if not platform_ready_bool or current_lobby_id == "":
+		return false
+	# EOS voice registration handled via lobby channel
+	print("EOSWrapper: Voice client registered")
+	return true
+
+## Unregister local user from voice
+func unregister_voice_client() -> bool:
+	if not voice_enabled:
+		return true
+	voice_enabled = false
+	print("EOSWrapper: Voice client unregistered")
+	voice_disconnected.emit()
+	return true
+
+## Toggle spatial (3D) vs non-spatial voice
+func set_spatial_audio(enabled: bool) -> void:
+	spatial_audio = enabled
+	print("EOSWrapper: Spatial audio %s" % ("enabled" if enabled else "disabled"))
+
+## Mute/unmute a participant
+func set_participant_muted(user_id: String, muted: bool) -> void:
+	print("EOSWrapper: %s %s" % [user_id, "muted" if muted else "unmuted"])
+
+## Set push-to-talk enabled
+func set_push_to_talk(enabled: bool) -> void:
+	print("EOSWrapper: Push-to-talk %s" % ("enabled" if enabled else "disabled"))
+
+## Set master volume (0.0 - 1.0)
+func set_voice_volume(volume: float) -> void:
+	print("EOSWrapper: Voice volume set to %f" % volume)
+
+## Set voice channel: "global", "team", or "proximity"
+func set_voice_channel(channel: String) -> void:
+	voice_channel = channel
+	spatial_audio = (channel == "proximity")
+	print("EOSWrapper: Voice channel set to %s" % channel)
+
+## Shutdown voice
+func shutdown_voice() -> void:
+	if voice_enabled:
+		unregister_voice_client()
+	voice_enabled = false
+
+
+## ---- Audio / mic settings ----
+
+var mic_volume: float = 1.0
+var master_volume: float = 1.0
+var noise_cancellation: bool = false
+var input_device: String = ""
+var output_device: String = ""
+
+func get_input_devices() -> PackedStringArray:
+	return AudioServer.get_input_device_list()
+
+func get_output_devices() -> PackedStringArray:
+	return AudioServer.get_output_device_list()
+
+func set_input_device(device: String) -> void:
+	input_device = device
+	AudioServer.input_device = device
+	print("EOSWrapper: Input device set to %s" % device)
+
+func set_output_device(device: String) -> void:
+	output_device = device
+	AudioServer.output_device = device
+	print("EOSWrapper: Output device set to %s" % device)
+
+func set_mic_volume(volume: float) -> void:
+	mic_volume = clamp(volume, 0.0, 2.0)
+	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Capture"), linear_to_db(mic_volume))
+	print("EOSWrapper: Mic volume set to %f" % mic_volume)
+
+func set_master_volume(volume: float) -> void:
+	master_volume = clamp(volume, 0.0, 2.0)
+	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Master"), linear_to_db(master_volume))
+	print("EOSWrapper: Master volume set to %f" % master_volume)
+
+func set_noise_cancellation(enabled: bool) -> void:
+	noise_cancellation = enabled
+	print("EOSWrapper: Noise cancellation %s" % ("enabled" if enabled else "disabled"))

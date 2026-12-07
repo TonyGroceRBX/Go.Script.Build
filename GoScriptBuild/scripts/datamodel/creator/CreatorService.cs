@@ -200,38 +200,40 @@ public sealed partial class CreatorService : Node, IScriptObject
 		try
 		{
 			await session.Init();
+
+			Interface.StatusBar?.SetStatus("Opening world...");
+			Interface.LoadOverlay?.SetStatus("Opening world");
+			Interface.LoadOverlay?.SetProgress(1);
+
+			// Open world
+			if (targetPlace != null)
+			{
+				session.OpenWorld(Path.GetRelativePath(folder, targetPlace).SanitizePath(), worldOverride);
+			}
+			else
+			{
+				session.OpenMainWorld(worldOverride);
+			}
+
+			Sessions.Add(session);
+
+			// Add to recents
+			await ProjectManager.AddToRecents(folder);
+
+			// Close startup splash on open file
+			StartupSplash.Singleton.Close();
+			Interface.StatusBar?.SetEmpty();
 		}
 		catch (Exception ex)
 		{
+			try { File.WriteAllText("/tmp/creator_err.log", ex.ToString()); } catch { }
 			GSB.PrintErr(ex);
 			Interface.PopupAlert(ex.Message, "Error opening project");
-			throw;
 		}
-
-		Interface.StatusBar?.SetStatus("Opening world...");
-		Interface.LoadOverlay?.SetStatus("Opening world");
-		Interface.LoadOverlay?.SetProgress(1);
-
-		// Open world
-		if (targetPlace != null)
+		finally
 		{
-			session.OpenWorld(Path.GetRelativePath(folder, targetPlace).SanitizePath(), worldOverride);
+			Interface.LoadOverlay?.Hide();
 		}
-		else
-		{
-			session.OpenMainWorld(worldOverride);
-		}
-
-		Interface.LoadOverlay?.Hide();
-
-		Sessions.Add(session);
-
-		// Add to recents
-		await ProjectManager.AddToRecents(folder);
-
-		// Close startup splash on open file
-		StartupSplash.Singleton.Close();
-		Interface.StatusBar?.SetEmpty();
 	}
 
 	public static void SaveCurrentFile(out float savingTime)

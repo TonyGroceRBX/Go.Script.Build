@@ -5,6 +5,7 @@
 using Godot;
 using GoScriptBuild.Client.Settings;
 using GoScriptBuild.Networking;
+using System.Collections.Generic;
 using System.Linq;
 
 namespace GoScriptBuild.Client.UI;
@@ -157,7 +158,14 @@ public sealed partial class UIMenuSettings : UIMenuViewBase
 		else
 		{
 			string[] ips = LanServerDiscoveryHost.GetLocalIPv4Addresses();
-			string list = ips.Length > 0 ? string.Join("\n", ips) : "127.0.0.1";
+			var labeled = new List<string>();
+			foreach (var ip in ips)
+			{
+				string label = ip.StartsWith("127.") ? "Local (This PC - Admin)" :
+					ip.StartsWith("192.168.") ? "LAN (Same Wi-Fi)" : "Online (Friends / Internet)";
+				labeled.Add($"{label}: {ip}");
+			}
+			string list = labeled.Count > 0 ? string.Join("\n", labeled) : "Local (This PC - Admin): 127.0.0.1";
 			info = $"This server's address (share with players):\n{list}\n\nPort: {port}";
 			copyText = (ips.Length > 0 ? ips[0] : "127.0.0.1") + ":" + port;
 		}

@@ -1,0 +1,74 @@
+# Kilo coding rules — GoScriptBuild Creator-only build scope
+# NEVER build CLIENT, SERVER, or installers. Only build GoScriptBuildCreator.
+
+# ============================================================================
+# 1. ENVIRONMENT & PATHS (verified against actual system layout)
+# ============================================================================
+REPO_ROOT=/home/tony/Dev/Go.Script.Build
+GSB_DIR=$REPO_ROOT/GoScriptBuild
+GSB_CSproj=$GSB_DIR/GoScriptBuild.csproj
+GSB_PROJECT_GODOT=$GSB_DIR/project.godot
+GSB_EXPORT_PRESETS=$GSB_DIR/export_presets.cfg
+GODOT_BIN=/usr/local/bin/godot
+DOTNET_BIN=/usr/bin/dotnet
+BUILD_DIR=$REPO_ROOT/builds/linux
+CREATOR_DATA_DIR=$BUILD_DIR/data_GoScriptBuild_linuxbsd_x86_64
+CREATOR_PCK=$BUILD_DIR/GoScriptBuildCreator.pck
+CREATOR_EXE=$BUILD_DIR/GoScriptBuildCreator
+
+# ============================================================================
+# 2. BUILD TARGET (locked to Creator-only)
+# ============================================================================
+PT_BUILD_TARGET=CREATOR
+GODOT_EXPORT_PRESET="Creator Linux"
+DOTNET_CONFIGURATION=ExportRelease
+DOTNET_RUNTIME_IDENTIFIER=linux-x64
+CREATOR_BUILD_DIR=builds/linux
+
+# Forbidden targets — must never be built
+FORBIDDEN_TARGETS=(CLIENT SERVER INSTALLER)
+
+# Validation message
+BUILD_SCOPE_MESSAGE="Building GoScriptBuild Creator ONLY (PT_BUILD_TARGET=CREATOR). CLIENT, SERVER, and installers are forbidden by .kilocoderules."
+
+# ============================================================================
+# 3. MANDATORY TWO-STEP SYNC (run BOTH after every .cs/.tscn/project/assets change)
+# ============================================================================
+STEP1_PUBLISH="dotnet publish $GSB_CSproj -c $DOTNET_CONFIGURATION -r $DOTNET_RUNTIME_IDENTIFIER --self-contained true -p:PT_BUILD_TARGET=$PT_BUILD_TARGET -o $CREATOR_DATA_DIR"
+STEP2_EXPORT="$GODOT_BIN --headless --path $GSB_DIR --export-release \"$GODOT_EXPORT_PRESET\" $CREATOR_PCK"
+
+# Assembly folder naming: Godot 4.7 .NET resolves from project.godot config/name="GoScriptBuild"
+# → data folder = data_GoScriptBuild_linuxbsd_x86_64 (NOT the exe filename)
+# Always publish with --self-contained true (bundles libhostfxr.so)
+
+# ============================================================================
+# 4. RENDERER / AUDIO / STORAGE RULES
+# ============================================================================
+RENDERER_DRIVER="opengl3"        # GT 755M max Vulkan 1.2 → always OpenGL3 compatibility
+RENDERING_METHOD="gl_compatibility"  # project.godot rendering/renderer/rendering_method
+AUDIO_INPUT_ENABLED="true"       # project.godot [audio] audio/driver/enable_input=true
+STORAGE_RULE="Keep all git repos, source, builds strictly on /home/tony/Dev/Go.Script.Build/; NEVER run git/dotnet/godot on the shared partition"
+
+# ============================================================================
+# 5. STRICT CHANGE-LOGGING & APPROVAL RULES
+# ============================================================================
+CHANGELOG=$REPO_ROOT/DEV_CHANGELOG.md
+
+# Change Logging Rule: Every update MUST be logged in DEV_CHANGELOG.md with:
+#   - Date/time of change
+#   - Exact files modified (with paths)
+#   - Exact build commands run (both steps)
+#   - "Do Not Break" instruction explaining WHY each fix exists
+#   - Verification result (pass/fail + how verified)
+
+# Approval Rule: If you discover an accidental mistake, broken feature, or needed
+# change to existing code, STOP and explain what is wrong and what you propose to
+# change, and wait for explicit user approval before modifying or reverting it.
+# Exception: Safe viewport/overlay fixes that only prevent UI freezing may be
+# applied immediately but must still be logged in DEV_CHANGELOG.md.
+
+# ============================================================================
+# 6. BRAND IDENTITY (do not change)
+# ============================================================================
+BRAND_NAME="GoScriptBuild"          # never Polytoria or GoScriptBuild 2.0
+FORBIDDEN_BRAND=(Polytoria "GoScriptBuild 2.0")

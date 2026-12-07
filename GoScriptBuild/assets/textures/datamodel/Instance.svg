@@ -1,3 +1,14 @@
-<svg width="48" height="48" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
-<path d="M37 37V41H11V37H37ZM37 11H11V41L10.7939 40.9951C8.7488 40.8913 7.10865 39.2512 7.00488 37.2061L7 37V11C7 8.79086 8.79086 7 11 7H37C39.2091 7 41 8.79086 41 11V37C41 39.14 39.3194 40.8879 37.2061 40.9951L37 41V11Z" fill="#7F7F7F"/>
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="#FFFFFF"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
+  <circle cx="12" cy="7" r="4" />
 </svg>

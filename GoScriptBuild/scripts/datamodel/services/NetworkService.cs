@@ -742,28 +742,28 @@ public sealed partial class NetworkService : Instance
 		RpcId(1, nameof(NetSetBio), bio);
 	}
 
-	// LAUNCHER-ADD: per-IP connection check for LAN sessions.
-	private bool CheckIpAllowed(int peerID, string username, out string reason)
-	{
-		reason = "This IP already has the maximum number of players connected.";
-		string? ip = NetInstance?.GetPacketPeerFromId(peerID)?.GetRemoteAddress();
-		if (string.IsNullOrEmpty(ip)) return true;
-		bool isLoopback = ip is "127.0.0.1" or "::1" or "localhost";
-		// The admin account may only be used from the host machine (host IP).
-		if (username.Equals("admin", StringComparison.OrdinalIgnoreCase) && !isLoopback)
+		// LAUNCHER-ADD: per-IP connection check for LAN sessions.
+		private bool CheckIpAllowed(int peerID, string username, out string reason)
 		{
-			reason = "The admin account may only be used from the host machine.";
-			return false;
+			reason = "This IP already has the maximum number of players connected.";
+			string? ip = NetInstance?.GetPacketPeerFromId(peerID)?.GetRemoteAddress();
+			if (string.IsNullOrEmpty(ip)) return true;
+			bool isLoopback = ip is "127.0.0.1" or "::1" or "localhost";
+			// The admin account may only be used from the host machine (host IP).
+			if (username.Equals("admin", StringComparison.OrdinalIgnoreCase) && !isLoopback)
+			{
+				reason = "The admin account may only be used from the host machine.";
+				return false;
+			}
+			// Server owner (loopback) is exempt so they can join their own server.
+			if (isLoopback) return true;
+			int current = 0;
+			foreach (string v in _peerIps.Values)
+			{
+				if (v == ip) current++;
+			}
+			return current < MaxPlayers;
 		}
-		// Server owner (loopback) is exempt so they can join their own server.
-		if (isLoopback) return true;
-		int current = 0;
-		foreach (string v in _peerIps.Values)
-		{
-			if (v == ip) current++;
-		}
-		return current < 1;
-	}
 
 	private void SendFriendListToPeer(int peerID, int userID)
 	{

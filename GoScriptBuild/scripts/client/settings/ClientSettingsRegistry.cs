@@ -119,6 +119,33 @@ public static class ClientSettingsRegistry
 				Step = 1f
 			});
 
+		defs.Add(ClientSettingKeys.General.MicVolume,
+			new SettingDef<float>
+			{
+				Key = ClientSettingKeys.General.MicVolume,
+				SectionKey = "general",
+				Label = "Mic Volume",
+				Description = "Microphone volume for voice chat.",
+				ValueKind = SettingValueKind.Float,
+				ControlKind = SettingControlKind.Slider,
+				DefaultValue = 80f,
+				MinValue = 0f,
+				MaxValue = 100f,
+				Step = 1f
+			});
+
+		defs.Add(ClientSettingKeys.General.PushToTalk,
+			new SettingDef<bool>
+			{
+				Key = ClientSettingKeys.General.PushToTalk,
+				SectionKey = "general",
+				Label = "Push to Talk",
+				Description = "Hold V to transmit voice.",
+				ValueKind = SettingValueKind.Bool,
+				ControlKind = SettingControlKind.Toggle,
+				DefaultValue = true
+			});
+
 		defs.Add(ClientSettingKeys.General.CameraSensitivity,
 			new SettingDef<float>
 			{

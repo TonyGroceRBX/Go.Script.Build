@@ -1,3 +1,13 @@
-<svg width="48" height="48" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
-<path d="M20.1639 9C21.0144 9 21.8249 9.36096 22.3938 9.99311L25.1062 13.0069C25.6751 13.639 26.4856 14 27.3361 14H39C40.6569 14 42 15.3431 42 17V36.5C42 38.1569 40.6569 39.5 39 39.5H10C8.34315 39.5 7 38.1569 7 36.5V12C7 10.3431 8.34315 9 10 9H20.1639Z" fill="#FFA15E"/>
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="#FFFFFF"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" />
 </svg>

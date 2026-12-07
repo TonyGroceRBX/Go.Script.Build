@@ -9,7 +9,9 @@ using GoScriptBuild.Datamodel.Resources;
 using GoScriptBuild.Networking;
 using GoScriptBuild.Shared;
 using GoScriptBuild.Utils;
+using System;
 using System.Collections.Generic;
+using System.Text.Json;
 
 namespace GoScriptBuild.Datamodel;
 
@@ -41,6 +43,8 @@ public partial class Animator : Instance
 	private bool _queuePostAnimationImport = false;
 	private readonly HashSet<string> _impluseOneShots = [];
 	private int _customAnimCounter = 0;
+
+	public Dictionary<string, GsbAnimFile> CustomAnimations = [];
 
 	public float BlendSpeed = 10f;
 
@@ -611,6 +615,149 @@ public partial class Animator : Instance
 			AnimationTree.Set(_currentOneShot + "/request", (int)AnimationNodeOneShot.OneShotRequest.Abort);
 			_currentOneShot = null;
 		}
+	}
+
+	// ============================================================================
+	// Custom animations (.gsbanim)
+	// ============================================================================
+
+	[ScriptMethod]
+	public void PlayCustomAnimation(string animName)
+	{
+		if (!CustomAnimations.TryGetValue(animName, out GsbAnimFile? anim))
+		{
+			GSB.PrintWarn($"[Animator] Custom animation not found: {animName}");
+			return;
+		}
+
+		InternalPlayCustomAnimation(anim);
+
+		if (HasAuthority)
+		{
+			Rpc(nameof(NetPlayCustomAnimation), animName);
+		}
+	}
+
+	[NetRpc(AuthorityMode.Authority, TransferMode = TransferMode.Reliable)]
+	private void NetPlayCustomAnimation(string animName)
+	{
+		if (!CustomAnimations.TryGetValue(animName, out GsbAnimFile? anim)) return;
+		InternalPlayCustomAnimation(anim);
+	}
+
+	[NetRpc(AuthorityMode.Authority, TransferMode = TransferMode.Reliable)]
+	internal void NetRecvCustomAnimations(byte[][] raws, string[] names)
+	{
+		CustomAnimations.Clear();
+		for (int i = 0; i < names.Length; i++)
+		{
+			try
+			{
+				GsbAnimFile? anim = JsonSerializer.Deserialize<GsbAnimFile>(System.Text.Encoding.UTF8.GetString(raws[i]));
+				if (anim != null)
+				{
+					CustomAnimations[names[i]] = anim;
+					ImportCustomAnimation(anim);
+				}
+			}
+			catch (Exception ex)
+			{
+				GSB.PrintErr($"[Animator] Failed to deserialize custom animation {names[i]}: {ex.Message}");
+			}
+		}
+	}
+
+	internal void RegisterCustomAnimation(GsbAnimFile anim)
+	{
+		CustomAnimations[anim.AnimationName] = anim;
+		ImportCustomAnimation(anim);
+	}
+
+	private void InternalPlayCustomAnimation(GsbAnimFile anim)
+	{
+		string filteredKey = "custom_" + anim.AnimationName.Replace('/', '_');
+
+		if (!_dynTrack.HasNode(filteredKey))
+		{
+			ImportCustomAnimation(anim);
+		}
+
+		CurrentAnimation = anim.AnimationName;
+		AbortCurrentOneShot();
+		_dynPlayback.Stop();
+
+		Callable.From(() =>
+		{
+			if (_dynTrack.HasNode(filteredKey))
+			{
+				_dynPlayback.Start(filteredKey);
+			}
+			_targetDynBlendValue = 1;
+		}).CallDeferred();
+	}
+
+	private void ImportCustomAnimation(GsbAnimFile anim)
+	{
+		string filteredKey = "custom_" + anim.AnimationName.Replace('/', '_');
+		if (_dynTrack.HasNode(filteredKey)) return;
+
+		// Create a Godot.Animation from the bone track data
+		Godot.Animation godotAnim = CreateGodotAnimation(anim);
+
+		// Create a temporary AnimationLibrary and register it
+		AnimationLibrary animLib = new();
+		animLib.AddAnimation(filteredKey, godotAnim);
+
+		string internalKey = "custom_lib_" + anim.AnimationName.Replace('/', '_');
+		AnimPlay.AddAnimationLibrary(internalKey, animLib);
+		AnimationTree.AddAnimationLibrary(internalKey, animLib);
+
+		// Import into the state machine
+		AnimationList.Add(anim.AnimationName);
+		AnimationNodeAnimation animationNode = new()
+		{
+			Animation = filteredKey,
+			LoopMode = anim.Loop ? Animation.LoopModeEnum.Linear : Animation.LoopModeEnum.None
+		};
+		_dynTrack.AddNode(filteredKey, animationNode, new Vector2(0, 200));
+		_dynTrack.AddTransition("Start", filteredKey, new()
+		{
+			AdvanceMode = AnimationNodeStateMachineTransition.AdvanceModeEnum.Auto
+		});
+		_dynTrack.AddTransition(filteredKey, "End", new()
+		{
+			AdvanceMode = AnimationNodeStateMachineTransition.AdvanceModeEnum.Auto,
+			SwitchMode = AnimationNodeStateMachineTransition.SwitchModeEnum.AtEnd,
+		});
+	}
+
+	private static Godot.Animation CreateGodotAnimation(GsbAnimFile anim)
+	{
+		Godot.Animation godotAnim = new()
+		{
+			Length = anim.Duration,
+			LoopMode = anim.Loop ? Animation.LoopModeEnum.Linear : Animation.LoopModeEnum.None
+		};
+
+		foreach (BoneTrack track in anim.Tracks)
+		{
+			string trackPath = $"Poly/Skeleton3D:{track.BoneName}";
+			int trackIdx = godotAnim.AddTrack(Animation.TrackType.Rotation3D);
+			godotAnim.TrackSetPath(trackIdx, trackPath);
+
+			// Sort keyframes by time
+			BoneKeyframe[] sorted = [.. track.Keyframes];
+			Array.Sort(sorted, (a, b) => a.Time.CompareTo(b.Time));
+
+			for (int i = 0; i < sorted.Length; i++)
+			{
+				BoneKeyframe kf = sorted[i];
+				Quaternion q = kf.ToQuaternion();
+				godotAnim.TrackInsertKey(trackIdx, kf.Time, q);
+			}
+		}
+
+		return godotAnim;
 	}
 
 	// We need this for now since memory pack doesn't like dictionaries in release builds

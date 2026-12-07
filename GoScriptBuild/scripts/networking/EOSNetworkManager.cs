@@ -28,7 +28,14 @@ public partial class EOSNetworkManager : Node
 	[Signal] public delegate void P2PConnectionEstablishedEventHandler(string remoteUserId);
 	[Signal] public delegate void P2PConnectionClosedEventHandler(string remoteUserId);
 	[Signal] public delegate void P2PPacketReceivedEventHandler(string fromUserId, byte[] data);
+	[Signal] public delegate void VoiceConnectedEventHandler();
+	[Signal] public delegate void VoiceDisconnectedEventHandler();
+	[Signal] public delegate void VoiceParticipantJoinedEventHandler(string userId);
+	[Signal] public delegate void VoiceParticipantLeftEventHandler(string userId);
 
+	private Label? _micHud;
+	private AudioStreamPlayer? _micPlayer;
+	private AudioEffectCapture? _micCapture;
 	private Node? _wrapper;
 	private bool _platformReady = false;
 
@@ -43,6 +50,26 @@ public partial class EOSNetworkManager : Node
 	private TaskCompletionSource<bool>? _connectPeerTcs;
 	private Godot.Collections.Array? _pendingLobbies;
 
+	public override void _Input(InputEvent @event)
+	{
+		if (@event is InputEventKey keyEvent && keyEvent.Keycode == Key.V)
+		{
+			if (keyEvent.Pressed)
+			{
+				SetPushToTalk(true);
+				IsSpeaking = true;
+				CurrentMicLevel = 1f;
+				if (VoiceEnabled) SetParticipantMuted("", false);
+			}
+			else
+			{
+				SetPushToTalk(false);
+				IsSpeaking = false;
+				CurrentMicLevel = 0f;
+				if (VoiceEnabled) SetParticipantMuted("", true);
+			}
+		}
+	}
 	public override void _Ready()
 	{
 		var tree = GetTree();
@@ -74,6 +101,30 @@ public partial class EOSNetworkManager : Node
 			_wrapper.Connect("p2p_disconnected", Callable.From<string>(OnP2PDisconnected));
 			_wrapper.Connect("p2p_packet_received", Callable.From<string, Godot.Collections.Array<byte>>(OnP2PPacketReceived));
 		}
+
+		// Mic capture setup
+		var micBusIdx = AudioServer.GetBusIndex("MicCapture");
+		if (micBusIdx < 0)
+		{
+			AudioServer.AddBus();
+			micBusIdx = AudioServer.BusCount - 1;
+			AudioServer.SetBusName(micBusIdx, "MicCapture");
+			AudioServer.SetBusMute(micBusIdx, true);
+			var capture = new AudioEffectCapture();
+			AudioServer.AddBusEffect(micBusIdx, capture);
+		}
+		_micCapture = AudioServer.GetBusEffect(micBusIdx, 0) as AudioEffectCapture;
+
+		_micPlayer = new AudioStreamPlayer { Stream = new AudioStreamMicrophone(), Bus = "MicCapture" };
+		AddChild(_micPlayer);
+		_micPlayer.Play();
+
+		// Corner HUD mic indicator
+		var canvas = new CanvasLayer();
+		_micHud = new Label { Text = "[MIC muted]", MouseFilter = Control.MouseFilterEnum.Ignore };
+		_micHud.Position = new Vector2(16, 16);
+		canvas.AddChild(_micHud);
+		AddChild(canvas);
 	}
 
 	public override void _Process(double delta)
@@ -81,6 +132,39 @@ public partial class EOSNetworkManager : Node
 		if (_platformReady && _wrapper != null)
 		{
 			_wrapper.Call("poll_p2p_packets");
+		}
+		if (_micCapture != null && Input.IsKeyPressed(Key.V))
+		{
+			var frames = _micCapture.GetFramesAvailable();
+			if (frames > 0)
+			{
+				var data = _micCapture.GetBuffer(frames);
+				float peak = 0f;
+				for (int i = 0; i < data.Length; i++)
+				{
+					float v = Mathf.Abs(data[i].X);
+					if (v > peak) peak = v;
+				}
+				CurrentMicLevel = Mathf.Clamp(peak * 2f, 0f, 1f);
+				IsSpeaking = CurrentMicLevel > 0.05f;
+				if (!string.IsNullOrEmpty(LocalPlayerName))
+				{
+					RpcId(1, nameof(ReportVoiceLevel), LocalPlayerName, LevelToInt(CurrentMicLevel, IsSpeaking));
+				}
+			}
+		}
+		else if (!Input.IsKeyPressed(Key.V))
+		{
+			CurrentMicLevel = 0f;
+			IsSpeaking = false;
+			if (!string.IsNullOrEmpty(LocalPlayerName))
+			{
+				RpcId(1, nameof(ReportVoiceLevel), LocalPlayerName, 0);
+			}
+		}
+		if (_micHud != null)
+		{
+			_micHud.Text = IsSpeaking ? $"[MIC {MicLevelDots()}]" : "[MIC muted]";
 		}
 	}
 
@@ -353,8 +437,83 @@ public partial class EOSNetworkManager : Node
 		EmitSignal(SignalName.P2PPacketReceived, fromUserId, byteArray);
 	}
 
-	/// <summary>
-	/// Information about a discovered lobby/server.
+	// ---- Voice chat ----
+
+	public bool SpatialAudio { get; private set; } = false;
+	public bool VoiceEnabled { get; private set; } = false;
+	public float CurrentMicLevel { get; private set; } = 0f;
+	public bool IsSpeaking { get; private set; } = false;
+
+	// Per-player voice level sync (0 = silent, 1 = .!, 2 = .!!, 3 = .!!!)
+	private readonly Dictionary<string, int> _voiceLevels = new();
+	public string LocalPlayerName { get; set; } = "Local";
+
+	public int GetPlayerVoiceLevel(string playerName)
+	{
+		if (string.IsNullOrEmpty(playerName)) return 0;
+		if (playerName == LocalPlayerName) return LevelToInt(CurrentMicLevel, IsSpeaking);
+		return _voiceLevels.GetValueOrDefault(playerName, 0);
+	}
+
+	// Clients report their voice level to the host (peer 1)
+	[Rpc(MultiplayerApi.RpcMode.AnyPeer, CallLocal = true)]
+	public void ReportVoiceLevel(string playerName, int level)
+	{
+		if (Multiplayer.GetUniqueId() != 1) return;
+		_voiceLevels[playerName] = level;
+		Rpc(nameof(SetPlayerVoiceLevel), playerName, level);
+	}
+
+	[Rpc(MultiplayerApi.RpcMode.Authority, CallLocal = true)]
+	public void SetPlayerVoiceLevel(string playerName, int level)
+	{
+		_voiceLevels[playerName] = level;
+	}
+
+	private static int LevelToInt(float level, bool speaking)
+	{
+		if (!speaking || level <= 0.05f) return 0;
+		if (level >= 0.66f) return 3;
+		if (level >= 0.33f) return 2;
+		return 1;
+	}
+
+	public async Task<bool> InitializeVoiceAsync(bool spatial = false)
+	{
+		SpatialAudio = spatial;
+		_wrapper?.Call("initialize_voice_async", spatial);
+		VoiceEnabled = true;
+		EmitSignal(SignalName.VoiceConnected);
+		await Task.CompletedTask;
+		return true;
+	}
+
+	public void RegisterVoiceClient() => _wrapper?.Call("register_voice_client");
+	public void UnregisterVoiceClient()
+	{
+		_wrapper?.Call("unregister_voice_client");
+		VoiceEnabled = false;
+		EmitSignal(SignalName.VoiceDisconnected);
+	}
+	public void SetSpatialAudio(bool enabled) { SpatialAudio = enabled; _wrapper?.Call("set_spatial_audio", enabled); }
+	public void SetParticipantMuted(string userId, bool muted) => _wrapper?.Call("set_participant_muted", userId, muted);
+	public void SetPushToTalk(bool enabled) => _wrapper?.Call("set_push_to_talk", enabled);
+	public void SetVoiceVolume(float volume) => _wrapper?.Call("set_voice_volume", volume);
+	public void SetVoiceChannel(string channel) => _wrapper?.Call("set_voice_channel", channel);
+	public string[] GetInputDevices() => _wrapper?.Call("get_input_devices").AsStringArray() ?? Array.Empty<string>();
+	public string[] GetOutputDevices() => _wrapper?.Call("get_output_devices").AsStringArray() ?? Array.Empty<string>();
+	public void SetInputDevice(string device) => _wrapper?.Call("set_input_device", device);
+	public void SetOutputDevice(string device) => _wrapper?.Call("set_output_device", device);
+	public void SetMicVolume(float volume) => _wrapper?.Call("set_mic_volume", volume);
+	public void SetMasterVolume(float volume) => _wrapper?.Call("set_master_volume", volume);
+	public void SetNoiseCancellation(bool enabled) => _wrapper?.Call("set_noise_cancellation", enabled);
+
+	private string MicLevelDots()
+	{
+		if (CurrentMicLevel >= 0.66f) return ".!!!";
+		if (CurrentMicLevel >= 0.33f) return ".!!";
+		return ".!";
+	}
 	/// </summary>
 	public class LobbyInfo
 	{

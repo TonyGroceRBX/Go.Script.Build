@@ -4,6 +4,7 @@
 
 using Godot;
 using GoScriptBuild.Datamodel;
+using GoScriptBuild.Networking;
 
 namespace GoScriptBuild.Client;
 
@@ -35,10 +36,34 @@ public partial class Nametag : Node3D
 		base._ExitTree();
 	}
 
+	private string _baseName = "";
+
+	public override void _Process(double delta)
+	{
+		var mgr = GetNodeOrNull<EOSNetworkManager>("/root/EOSNetworkManager");
+		int level = 0;
+		if (mgr != null)
+		{
+			bool isLocal = Target is Player plr && plr.IsLocal;
+			string name = isLocal ? mgr.LocalPlayerName : Target.Name;
+			level = mgr.GetPlayerVoiceLevel(name);
+		}
+		string suffix = level switch
+		{
+			3 => " .!!!",
+			2 => " .!!",
+			1 => " .!",
+			_ => ""
+		};
+		var fullText = _baseName + suffix;
+		if (_titleLabel.Text != fullText) { _titleLabel.Text = _outlineLabel.Text = fullText; }
+	}
+
 	public void UpdateNameTag()
 	{
 		Visible = Target.UseNametag && Target.NametagVisibleRadius > 0 && !(Target is Player plr && plr.IsLocal);
-		_titleLabel.Text = _outlineLabel.Text = Target.DisplayName != string.Empty ? Target.DisplayName : Target.Name;
+		_baseName = Target.DisplayName != string.Empty ? Target.DisplayName : Target.Name;
+		_titleLabel.Text = _outlineLabel.Text = _baseName;
 		_titleLabel.VisibilityRangeEnd = _outlineLabel.VisibilityRangeEnd = _healthBar.VisibilityRangeEnd = Target.NametagVisibleRadius;
 		_healthBar.Visible = Target.Health < Target.MaxHealth;
 		float health = Target.MaxHealth > 0 ? Target.Health / Target.MaxHealth : 1;
