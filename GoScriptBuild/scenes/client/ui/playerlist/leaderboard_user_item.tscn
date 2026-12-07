@@ -6,7 +6,7 @@
 [ext_resource type="Texture2D" uid="uid://mic2tex2024" path="res://assets/textures/client/ui/playerlist/mic_2.png" id="mic_2_tex"]
 [ext_resource type="Texture2D" uid="uid://mic3tex2024" path="res://assets/textures/client/ui/playerlist/mic_3.png" id="mic_3_tex"]
 
-[node name="UserItem" type="Button" unique_id=1315937502 node_paths=PackedStringArray("_usernameLabel", "_statsBox", "_badgeRect")]
+[node name="UserItem" type="Button" unique_id=1315937502 node_paths=PackedStringArray("_usernameLabel", "_statsBox", "_badgeRect", "_micIcon")]
 custom_minimum_size = Vector2(0, 20)
 anchors_preset = 10
 anchor_right = 1.0
@@ -51,7 +51,7 @@ text = "Username"
 text_overrun_behavior = 5
 
 [node name="MicIcon" type="TextureRect" parent="Item/PlayerInfo" unique_id=444888999]
-custom_minimum_size = Vector2(18, 18)
+custom_minimum_size = Vector2(24, 24)
 layout_mode = 2
 expand_mode = 1
 stretch_mode = 5

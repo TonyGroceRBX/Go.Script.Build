@@ -2,7 +2,18 @@
 
 [ext_resource type="Script" uid="uid://cw5atsra8g0t8" path="res://scripts/client/ui/playerlist/UILeaderboard.cs" id="1_1o8yt"]
 
-[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_romx1"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxEmpty_romx1"]
+bg_color = Color(0.07058824, 0.09411765, 0.14901961, 0.9)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.21960784, 0.7372549, 0.98039216, 1)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
+anti_aliasing = true
 
 [node name="Leaderboard" type="ScrollContainer" unique_id=461652606 node_paths=PackedStringArray("_layout", "_headerRow")]
 size_flags_horizontal = 3
@@ -31,6 +42,7 @@ layout_mode = 2
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 11
+theme_override_colors/font_color = Color(0.21960784, 0.7372549, 0.98039216, 1)
 text = "Playerlist"
 
 [node name="Spacer" type="Control" parent="Layout/Header" unique_id=736875038]

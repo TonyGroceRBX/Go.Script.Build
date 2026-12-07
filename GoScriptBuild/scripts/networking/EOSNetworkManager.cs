@@ -33,7 +33,6 @@ public partial class EOSNetworkManager : Node
 	[Signal] public delegate void VoiceParticipantJoinedEventHandler(string userId);
 	[Signal] public delegate void VoiceParticipantLeftEventHandler(string userId);
 
-	private Label? _micHud;
 	private AudioStreamPlayer? _micPlayer;
 	private AudioEffectCapture? _micCapture;
 	private Node? _wrapper;
@@ -118,13 +117,6 @@ public partial class EOSNetworkManager : Node
 		_micPlayer = new AudioStreamPlayer { Stream = new AudioStreamMicrophone(), Bus = "MicCapture" };
 		AddChild(_micPlayer);
 		_micPlayer.Play();
-
-		// Corner HUD mic indicator
-		var canvas = new CanvasLayer();
-		_micHud = new Label { Text = "[MIC muted]", MouseFilter = Control.MouseFilterEnum.Ignore };
-		_micHud.Position = new Vector2(16, 16);
-		canvas.AddChild(_micHud);
-		AddChild(canvas);
 	}
 
 	public override void _Process(double delta)
@@ -161,10 +153,6 @@ public partial class EOSNetworkManager : Node
 			{
 				RpcId(1, nameof(ReportVoiceLevel), LocalPlayerName, 0);
 			}
-		}
-		if (_micHud != null)
-		{
-			_micHud.Text = IsSpeaking ? $"[MIC {MicLevelDots()}]" : "[MIC muted]";
 		}
 	}
 
@@ -508,13 +496,7 @@ public partial class EOSNetworkManager : Node
 	public void SetMasterVolume(float volume) => _wrapper?.Call("set_master_volume", volume);
 	public void SetNoiseCancellation(bool enabled) => _wrapper?.Call("set_noise_cancellation", enabled);
 
-	private string MicLevelDots()
-	{
-		if (CurrentMicLevel >= 0.66f) return ".!!!";
-		if (CurrentMicLevel >= 0.33f) return ".!!";
-		return ".!";
-	}
-	/// </summary>
+	/// <summary>
 	public class LobbyInfo
 	{
 		public string LobbyId = "";
