@@ -6,8 +6,8 @@
 [ext_resource type="ArrayMesh" uid="uid://bhr51pakl7scd" path="res://assets/goscriptbuild/avatar/RightArm.tres" id="4_onddc"]
 [ext_resource type="ArrayMesh" uid="uid://d0i6g8au05c1d" path="res://assets/goscriptbuild/avatar/RightLeg.tres" id="5_b75bp"]
 [ext_resource type="ArrayMesh" uid="uid://bs6a3awbg4m5f" path="res://assets/goscriptbuild/avatar/Torso.tres" id="6_0vr36"]
-[ext_resource type="BoxMesh" uid="uid://clawthumb001" path="res://assets/goscriptbuild/avatar/claw_thumb.tres" id="7_clawt"]
-[ext_resource type="BoxMesh" uid="uid://clawgripper001" path="res://assets/goscriptbuild/avatar/claw_gripper.tres" id="8_clawg"]
+[ext_resource type="ArrayMesh" uid="uid://clawthumb001" path="res://assets/goscriptbuild/avatar/claw_thumb.tres" id="7_clawt"]
+[ext_resource type="ArrayMesh" uid="uid://clawgripper001" path="res://assets/goscriptbuild/avatar/claw_gripper.tres" id="8_clawg"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_jcvlk"]
 radius = 0.36767578
