@@ -45,6 +45,9 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 	private const float BlendSpeed = 5f;
 	private const float LookBlendSpeed = 15f;
 	private static readonly Color _defaultBodyColor = Colors.White;
+	private static readonly Color _warmSkinTone = new Color(0.96f, 0.72f, 0.55f);
+	private static readonly Color _cobaltBlue = new Color(0.12f, 0.44f, 0.92f);
+	private static readonly Color _charcoalGray = new Color(0.20f, 0.22f, 0.25f);
 
 	private const int ClothingWidth = 1024;
 	private const int ClothingHeight = 1024;
@@ -260,7 +263,12 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 
 	public override void InitOverrides()
 	{
-		HeadColor = TorsoColor = LeftArmColor = RightArmColor = LeftLegColor = RightLegColor = _defaultBodyColor;
+		HeadColor = _warmSkinTone;
+		TorsoColor = _cobaltBlue;
+		LeftArmColor = _warmSkinTone;
+		RightArmColor = _warmSkinTone;
+		LeftLegColor = _charcoalGray;
+		RightLegColor = _charcoalGray;
 		base.InitOverrides();
 	}
 
@@ -316,6 +324,12 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 		}
 
 		Pivot.Scale = NodeSize;
+
+		// GSB Avatar proportions: athletic broader torso & shoulders
+		TorsoMeshInstance.Scale = new Vector3(1.15f, 1.05f, 1.12f);
+		LeftArmMeshInstance.Scale = new Vector3(1.08f, 1.0f, 1.0f);
+		RightArmMeshInstance.Scale = new Vector3(1.08f, 1.0f, 1.0f);
+		HeadMeshInstance.Scale = new Vector3(0.95f, 0.95f, 0.95f);
 
 		HeadMeshInstance.MaterialOverride = _headMat;
 		TorsoMeshInstance.MaterialOverride = _torsoMat;
@@ -818,12 +832,12 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 	[ScriptMethod]
 	public void ClearAppearance()
 	{
-		HeadColor = _defaultBodyColor;
-		TorsoColor = _defaultBodyColor;
-		LeftArmColor = _defaultBodyColor;
-		RightArmColor = _defaultBodyColor;
-		LeftLegColor = _defaultBodyColor;
-		RightLegColor = _defaultBodyColor;
+		HeadColor = _warmSkinTone;
+		TorsoColor = _cobaltBlue;
+		LeftArmColor = _warmSkinTone;
+		RightArmColor = _warmSkinTone;
+		LeftLegColor = _charcoalGray;
+		RightLegColor = _charcoalGray;
 		FaceImage = null;
 		_faceOverrided = false;
 		_bodyOverrided = false;
@@ -852,7 +866,17 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 		// Prevent reloading
 		int myCount = _loadAppearanceCount;
 
-		APIAvatarResponse avatarData = await GoScriptBuildAPI.GetUserAvatarFromID(userID);
+		APIAvatarResponse? avatarData = null;
+
+		try
+		{
+			avatarData = await GoScriptBuildAPI.GetUserAvatarFromID(userID);
+		}
+		catch (Exception ex)
+		{
+			GSB.PrintErr($"[GoScriptBuildModel] Avatar API fetch failed for user {userID}, using local GSB defaults: {ex.Message}");
+		}
+
 		if (myCount != _loadAppearanceCount) throw new OperationCanceledException("The avatar is cancelled");
 
 		if (IsDeleted)
@@ -860,17 +884,18 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 			throw new OperationCanceledException("The avatar is deleted");
 		}
 
-		// Apply body color
-		HeadColor = Color.FromString(avatarData.Colors.Head, _defaultBodyColor);
-		TorsoColor = Color.FromString(avatarData.Colors.Torso, _defaultBodyColor);
-		LeftArmColor = Color.FromString(avatarData.Colors.LeftArm, _defaultBodyColor);
-		RightArmColor = Color.FromString(avatarData.Colors.RightArm, _defaultBodyColor);
-		LeftLegColor = Color.FromString(avatarData.Colors.LeftLeg, _defaultBodyColor);
-		RightLegColor = Color.FromString(avatarData.Colors.RightLeg, _defaultBodyColor);
+		// Apply body color — GSB default palette when API unavailable
+		APIAvatarResponse data = avatarData ?? new APIAvatarResponse();
+		HeadColor = Color.FromString(data.Colors.Head, _warmSkinTone);
+		TorsoColor = Color.FromString(data.Colors.Torso, _cobaltBlue);
+		LeftArmColor = Color.FromString(data.Colors.LeftArm, _warmSkinTone);
+		RightArmColor = Color.FromString(data.Colors.RightArm, _warmSkinTone);
+		LeftLegColor = Color.FromString(data.Colors.LeftLeg, _charcoalGray);
+		RightLegColor = Color.FromString(data.Colors.RightLeg, _charcoalGray);
 
 		bool hasTool = false;
 
-		foreach (APIAvatarAsset asset in avatarData.Assets)
+		foreach (APIAvatarAsset asset in data.Assets)
 		{
 			if (asset.Type == "clothing")
 			{
