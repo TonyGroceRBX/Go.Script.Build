@@ -1,11 +1,13 @@
 [gd_scene format=3 uid="uid://cv2cn22hy8yak"]
 
-[ext_resource type="ArrayMesh" uid="uid://11a5y3ndevw7" path="res://assets/models/bodyparts/default/Head.tres" id="1_2unpt"]
-[ext_resource type="ArrayMesh" uid="uid://b7mgp7tiwpohm" path="res://assets/models/bodyparts/default/LeftArm.tres" id="2_0wxqo"]
-[ext_resource type="ArrayMesh" uid="uid://barh46kp8omve" path="res://assets/models/bodyparts/default/LeftLeg.tres" id="3_bh3ai"]
-[ext_resource type="ArrayMesh" uid="uid://bhr51pakl7scd" path="res://assets/models/bodyparts/default/RightArm.tres" id="4_onddc"]
-[ext_resource type="ArrayMesh" uid="uid://d0i6g8au05c1d" path="res://assets/models/bodyparts/default/RightLeg.tres" id="5_b75bp"]
-[ext_resource type="ArrayMesh" uid="uid://bs6a3awbg4m5f" path="res://assets/models/bodyparts/default/Torso.tres" id="6_0vr36"]
+[ext_resource type="ArrayMesh" uid="uid://11a5y3ndevw7" path="res://assets/goscriptbuild/avatar/Head.tres" id="1_2unpt"]
+[ext_resource type="ArrayMesh" uid="uid://b7mgp7tiwpohm" path="res://assets/goscriptbuild/avatar/LeftArm.tres" id="2_0wxqo"]
+[ext_resource type="ArrayMesh" uid="uid://barh46kp8omve" path="res://assets/goscriptbuild/avatar/LeftLeg.tres" id="3_bh3ai"]
+[ext_resource type="ArrayMesh" uid="uid://bhr51pakl7scd" path="res://assets/goscriptbuild/avatar/RightArm.tres" id="4_onddc"]
+[ext_resource type="ArrayMesh" uid="uid://d0i6g8au05c1d" path="res://assets/goscriptbuild/avatar/RightLeg.tres" id="5_b75bp"]
+[ext_resource type="ArrayMesh" uid="uid://bs6a3awbg4m5f" path="res://assets/goscriptbuild/avatar/Torso.tres" id="6_0vr36"]
+[ext_resource type="BoxMesh" uid="uid://clawthumb001" path="res://assets/goscriptbuild/avatar/claw_thumb.tres" id="7_clawt"]
+[ext_resource type="BoxMesh" uid="uid://clawgripper001" path="res://assets/goscriptbuild/avatar/claw_gripper.tres" id="8_clawg"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_jcvlk"]
 radius = 0.36767578
@@ -4745,6 +4747,14 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
 bone_name = "Hand.R"
 bone_idx = 5
 
+[node name="RightHandClawThumb" type="MeshInstance3D" parent="Character/Poly/Skeleton3D/RightHandPivot" unique_id=2999999993]
+mesh = ExtResource("7_clawt")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.04, 0, 0)
+
+[node name="RightHandClawGripper" type="MeshInstance3D" parent="Character/Poly/Skeleton3D/RightHandPivot" unique_id=2999999994]
+mesh = ExtResource("8_clawg")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.05, 0, 0)
+
 [node name="O_LowerArm_R" type="BoneAttachment3D" parent="Character/Poly/Skeleton3D" unique_id=1408807028]
 transform = Transform3D(4.4237822e-08, -0.25881907, -0.9659257, -7.21775e-08, -0.9659257, 0.25881907, -0.9999999, 6.4825144e-08, 2.2817403e-08, -1.509738, 7.17211, 4.4644914e-08)
 bone_name = "LowerArm.R"
@@ -4773,6 +4783,14 @@ transform = Transform3D(0.060304303, 0.23175763, 0.97090256, 0.9677746, -0.25181
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
 bone_name = "Hand.L"
 bone_idx = 8
+
+[node name="LeftHandClawThumb" type="MeshInstance3D" parent="Character/Poly/Skeleton3D/LeftHandPivot" unique_id=2999999995]
+mesh = ExtResource("7_clawt")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.04, 0, 0)
+
+[node name="LeftHandClawGripper" type="MeshInstance3D" parent="Character/Poly/Skeleton3D/LeftHandPivot" unique_id=2999999996]
+mesh = ExtResource("8_clawg")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.05, 0, 0)
 
 [node name="O_LowerArm_L" type="BoneAttachment3D" parent="Character/Poly/Skeleton3D" unique_id=1634730990]
 transform = Transform3D(4.284084e-08, 0.258819, 0.9659258, 7.194467e-08, -0.9659255, 0.2588191, 0.99999976, 6.481969e-08, 2.188608e-08, 1.5097378, 7.1721106, 4.4644885e-08)

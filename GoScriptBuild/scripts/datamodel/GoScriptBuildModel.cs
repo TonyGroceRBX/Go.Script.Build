@@ -37,6 +37,10 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 	internal Node3D Pivot = null!;
 	internal Node3D? LeftHandPivot;
 	internal Node3D? RightHandPivot;
+	internal MeshInstance3D? LeftHandClawThumb;
+	internal MeshInstance3D? LeftHandClawGripper;
+	internal MeshInstance3D? RightHandClawThumb;
+	internal MeshInstance3D? RightHandClawGripper;
 
 	private const float BlendSpeed = 5f;
 	private const float LookBlendSpeed = 15f;
@@ -280,6 +284,16 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 
 		LeftHandPivot = GDNode.GetNodeOrNull<Node3D>("Character/Poly/Skeleton3D/LeftHandPivot");
 		RightHandPivot = GDNode.GetNodeOrNull<Node3D>("Character/Poly/Skeleton3D/RightHandPivot");
+
+		LeftHandClawThumb = LeftHandPivot?.GetNodeOrNull<MeshInstance3D>("LeftHandClawThumb");
+		LeftHandClawGripper = LeftHandPivot?.GetNodeOrNull<MeshInstance3D>("LeftHandClawGripper");
+		RightHandClawThumb = RightHandPivot?.GetNodeOrNull<MeshInstance3D>("RightHandClawThumb");
+		RightHandClawGripper = RightHandPivot?.GetNodeOrNull<MeshInstance3D>("RightHandClawGripper");
+
+		if (LeftHandClawThumb != null) LeftHandClawThumb.MaterialOverride = _leftArmMat;
+		if (LeftHandClawGripper != null) LeftHandClawGripper.MaterialOverride = _leftArmMat;
+		if (RightHandClawThumb != null) RightHandClawThumb.MaterialOverride = _rightArmMat;
+		if (RightHandClawGripper != null) RightHandClawGripper.MaterialOverride = _rightArmMat;
 
 		Pivot.Scale = NodeSize;
 
@@ -596,7 +610,7 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 
 	private static void ApplyDefaultBodyPart(MeshInstance3D m3d, string k)
 	{
-		m3d.Mesh = GD.Load<Godot.Mesh>($"res://assets/models/bodyparts/default/{k}.tres");
+		m3d.Mesh = GD.Load<Godot.Mesh>($"res://assets/goscriptbuild/avatar/{k}.tres");
 	}
 
 	private static void ApplyBodyPart(Node source, MeshInstance3D target, string sourceName)
