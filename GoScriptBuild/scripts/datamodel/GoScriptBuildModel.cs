@@ -452,18 +452,11 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 					HeadMeshInstance.GetParent()?.RemoveChild(HeadMeshInstance);
 					headAttach.AddChild(HeadMeshInstance);
 
-					// Compute desired head origin in model space from torso top-center
-					// gsb_rigged_avatar.glb faces +Z, align via torso AABB top center
-					var headAabb = HeadMeshInstance.GetAabb();
-					var torsoAabb = TorsoMeshInstance != null ? TorsoMeshInstance.GetAabb() : headAabb;
+					// Surface_4 mesh vertices already sit at model-space (0, 1.545..2.000, 0),
+					// so mapping Vector3.Zero through spine2Rest.AffineInverse() places head
+					// 100% dead-center on torso between shoulders.
 					var spine2Rest = Skeleton.GetBoneGlobalRest(spine2Idx);
-					Vector3 desiredHeadOriginInModelSpace = new Vector3(
-						torsoAabb.GetCenter().X,
-						torsoAabb.End.Y - headAabb.Position.Y - 0.02f,
-						torsoAabb.GetCenter().Z
-					);
-					// Convert model-space position to bone-local space via AffineInverse
-					HeadMeshInstance.Position = spine2Rest.AffineInverse() * desiredHeadOriginInModelSpace;
+					HeadMeshInstance.Position = spine2Rest.AffineInverse().Origin;
 				}
 			}
 
