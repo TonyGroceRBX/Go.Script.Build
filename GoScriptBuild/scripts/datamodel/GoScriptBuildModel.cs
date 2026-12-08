@@ -430,14 +430,15 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 				}
 			}
 
-			// Make Head (Surface_4) 100% rigid on mixamorigHead so shoulder/arm skin weights
+			// Make Head (Surface_4) 100% rigid on mixamorigSpine2 so shoulder/arm skin weights
 			// can never dent or warp the head during animations (e.g. jump arm swing).
+			// mixamorigSpine2 is the upper-chest collar bone dead-center between the shoulders.
 			if (HeadMeshInstance != null && Skeleton != null)
 			{
-				int headBoneIdx = Skeleton.FindBone("mixamorigHead");
-				if (headBoneIdx >= 0)
+				int spine2Idx = Skeleton.FindBone("mixamorigSpine2");
+				if (spine2Idx >= 0)
 				{
-					var headAttach = new BoneAttachment3D { Name = "HeadRigidAttach", BoneName = "mixamorigHead" };
+					var headAttach = new BoneAttachment3D { Name = "HeadRigidAttach", BoneName = "mixamorigSpine2" };
 					headAttach.Scale = Vector3.One;
 					Skeleton.AddChild(headAttach);
 
@@ -445,20 +446,24 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 					HeadMeshInstance.Skin = null;
 					HeadMeshInstance.Skeleton = new NodePath();
 					HeadMeshInstance.Scale = Vector3.One;
+					HeadMeshInstance.Rotation = Vector3.Zero;
 
 					// Reparent under BoneAttachment3D for rigid head follow
 					HeadMeshInstance.GetParent()?.RemoveChild(HeadMeshInstance);
 					headAttach.AddChild(HeadMeshInstance);
 
-				// Position head dead-center on top of torso using exact rest-pose AABB alignment
-				// gsb_rigged_avatar.glb faces +Z, so align via torso center vs head bone rest origin
-				var headAabb = HeadMeshInstance.GetAabb();
-				var torsoAabb = TorsoMeshInstance != null ? TorsoMeshInstance.GetAabb() : headAabb;
-				var headBoneRest = Skeleton.GetBoneGlobalRest(headBoneIdx);
-				float localNeckY = torsoAabb.End.Y - headBoneRest.Origin.Y - headAabb.Position.Y - 0.02f;
-				float localNeckZ = torsoAabb.GetCenter().Z - headBoneRest.Origin.Z;
-				float localNeckX = torsoAabb.GetCenter().X - headBoneRest.Origin.X;
-				HeadMeshInstance.Position = new Vector3(localNeckX, localNeckY, localNeckZ);
+					// Compute desired head origin in model space from torso top-center
+					// gsb_rigged_avatar.glb faces +Z, align via torso AABB top center
+					var headAabb = HeadMeshInstance.GetAabb();
+					var torsoAabb = TorsoMeshInstance != null ? TorsoMeshInstance.GetAabb() : headAabb;
+					var spine2Rest = Skeleton.GetBoneGlobalRest(spine2Idx);
+					Vector3 desiredHeadOriginInModelSpace = new Vector3(
+						torsoAabb.GetCenter().X,
+						torsoAabb.End.Y - headAabb.Position.Y - 0.02f,
+						torsoAabb.GetCenter().Z
+					);
+					// Convert model-space position to bone-local space via AffineInverse
+					HeadMeshInstance.Position = spine2Rest.AffineInverse() * desiredHeadOriginInModelSpace;
 				}
 			}
 
