@@ -4635,7 +4635,6 @@ transform = Transform3D(0.5, 0, 0, 0, 0.5, 0, 0, 0, 0.5, 0, -3, 0)
 [node name="Poly" type="Node3D" parent="Character" unique_id=1897468149]
 
 [node name="AvatarGLB" type="Node3D" parent="Character/Poly"]
-instance = ExtResource("99_glb")
 
 [node name="Skeleton3D" type="Skeleton3D" parent="Character/Poly" unique_id=617993084]
 bones/0/name = "LowerTorso"

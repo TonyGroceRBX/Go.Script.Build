@@ -290,16 +290,16 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 		bool avatarGLBLoaded = false;
 		int surfaceCount = 0;
 
-		if (AvatarGLB == null)
+		if (AvatarGLB != null)
 		{
-			// Dynamically load the glb PackedScene if not instanced in the scene tree
+			// Dynamically load and instance the glb PackedScene as a child of AvatarGLB
 			var glbScene = GD.Load<PackedScene>("res://assets/goscriptbuild/avatar/gsb_rigged_avatar.glb");
 			if (glbScene != null)
 			{
-				AvatarGLB = glbScene.Instantiate<Node3D>();
-				AvatarGLB.Name = "AvatarGLB";
-				var poly = GDNode.GetNodeOrNull<Node3D>("Character/Poly");
-				if (poly != null) poly.AddChild(AvatarGLB);
+				var glbRoot = glbScene.Instantiate<Node3D>();
+				glbRoot.Name = "AvatarGLBContent";
+				AvatarGLB.AddChild(glbRoot);
+				avatarGLBLoaded = true;
 			}
 		}
 
