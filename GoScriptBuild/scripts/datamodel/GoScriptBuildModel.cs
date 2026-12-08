@@ -90,6 +90,7 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 	private float _targetLeanZ;
 	private bool _wasJumping;
 	private float _jumpLandTimer;
+	private float _locomotionHoldTimer;
 	private Vector3 _lastPosition;
 
 	private static readonly Shader _limbShader = GD.Load<Shader>("res://resources/shaders/character/limb.gdshader");
@@ -427,6 +428,30 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 				}
 			}
 
+			// Make Head (Surface_4) 100% rigid on mixamorigHead so shoulder/arm skin weights
+			// can never dent or warp the head during animations (e.g. jump arm swing).
+			if (HeadMeshInstance != null && Skeleton != null)
+			{
+				int headBoneIdx = Skeleton.FindBone("mixamorigHead");
+				if (headBoneIdx >= 0)
+				{
+					var headAttach = new BoneAttachment3D { Name = "HeadRigidAttach", BoneName = "mixamorigHead" };
+					Skeleton.AddChild(headAttach);
+
+					// Detach from skin/skeleton so BBW32 shoulder weights stop denting the head
+					HeadMeshInstance.Skin = null;
+					HeadMeshInstance.Skeleton = new NodePath();
+
+					// Reparent under BoneAttachment3D for rigid head follow
+					HeadMeshInstance.GetParent()?.RemoveChild(HeadMeshInstance);
+					headAttach.AddChild(HeadMeshInstance);
+
+					// Offset head to match mixamorigHead rest position
+					var headRest = Skeleton.GetBoneGlobalRest(headBoneIdx);
+					HeadMeshInstance.Transform = headAttach.GlobalTransform.Inverse() * headRest;
+				}
+			}
+
 			// Hand pivots from glb skeleton bones
 			if (Skeleton != null)
 			{
@@ -699,6 +724,10 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 		delta += Mathf.Min(_skippedAnimTime, 5.0);
 		_skippedAnimTime = 0;
 
+		// Decrement locomotion hold timer to prevent rapid clip-switch flicker
+		if (_locomotionHoldTimer > 0f)
+			_locomotionHoldTimer -= (float)delta;
+
 		foreach (KeyValuePair<string, float> kvp in _blendTargets)
 		{
 			string propName = kvp.Key;
@@ -822,58 +851,26 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 
 			// 4. Ground locomotion
 			if (targetClip == null && isGrounded && !_isSitting)
+			// 4. Ground locomotion (hold timer prevents rapid clip-switch flicker)
+			if (targetClip == null && isGrounded && !_isSitting && _locomotionHoldTimer <= 0f)
 			{
-				if (speed < 0.25f)
+				if (speed < 0.35f)
 				{
 					targetClip = _glbIdleClip;
 				}
-				else if (Mathf.Abs(localVel.X) > Mathf.Abs(localVel.Z))
-				{
-					// Pure strafe left/right
-					if (localVel.X < -0.1f && !string.IsNullOrEmpty(_glbStrafeLeftClip))
-						targetClip = _glbStrafeLeftClip;
-					else if (localVel.X > 0.1f && !string.IsNullOrEmpty(_glbStrafeRightClip))
-						targetClip = _glbStrafeRightClip;
-					else if (!string.IsNullOrEmpty(_glbWalkClip))
-						targetClip = _glbWalkClip;
-				}
-				else if (localVel.Z < -0.25f)
-				{
-					// Moving forward (-Z is forward in Godot local space)
-					if (localVel.X < -0.1f && !string.IsNullOrEmpty(_glbWalkForwardLeftClip))
-						targetClip = _glbWalkForwardLeftClip;
-					else if (localVel.X > 0.1f && !string.IsNullOrEmpty(_glbWalkForwardRightClip))
-						targetClip = _glbWalkForwardRightClip;
-					else if (!string.IsNullOrEmpty(_glbRunClip))
-						targetClip = _glbRunClip;
-				}
-				else if (localVel.Z > 0.25f)
+				else if (localVel.Z > 0.6f && Mathf.Abs(localVel.Z) > Mathf.Abs(localVel.X) * 1.4f)
 				{
 					// Moving backward (+Z)
-					if (localVel.X < -0.1f && !string.IsNullOrEmpty(_glbWalkBackwardLeftClip))
-						targetClip = _glbWalkBackwardLeftClip;
-					else if (localVel.X > 0.1f && !string.IsNullOrEmpty(_glbWalkBackwardRightClip))
-						targetClip = _glbWalkBackwardRightClip;
-					else if (!string.IsNullOrEmpty(_glbWalkClip))
-						targetClip = _glbWalkClip;
+					targetClip = _glbWalkClip ?? _glbIdleClip;
 				}
 				else
 				{
-					// Turning in place or minimal movement -> Sprint loop
-					if (!string.IsNullOrEmpty(_glbRunClip))
-						targetClip = _glbRunClip;
+					// Moving forward / turning -> Sprint loop
+					targetClip = _glbRunClip ?? _glbIdleClip;
 				}
-			}
 
-			// Sprint left/right turn leaning clips (fallback when directional clips missing)
-			if (targetClip == null && speed >= 0.25f && !string.IsNullOrEmpty(_glbRunClip))
-			{
-				if (yawDelta < -0.5f && !string.IsNullOrEmpty(_glbSprintLeftClip))
-					targetClip = _glbSprintLeftClip;
-				else if (yawDelta > 0.5f && !string.IsNullOrEmpty(_glbSprintRightClip))
-					targetClip = _glbSprintRightClip;
-				else
-					targetClip = _glbRunClip;
+				if (targetClip != null)
+					_locomotionHoldTimer = 0.18f;
 			}
 
 			if (targetClip == null && !string.IsNullOrEmpty(_glbIdleClip))
@@ -887,7 +884,7 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 			}
 
 			// Apply dynamic torso/root roll lean (±8°) when turning left or right while moving
-			if (speed >= 0.25f && Mathf.Abs(turnRate) > 0.5f)
+			if (speed >= 0.35f && Mathf.Abs(turnRate) > 0.5f)
 			{
 				float leanRad = Mathf.Clamp(turnRate * 0.14f, -0.14f, 0.14f);
 				_targetLeanZ = Mathf.Lerp(_targetLeanZ, leanRad, (float)delta * 10f);
