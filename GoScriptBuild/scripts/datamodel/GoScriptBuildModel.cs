@@ -450,13 +450,15 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 					HeadMeshInstance.GetParent()?.RemoveChild(HeadMeshInstance);
 					headAttach.AddChild(HeadMeshInstance);
 
-				// Position head so its bottom AABB sits at the attachment point,
-				// canceling the mesh's own bottom offset so it doesn't float above the shoulders
+				// Position head dead-center on top of torso using exact rest-pose AABB alignment
+				// gsb_rigged_avatar.glb faces +Z, so align via torso center vs head bone rest origin
 				var headAabb = HeadMeshInstance.GetAabb();
-				HeadMeshInstance.Position = new Vector3(0f, -headAabb.Position.Y, 0f);
-				// Center head over shoulders between collarbones: mixamorigHead bone sits slightly forward
-				// of neck base, so move down (-0.17) and back (+0.07 on +Z) to seat flush between shoulders
-				HeadMeshInstance.Position += new Vector3(0f, -0.17f, +0.07f);
+				var torsoAabb = TorsoMeshInstance != null ? TorsoMeshInstance.GetAabb() : headAabb;
+				var headBoneRest = Skeleton.GetBoneGlobalRest(headBoneIdx);
+				float localNeckY = torsoAabb.End.Y - headBoneRest.Origin.Y - headAabb.Position.Y - 0.02f;
+				float localNeckZ = torsoAabb.GetCenter().Z - headBoneRest.Origin.Z;
+				float localNeckX = torsoAabb.GetCenter().X - headBoneRest.Origin.X;
+				HeadMeshInstance.Position = new Vector3(localNeckX, localNeckY, localNeckZ);
 				}
 			}
 
@@ -861,26 +863,27 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 				if (_jumpLandTimer <= 0) _jumpLandTimer = 0;
 			}
 
-			// 4. Ground locomotion (always evaluate when grounded; hold timer gates Play() only)
-			// Use CurrentState (Walking/Running -> Sprint) + speed threshold so CurrentState
-			// never dips to 0 mid-stride causing Idle <-> Sprint twitching
+			// 4. Ground locomotion: Idle when still, Walk normally, Sprint ONLY when holding Shift
 			if (targetClip == null && isGrounded && !_isSitting)
 			{
-				if (CurrentState == CharacterModelStateEnum.Walking || CurrentState == CharacterModelStateEnum.Running)
+				if (speed < 0.6f)
 				{
-					if (speed > 0.25f)
-						targetClip = _glbRunClip ?? _glbIdleClip;  // Sprint
-					else
-						targetClip = _glbIdleClip;
+					targetClip = _glbIdleClip;
+				}
+				else if (Input.IsKeyPressed(Key.Shift))
+				{
+					// Moving + Shift held -> Sprint
+					targetClip = _glbRunClip ?? _glbIdleClip;
 				}
 				else if (localVel.Z > 0f)
 				{
-					// Moving backward (+Z local)
+					// Moving backward (+Z local) without Shift -> Walk Backward
 					targetClip = _glbWalkClip ?? _glbIdleClip;
 				}
 				else
 				{
-					targetClip = _glbIdleClip;
+					// Moving forward/turning without Shift -> Walk
+					targetClip = _glbWalkClip ?? _glbRunClip ?? _glbIdleClip;
 				}
 			}
 
