@@ -68,6 +68,15 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 	private bool _isOnScreen;
 	private double _skippedAnimTime;
 
+	private AnimationPlayer? _glbAnimPlayer;
+	private bool _isSitting;
+	private string? _glbIdleClip;
+	private string? _glbWalkClip;
+	private string? _glbRunClip;
+	private string? _glbJumpClip;
+	private string? _glbSitClip;
+	private string? _glbCurrentClip;
+
 	private static readonly Shader _limbShader = GD.Load<Shader>("res://resources/shaders/character/limb.gdshader");
 	private static readonly Shader _transparentLimbShader = GD.Load<Shader>("res://resources/shaders/character/limb_transparent.gdshader");
 	private static readonly Texture2D _defaultFace = GD.Load<Texture2D>("res://assets/textures/client/character/DefaultFace.png");
@@ -306,7 +315,7 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 		if (AvatarGLB != null)
 		{
 			AvatarGLB.Visible = true;
-			AvatarGLB.Scale = Vector3.One * 2.75f;
+			AvatarGLB.Scale = new Vector3(3.5f, 3.5f, 3.5f);
 			AvatarGLB.Position = Vector3.Zero;
 
 			// Recursively find all MeshInstance3D surfaces within AvatarGLB
@@ -347,20 +356,46 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 				_ragdollBoneSim = Skeleton.GetNodeOrNull<PhysicalBoneSimulator3D>("RagdollBone");
 			}
 
-			// Recursively find AnimationPlayer and play idle
+			// Recursively find AnimationPlayer and discover embedded clips
 			var animPlayers = FindNodesOfType<AnimationPlayer>(AvatarGLB);
 			if (animPlayers.Count > 0)
 			{
 				AnimPlayer = animPlayers[0];
-				var animNames = new[] { "Standing 01", "Tpose", "Idle", "idle" };
-				foreach (var name in animNames)
+				_glbAnimPlayer = AnimPlayer;
+
+				// Discover exact embedded clip names by candidate patterns
+				string FindClip(params string[] candidates)
 				{
-					if (AnimPlayer.HasAnimation(name))
+					foreach (var c in candidates)
+						if (AnimPlayer.HasAnimation(c)) return c;
+					return "";
+				}
+
+				_glbIdleClip = FindClip("Idle", "Idle 01", "Idling", "Standing 01", "Stand");
+				_glbWalkClip = FindClip("Walk", "Walk 01", "Walking");
+				_glbRunClip = FindClip("Run", "Run 01", "Running");
+				_glbJumpClip = FindClip("Jump", "Jump 01", "Falling", "Fall");
+				_glbSitClip = FindClip("Sit", "Sit 01", "Sitting");
+
+				// Set LoopMode = Linear for looping clips
+				foreach (var name in new[] { _glbIdleClip, _glbWalkClip, _glbRunClip, _glbSitClip })
+				{
+					if (!string.IsNullOrEmpty(name) && AnimPlayer.HasAnimation(name))
 					{
-						AnimPlayer.Play(name);
-						break;
+						var anim = AnimPlayer.GetAnimation(name);
+						if (anim != null)
+							anim.LoopMode = Animation.LoopModeEnum.Linear;
 					}
 				}
+
+				// Play idle if available
+				if (!string.IsNullOrEmpty(_glbIdleClip))
+				{
+					AnimPlayer.Play(_glbIdleClip);
+					_glbCurrentClip = _glbIdleClip;
+				}
+
+				GD.Print($"[GSB Avatar] Scale=3.5, MappedClips: Idle={_glbIdleClip ?? "(none)"}, Walk={_glbWalkClip ?? "(none)"}, Run={_glbRunClip ?? "(none)"}, Jump={_glbJumpClip ?? "(none)"}, Sit={_glbSitClip ?? "(none)"}");
 			}
 
 			// Hand pivots from glb skeleton bones
@@ -477,7 +512,7 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 		if (RightLegMeshInstance != null) RightLegMeshInstance.MaterialOverride = _rightLegMat;
 
 		AnimTree = GDNode.GetNode<AnimationTree>("AnimationTree");
-		AnimTree.Active = true;
+		AnimTree.Active = false;
 
 		if (!Globals.IsHeadless && Root?.SessionType != World.SessionTypeEnum.Renderer)
 		{
@@ -683,6 +718,29 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 				LeftHandPivot.Rotation = new Vector3(0, 0, Mathf.DegToRad(clampAngle));
 			if (RightHandPivot != null)
 				RightHandPivot.Rotation = new Vector3(0, 0, -Mathf.DegToRad(clampAngle)); // mirrored
+		}
+
+		// Drive glb AnimationPlayer from movement state with crossfade
+		if (_glbAnimPlayer != null && _glbAnimPlayer.IsInsideTree())
+		{
+			string? targetClip = null;
+
+			if (_isSitting && !string.IsNullOrEmpty(_glbSitClip))
+				targetClip = _glbSitClip;
+			else if (CurrentState == CharacterModelStateEnum.Jumping && !string.IsNullOrEmpty(_glbJumpClip))
+				targetClip = _glbJumpClip;
+			else if (CurrentState == CharacterModelStateEnum.Running && !string.IsNullOrEmpty(_glbRunClip))
+				targetClip = _glbRunClip;
+			else if (CurrentState == CharacterModelStateEnum.Walking && !string.IsNullOrEmpty(_glbWalkClip))
+				targetClip = _glbWalkClip;
+			else if (!string.IsNullOrEmpty(_glbIdleClip))
+				targetClip = _glbIdleClip;
+
+			if (targetClip != null && _glbCurrentClip != targetClip)
+			{
+				_glbAnimPlayer.Play(targetClip, 0.15);
+				_glbCurrentClip = targetClip;
+			}
 		}
 	}
 
@@ -935,6 +993,7 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 		{
 			case CharacterModelBlendEnum.Sitting:
 				propName = "parameters/Sit/blend_amount";
+				_isSitting = blendValue > 0.5f;
 				break;
 			case CharacterModelBlendEnum.ToolHoldLeft:
 				propName = "parameters/GearHold_L/blend_amount";
