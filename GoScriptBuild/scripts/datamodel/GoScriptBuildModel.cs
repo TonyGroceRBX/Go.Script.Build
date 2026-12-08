@@ -454,8 +454,9 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 				// canceling the mesh's own bottom offset so it doesn't float above the shoulders
 				var headAabb = HeadMeshInstance.GetAabb();
 				HeadMeshInstance.Position = new Vector3(0f, -headAabb.Position.Y, 0f);
-				// Seat head flush on the collar: mixamorigHead bone sits slightly forward/higher than neck base
-				HeadMeshInstance.Position += new Vector3(0f, -0.14f, -0.05f);
+				// Center head over shoulders between collarbones: mixamorigHead bone sits slightly forward
+				// of neck base, so move down (-0.17) and back (+0.07 on +Z) to seat flush between shoulders
+				HeadMeshInstance.Position += new Vector3(0f, -0.17f, +0.07f);
 				}
 			}
 
@@ -860,12 +861,17 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 				if (_jumpLandTimer <= 0) _jumpLandTimer = 0;
 			}
 
-			// 4. Ground locomotion (hold timer prevents rapid clip-switch flicker)
-			if (targetClip == null && isGrounded && !_isSitting && _locomotionHoldTimer <= 0f)
+			// 4. Ground locomotion (always evaluate when grounded; hold timer gates Play() only)
+			// Use CurrentState (Walking/Running -> Sprint) + speed threshold so CurrentState
+			// never dips to 0 mid-stride causing Idle <-> Sprint twitching
+			if (targetClip == null && isGrounded && !_isSitting)
 			{
-				if (speed <= 0.5f)
+				if (CurrentState == CharacterModelStateEnum.Walking || CurrentState == CharacterModelStateEnum.Running)
 				{
-					targetClip = _glbIdleClip;
+					if (speed > 0.25f)
+						targetClip = _glbRunClip ?? _glbIdleClip;  // Sprint
+					else
+						targetClip = _glbIdleClip;
 				}
 				else if (localVel.Z > 0f)
 				{
@@ -874,22 +880,25 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 				}
 				else
 				{
-					// Moving forward / turning -> Sprint loop
-					targetClip = _glbRunClip ?? _glbIdleClip;
+					targetClip = _glbIdleClip;
 				}
-
-				if (targetClip != null)
-					_locomotionHoldTimer = 0.18f;
 			}
 
-			if (targetClip == null && !string.IsNullOrEmpty(_glbIdleClip))
+			// During hold timer, keep current clip playing (prevents Sprint <-> Idle twitch)
+			if (targetClip == null && _locomotionHoldTimer > 0f)
+				targetClip = _glbCurrentClip;
+			else if (targetClip == null && !string.IsNullOrEmpty(_glbIdleClip))
 				targetClip = _glbIdleClip;
 
-			// Only Play when clip changes OR not playing (prevents sticking/freezing)
+			// Only Play when clip changes OR not playing AND hold timer expired (prevents sticking/freezing/twitching)
 			if (targetClip != null && (_glbCurrentClip != targetClip || !_glbAnimPlayer.IsPlaying()))
 			{
-				_glbAnimPlayer.Play(targetClip, 0.12);
-				_glbCurrentClip = targetClip;
+				if (_locomotionHoldTimer <= 0f)
+				{
+					_glbAnimPlayer.Play(targetClip, 0.12);
+					_glbCurrentClip = targetClip;
+					_locomotionHoldTimer = 0.18f;
+				}
 			}
 
 			// Throttled debug log once per second when moving to verify Sprint/Walk Backward triggers
