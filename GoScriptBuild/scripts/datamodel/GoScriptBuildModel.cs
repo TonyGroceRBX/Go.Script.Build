@@ -79,22 +79,17 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 	private string? _glbSprintRightClip;
 	private string? _glbJumpStartClip;
 	private string? _glbJumpLandClip;
-	private string? _glbSprintEnterClip;
-	private string? _glbSprintExitClip;
 	private string? _glbWalkForwardLeftClip;
 	private string? _glbWalkForwardRightClip;
 	private string? _glbWalkBackwardLeftClip;
 	private string? _glbWalkBackwardRightClip;
 	private string? _glbStrafeLeftClip;
 	private string? _glbStrafeRightClip;
-	private string? _glbTurn90LeftClip;
-	private string? _glbTurn90RightClip;
 	private string? _glbCurrentClip;
 	private float _lastYaw;
 	private float _targetLeanZ;
 	private bool _wasJumping;
 	private float _jumpLandTimer;
-	private float _sprintExitTimer;
 	private Vector3 _lastPosition;
 
 	private static readonly Shader _limbShader = GD.Load<Shader>("res://resources/shaders/character/limb.gdshader");
@@ -400,19 +395,15 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 				_glbSprintRightClip = FindClip("Sprint Right", "SprintRight", "Run Right", "RunRight");
 				_glbJumpStartClip = FindClip("Jump Start", "JumpStart");
 				_glbJumpLandClip = FindClip("Jump Land", "JumpLand", "Land");
-				_glbSprintEnterClip = FindClip("Sprint Enter", "SprintEnter");
-				_glbSprintExitClip = FindClip("Sprint Exit", "SprintExit");
 				_glbWalkForwardLeftClip = FindClip("Walk Forward Left", "WalkForwardLeft");
 				_glbWalkForwardRightClip = FindClip("Walk Forward Right", "WalkForwardRight");
 				_glbWalkBackwardLeftClip = FindClip("Walk Backward Left", "WalkBackwardLeft");
 				_glbWalkBackwardRightClip = FindClip("Walk Backward Right", "WalkBackwardRight");
 				_glbStrafeLeftClip = FindClip("Strafe Left", "StrafeLeft");
 				_glbStrafeRightClip = FindClip("Strafe Right", "StrafeRight");
-				_glbTurn90LeftClip = FindClip("Turn 90 Left", "Turn90Left");
-				_glbTurn90RightClip = FindClip("Turn 90 Right", "Turn90Right");
 
-				// LoopMode.Linear only on continuous loops; one-shots stay at LoopMode.None
-				foreach (var name in new[] { _glbIdleClip, _glbWalkClip, _glbRunClip, _glbSitClip })
+				// Force LoopMode.Linear on ALL locomotion/idle clips so none can ever freeze at the end
+				foreach (var name in new[] { _glbIdleClip, _glbWalkClip, _glbRunClip, _glbSitClip, _glbSprintLeftClip, _glbSprintRightClip, _glbJumpClip, _glbStrafeLeftClip, _glbStrafeRightClip, _glbWalkForwardLeftClip, _glbWalkForwardRightClip, _glbWalkBackwardLeftClip, _glbWalkBackwardRightClip })
 				{
 					if (!string.IsNullOrEmpty(name) && AnimPlayer.HasAnimation(name))
 					{
@@ -422,11 +413,11 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 					}
 				}
 
-				// Lock head to torso so head never warps on jump; head stays parented under
-				// mixamorigSpine2 and leans naturally with the torso.
-				LockHeadToTorso();
+				// Strip mixamorigNeck/mixamorigHead tracks from every animation so head never warps;
+				// head stays rigidly attached under mixamorigSpine2 and leans naturally with torso.
+				StripNeckHeadTracks(AnimPlayer);
 
-				GD.Print($"[GSB Avatar] Scale=7.0, MappedClips: Idle={_glbIdleClip ?? "(none)"}, Sprint={_glbRunClip ?? "(none)"}, SprintLeft={_glbSprintLeftClip ?? "(none)"}, SprintRight={_glbSprintRightClip ?? "(none)"}, JumpStart={_glbJumpStartClip ?? "(none)"}, Jump={_glbJumpClip ?? "(none)"}, JumpLand={_glbJumpLandClip ?? "(none)"}, SprintEnter={_glbSprintEnterClip ?? "(none)"}, SprintExit={_glbSprintExitClip ?? "(none)"}, Sit={_glbSitClip ?? "(none)"}");
+				GD.Print($"[GSB Avatar] Scale=7.0, MappedClips: Idle={_glbIdleClip ?? "(none)"}, Sprint={_glbRunClip ?? "(none)"}, SprintLeft={_glbSprintLeftClip ?? "(none)"}, SprintRight={_glbSprintRightClip ?? "(none)"}, JumpStart={_glbJumpStartClip ?? "(none)"}, Jump={_glbJumpClip ?? "(none)"}, JumpLand={_glbJumpLandClip ?? "(none)"}, Sit={_glbSitClip ?? "(none)"}, StrafeL={_glbStrafeLeftClip ?? "(none)"}, StrafeR={_glbStrafeRightClip ?? "(none)"}");
 
 				// Play idle if available
 				if (!string.IsNullOrEmpty(_glbIdleClip))
@@ -764,18 +755,12 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 		if (_glbAnimPlayer != null && _glbAnimPlayer.IsInsideTree())
 		{
 			string? targetClip = null;
-			bool isMoving = CurrentState == CharacterModelStateEnum.Running || CurrentState == CharacterModelStateEnum.Walking;
-			bool isJumping = CurrentState == CharacterModelStateEnum.Jumping;
 
-			// Compute turn rate from yaw change for directional lean
-			float currentYaw = GDNode3D.RotationDegrees.Y;
-			float yawDelta = currentYaw - _lastYaw;
-			while (yawDelta > 180f) yawDelta -= 360f;
-			while (yawDelta < -180f) yawDelta += 360f;
-			_lastYaw = currentYaw;
-			float turnRate = yawDelta / (float)Math.Max(delta, 0.001);
+			// GDNode3D is Node3D, not CharacterBody3D, so use CurrentState for grounded
+			bool isGrounded = CurrentState != CharacterModelStateEnum.Jumping;
+			bool isJumping = !isGrounded && CurrentState == CharacterModelStateEnum.Jumping;
 
-			// Compute local velocity for directional clip selection
+			// Compute velocity for speed/direction
 			Vector3 velocity = Vector3.Zero;
 			if (GDNode3D != null)
 			{
@@ -783,91 +768,105 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 				_lastPosition = GDNode3D.GlobalPosition;
 			}
 			Vector3 localVel = GDNode3D.GlobalTransform.Basis.Inverse() * velocity;
+			float speed = velocity.Length();
 
-			// Jump sequence: Jump Start -> Jump -> Jump Land
-			if (isJumping)
+			// Compute turn rate for lean
+			float currentYaw = GDNode3D.RotationDegrees.Y;
+			float yawDelta = currentYaw - _lastYaw;
+			while (yawDelta > 180f) yawDelta -= 360f;
+			while (yawDelta < -180f) yawDelta += 360f;
+			_lastYaw = currentYaw;
+			float turnRate = yawDelta / (float)Math.Max(delta, 0.001);
+
+			// 1. Sit (highest priority when seated)
+			if (_isSitting && !string.IsNullOrEmpty(_glbSitClip))
+			{
+				targetClip = _glbSitClip;
+			}
+			// 2. Airborne jump sequence: Jump Start -> Jump -> Jump Land
+			else if (isJumping)
 			{
 				if (!_wasJumping)
 				{
 					// Just took off
 					targetClip = _glbJumpStartClip ?? _glbJumpClip;
 				}
-				else if (_jumpLandTimer > 0)
-				{
-					targetClip = _glbJumpLandClip;
-					_jumpLandTimer -= (float)delta;
-					if (_jumpLandTimer <= 0) _jumpLandTimer = 0;
-				}
 				else
 				{
-					targetClip = _glbJumpClip;
-				}
-			}
-			else if (_wasJumping)
-			{
-				// Just landed
-				_jumpLandTimer = 0.25f;
-				targetClip = _glbJumpLandClip;
-			}
-			_wasJumping = isJumping;
-
-			// Sprint / movement (only when not in jump landing)
-			if (targetClip == null && isMoving)
-			{
-				if (_sprintExitTimer > 0)
-				{
-					targetClip = _glbSprintExitClip;
-					_sprintExitTimer -= (float)delta;
-					if (_sprintExitTimer <= 0) _sprintExitTimer = 0;
-				}
-				else
-				{
-					// Directional clip selection from local-space velocity
-					if (Math.Abs(localVel.X) > Math.Abs(localVel.Z))
+					// Mid-air: if Jump Start finished, switch to looping Jump
+					if (!string.IsNullOrEmpty(_glbJumpStartClip) && _glbCurrentClip == _glbJumpStartClip && !_glbAnimPlayer.IsPlaying())
 					{
-						// Strafing left/right
-						if (localVel.X < -0.1f && !string.IsNullOrEmpty(_glbStrafeLeftClip))
-							targetClip = _glbStrafeLeftClip;
-						else if (localVel.X > 0.1f && !string.IsNullOrEmpty(_glbStrafeRightClip))
-							targetClip = _glbStrafeRightClip;
-						else if (!string.IsNullOrEmpty(_glbRunClip))
-							targetClip = _glbRunClip;
-					}
-					else if (localVel.Z > 0.1f)
-					{
-						// Moving forward
-						if (localVel.X < -0.1f && !string.IsNullOrEmpty(_glbWalkForwardLeftClip))
-							targetClip = _glbWalkForwardLeftClip;
-						else if (localVel.X > 0.1f && !string.IsNullOrEmpty(_glbWalkForwardRightClip))
-							targetClip = _glbWalkForwardRightClip;
-						else if (!string.IsNullOrEmpty(_glbRunClip))
-							targetClip = _glbRunClip;
-					}
-					else if (localVel.Z < -0.1f)
-					{
-						// Moving backward
-						if (localVel.X < -0.1f && !string.IsNullOrEmpty(_glbWalkBackwardLeftClip))
-							targetClip = _glbWalkBackwardLeftClip;
-						else if (localVel.X > 0.1f && !string.IsNullOrEmpty(_glbWalkBackwardRightClip))
-							targetClip = _glbWalkBackwardRightClip;
-						else if (!string.IsNullOrEmpty(_glbWalkClip))
-							targetClip = _glbWalkClip;
+						targetClip = _glbJumpClip;
 					}
 					else
 					{
-						// Turning in place
-						if (yawDelta < -0.5f && !string.IsNullOrEmpty(_glbTurn90LeftClip))
-							targetClip = _glbTurn90LeftClip;
-						else if (yawDelta > 0.5f && !string.IsNullOrEmpty(_glbTurn90RightClip))
-							targetClip = _glbTurn90RightClip;
-						else if (!string.IsNullOrEmpty(_glbRunClip))
-							targetClip = _glbRunClip;
+						targetClip = _glbJumpClip;
 					}
 				}
 			}
+			else if (_wasJumping && isGrounded)
+			{
+				// Just landed: play Jump Land briefly, then return to locomotion
+				_jumpLandTimer = 0.22f;
+				targetClip = _glbJumpLandClip ?? _glbIdleClip;
+			}
+			_wasJumping = isJumping;
 
-			// Sprint left/right turn leaning clips
-			if (targetClip == null && isMoving && !string.IsNullOrEmpty(_glbRunClip))
+			// 3. Landing timer (guaranteed to exit after 0.22s)
+			if (targetClip == null && _jumpLandTimer > 0)
+			{
+				targetClip = _glbJumpLandClip ?? _glbIdleClip;
+				_jumpLandTimer -= (float)delta;
+				if (_jumpLandTimer <= 0) _jumpLandTimer = 0;
+			}
+
+			// 4. Ground locomotion
+			if (targetClip == null && isGrounded && !_isSitting)
+			{
+				if (speed < 0.25f)
+				{
+					targetClip = _glbIdleClip;
+				}
+				else if (Mathf.Abs(localVel.X) > Mathf.Abs(localVel.Z))
+				{
+					// Pure strafe left/right
+					if (localVel.X < -0.1f && !string.IsNullOrEmpty(_glbStrafeLeftClip))
+						targetClip = _glbStrafeLeftClip;
+					else if (localVel.X > 0.1f && !string.IsNullOrEmpty(_glbStrafeRightClip))
+						targetClip = _glbStrafeRightClip;
+					else if (!string.IsNullOrEmpty(_glbWalkClip))
+						targetClip = _glbWalkClip;
+				}
+				else if (localVel.Z < -0.25f)
+				{
+					// Moving forward (-Z is forward in Godot local space)
+					if (localVel.X < -0.1f && !string.IsNullOrEmpty(_glbWalkForwardLeftClip))
+						targetClip = _glbWalkForwardLeftClip;
+					else if (localVel.X > 0.1f && !string.IsNullOrEmpty(_glbWalkForwardRightClip))
+						targetClip = _glbWalkForwardRightClip;
+					else if (!string.IsNullOrEmpty(_glbRunClip))
+						targetClip = _glbRunClip;
+				}
+				else if (localVel.Z > 0.25f)
+				{
+					// Moving backward (+Z)
+					if (localVel.X < -0.1f && !string.IsNullOrEmpty(_glbWalkBackwardLeftClip))
+						targetClip = _glbWalkBackwardLeftClip;
+					else if (localVel.X > 0.1f && !string.IsNullOrEmpty(_glbWalkBackwardRightClip))
+						targetClip = _glbWalkBackwardRightClip;
+					else if (!string.IsNullOrEmpty(_glbWalkClip))
+						targetClip = _glbWalkClip;
+				}
+				else
+				{
+					// Turning in place or minimal movement -> Sprint loop
+					if (!string.IsNullOrEmpty(_glbRunClip))
+						targetClip = _glbRunClip;
+				}
+			}
+
+			// Sprint left/right turn leaning clips (fallback when directional clips missing)
+			if (targetClip == null && speed >= 0.25f && !string.IsNullOrEmpty(_glbRunClip))
 			{
 				if (yawDelta < -0.5f && !string.IsNullOrEmpty(_glbSprintLeftClip))
 					targetClip = _glbSprintLeftClip;
@@ -877,23 +876,20 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 					targetClip = _glbRunClip;
 			}
 
-			if (_isSitting && targetClip == null && !string.IsNullOrEmpty(_glbSitClip))
-				targetClip = _glbSitClip;
-
 			if (targetClip == null && !string.IsNullOrEmpty(_glbIdleClip))
 				targetClip = _glbIdleClip;
 
-			// Critical fix for jolting legs: only Play when clip actually changes
-			if (targetClip != null && _glbCurrentClip != targetClip)
+			// Only Play when clip changes OR not playing (prevents sticking/freezing)
+			if (targetClip != null && (_glbCurrentClip != targetClip || !_glbAnimPlayer.IsPlaying()))
 			{
 				_glbAnimPlayer.Play(targetClip, 0.12);
 				_glbCurrentClip = targetClip;
 			}
 
-			// Apply dynamic torso/root roll lean (±8°) when turning left or right
-			if (isMoving && Math.Abs(turnRate) > 0.5f)
+			// Apply dynamic torso/root roll lean (±8°) when turning left or right while moving
+			if (speed >= 0.25f && Mathf.Abs(turnRate) > 0.5f)
 			{
-				float leanRad = Mathf.Clamp(turnRate * 0.14f, -0.14f, 0.14f); // ~±8 degrees
+				float leanRad = Mathf.Clamp(turnRate * 0.14f, -0.14f, 0.14f);
 				_targetLeanZ = Mathf.Lerp(_targetLeanZ, leanRad, (float)delta * 10f);
 			}
 			else
@@ -903,9 +899,6 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 
 			if (AvatarGLB != null)
 				AvatarGLB.Rotation = new Vector3(0, AvatarGLB.Rotation.Y, _targetLeanZ);
-
-			// Lock head to torso each frame so neck/head keyframes never warp the head
-			LockHeadToTorso();
 		}
 	}
 
@@ -1425,18 +1418,33 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 	}
 
 	/// <summary>
-	/// Ensures the head stays solid and leans naturally with the torso by overriding
-	/// mixamorigHead's pose to match mixamorigSpine2 each frame, preventing neck/head
-	/// keyframes from warping the head during Jump.
+	/// Strips mixamorigNeck/mixamorigHead tracks from every animation so the head never warps.
+	/// match against both TrackGetPath string and GetConcatenatedSubNames() (case-insensitive).
+	/// mixamorigSpine/Spine1/Spine2 tracks are kept intact so head stays rigidly attached
+	/// to the upper torso and leans naturally with it.
 	/// </summary>
-	private void LockHeadToTorso()
+	private void StripNeckHeadTracks(AnimationPlayer animPlayer)
 	{
-		if (Skeleton == null) return;
-		int headBone = Skeleton.FindBone("mixamorigHead");
-		int spine2Bone = Skeleton.FindBone("mixamorigSpine2");
-		if (headBone < 0 || spine2Bone < 0) return;
-		var spinePose = Skeleton.GetBonePose(spine2Bone);
-		Skeleton.SetBonePose(headBone, spinePose);
+		foreach (var name in animPlayer.GetAnimationList())
+		{
+			if (!animPlayer.HasAnimation(name)) continue;
+			var anim = animPlayer.GetAnimation(name);
+			if (anim == null) continue;
+
+			for (int i = anim.GetTrackCount() - 1; i >= 0; i--)
+			{
+				var path = anim.TrackGetPath(i);
+				var pathStr = path.ToString();
+				var subNames = path.GetConcatenatedSubNames().ToString();
+				if (pathStr.IndexOf("head", StringComparison.OrdinalIgnoreCase) >= 0 ||
+					pathStr.IndexOf("neck", StringComparison.OrdinalIgnoreCase) >= 0 ||
+					subNames.IndexOf("head", StringComparison.OrdinalIgnoreCase) >= 0 ||
+					subNames.IndexOf("neck", StringComparison.OrdinalIgnoreCase) >= 0)
+				{
+					anim.RemoveTrack(i);
+				}
+			}
+		}
 	}
 
 	internal struct AvatarLoadResponse()
