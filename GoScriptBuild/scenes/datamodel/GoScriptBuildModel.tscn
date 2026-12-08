@@ -8,6 +8,7 @@
 [ext_resource type="ArrayMesh" uid="uid://bs6a3awbg4m5f" path="res://assets/goscriptbuild/avatar/Torso.tres" id="6_0vr36"]
 [ext_resource type="ArrayMesh" uid="uid://clawthumb001" path="res://assets/goscriptbuild/avatar/claw_thumb.tres" id="7_clawt"]
 [ext_resource type="ArrayMesh" uid="uid://clawgripper001" path="res://assets/goscriptbuild/avatar/claw_gripper.tres" id="8_clawg"]
+[ext_resource type="PackedScene" uid="uid://gsb_rigged_avatar" path="res://assets/goscriptbuild/avatar/gsb_rigged_avatar.glb" id="99_glb"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_jcvlk"]
 radius = 0.36767578
@@ -4633,6 +4634,9 @@ transform = Transform3D(0.5, 0, 0, 0, 0.5, 0, 0, 0, 0.5, 0, -3, 0)
 
 [node name="Poly" type="Node3D" parent="Character" unique_id=1897468149]
 
+[node name="AvatarGLB" type="Node3D" parent="Character/Poly"]
+instance = ExtResource("99_glb")
+
 [node name="Skeleton3D" type="Skeleton3D" parent="Character/Poly" unique_id=617993084]
 bones/0/name = "LowerTorso"
 bones/0/parent = -1
@@ -5078,27 +5082,27 @@ shape = SubResource("CapsuleShape3D_ltuxp")
 
 [node name="Head" type="MeshInstance3D" parent="Character/Poly/Skeleton3D/O_Head" unique_id=1883675003]
 mesh = ExtResource("1_2unpt")
-transform = Transform3D(2.75, 0, 0, 0, 2.75, 0, 0, 0, 2.75, 0, -4.92525, 0)
+transform = Transform3D(2.75, 0, 0, 0, 2.75, 0, 0, 0, 2.75, 0, 0, 0)
 
 [node name="LeftArm" type="MeshInstance3D" parent="Character/Poly/Skeleton3D/O_UpperArm_L" unique_id=1365283376]
 mesh = ExtResource("2_0wxqo")
-transform = Transform3D(2.75, 0, 0, 0, 2.75, 0, 0, 0, 2.75, 1.54, -3.35775, 0)
+transform = Transform3D(2.75, 0, 0, 0, 2.75, 0, 0, 0, 2.75, 0, 0, 0)
 
 [node name="LeftLeg" type="MeshInstance3D" parent="Character/Poly/Skeleton3D/O_UpperLeg_L" unique_id=1726234152]
 mesh = ExtResource("3_bh3ai")
-transform = Transform3D(2.75, 0, 0, 0, 2.75, 0, 0, 0, 2.75, 0.5225, -1.0725, 0)
+transform = Transform3D(2.75, 0, 0, 0, 2.75, 0, 0, 0, 2.75, 0, 0, 0)
 
 [node name="RightArm" type="MeshInstance3D" parent="Character/Poly/Skeleton3D/O_UpperArm_R" unique_id=359062912]
 mesh = ExtResource("4_onddc")
-transform = Transform3D(2.75, 0, 0, 0, 2.75, 0, 0, 0, 2.75, -1.54, -3.35775, 0)
+transform = Transform3D(2.75, 0, 0, 0, 2.75, 0, 0, 0, 2.75, 0, 0, 0)
 
 [node name="RightLeg" type="MeshInstance3D" parent="Character/Poly/Skeleton3D/O_UpperLeg_R" unique_id=32095518]
 mesh = ExtResource("5_b75bp")
-transform = Transform3D(2.75, 0, 0, 0, 2.75, 0, 0, 0, 2.75, -0.5225, -1.0725, 0)
+transform = Transform3D(2.75, 0, 0, 0, 2.75, 0, 0, 0, 2.75, 0, 0, 0)
 
 [node name="Torso" type="MeshInstance3D" parent="Character/Poly/Skeleton3D/O_UpperTorso" unique_id=963869532]
 mesh = ExtResource("6_0vr36")
-transform = Transform3D(2.75, 0, 0, 0, 2.75, 0, 0, 0, 2.75, 0, -3.2175, 0)
+transform = Transform3D(2.75, 0, 0, 0, 2.75, 0, 0, 0, 2.75, 0, 0, 0)
 
 [node name="AnimationPlayer" type="AnimationPlayer" parent="Character" unique_id=989824973]
 libraries/ = SubResource("AnimationLibrary_2unpt")
@@ -5108,7 +5112,7 @@ active = false
 root_node = NodePath("../Character")
 tree_root = SubResource("AnimationNodeBlendTree_2ao77")
 advance_expression_base_node = NodePath("..")
-anim_player = NodePath("../Character/AnimationPlayer")
+anim_player = NodePath("../Character/Poly/AvatarGLB/AnimationPlayer")
 parameters/GearHold_R/blend_amount = 0.0
 parameters/Sit/blend_amount = 0.0
 parameters/TimeScale/scale = 1.0

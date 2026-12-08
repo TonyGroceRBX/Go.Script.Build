@@ -35,6 +35,7 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 	internal MeshInstance3D LeftLegMeshInstance = null!;
 	internal MeshInstance3D RightLegMeshInstance = null!;
 	internal Node3D Pivot = null!;
+	internal Node3D? AvatarGLB = null!;
 	internal Node3D? LeftHandPivot;
 	internal Node3D? RightHandPivot;
 	internal MeshInstance3D? LeftHandClawThumb;
@@ -60,6 +61,7 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 	private const float HandClampSpeed = 6f;
 
 	internal Skeleton3D Skeleton = null!;
+	internal AnimationPlayer AnimPlayer = null!;
 	internal AnimationTree AnimTree = null!;
 	private VisibleOnScreenNotifier3D? _screenNotifier;
 	private bool _isOnScreen;
@@ -282,13 +284,82 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 		Skeleton = GDNode.GetNode<Skeleton3D>("Character/Poly/Skeleton3D");
 		Skeleton.ShowRestOnly = false;
 		_ragdollBoneSim = GDNode.GetNode<PhysicalBoneSimulator3D>("Character/Poly/Skeleton3D/RagdollBone");
-		HeadMeshInstance = GDNode.GetNodeOrNull<MeshInstance3D>("Character/Poly/Skeleton3D/O_Head/Head");
-		TorsoMeshInstance = GDNode.GetNodeOrNull<MeshInstance3D>("Character/Poly/Skeleton3D/O_UpperTorso/Torso");
-		LeftArmMeshInstance = GDNode.GetNodeOrNull<MeshInstance3D>("Character/Poly/Skeleton3D/O_UpperArm_L/LeftArm");
-		RightArmMeshInstance = GDNode.GetNodeOrNull<MeshInstance3D>("Character/Poly/Skeleton3D/O_UpperArm_R/RightArm");
-		LeftLegMeshInstance = GDNode.GetNodeOrNull<MeshInstance3D>("Character/Poly/Skeleton3D/O_UpperLeg_L/LeftLeg");
-		RightLegMeshInstance = GDNode.GetNodeOrNull<MeshInstance3D>("Character/Poly/Skeleton3D/O_UpperLeg_R/RightLeg");
+
+		AvatarGLB = GDNode.GetNodeOrNull<Node3D>("Character/Poly/AvatarGLB");
+		if (AvatarGLB != null)
+		{
+			AnimPlayer = AvatarGLB.GetNodeOrNull<AnimationPlayer>("AnimationPlayer") ?? null!;
+			var glbSkeleton = AvatarGLB.GetNodeOrNull<Skeleton3D>("AuxScene/AuxScene_1/Skeleton3D");
+			if (glbSkeleton != null) Skeleton = glbSkeleton;
+
+			// Map glb surfaces to body parts by bounding box
+			var skelNode = AvatarGLB.GetNodeOrNull<Node3D>("AuxScene/AuxScene_1/Skeleton3D");
+			var surfaces = skelNode != null ? skelNode.GetChildren() : new Godot.Collections.Array<Node>();
+			foreach (Node child in surfaces)
+			{
+				if (child is not MeshInstance3D m3d) continue;
+				var aabb = m3d.GetAabb();
+				var center = aabb.Position + aabb.Size / 2f;
+				if (center.Y < 0.8f)
+				{
+					if (center.X < 0) LeftLegMeshInstance = m3d;
+					else RightLegMeshInstance = m3d;
+				}
+				else if (center.Y < 1.5f)
+				{
+					TorsoMeshInstance = m3d;
+				}
+				else if (center.Y < 2.1f && center.Y > 1.5f && Math.Abs(center.X) < 0.3f)
+				{
+					HeadMeshInstance = m3d;
+				}
+				else if (center.Y > 1.3f)
+				{
+					if (center.X < -0.3f) LeftArmMeshInstance = m3d;
+					else if (center.X > 0.3f) RightArmMeshInstance = m3d;
+				}
+			}
+
+			// Hand pivots from glb skeleton bones
+			if (Skeleton != null)
+			{
+				var leftHandBone = Skeleton.FindBone("mixamorigLeftHand");
+				var rightHandBone = Skeleton.FindBone("mixamorigRightHand");
+				if (leftHandBone >= 0)
+				{
+					LeftHandPivot = new Node3D { Name = "LeftHandPivot" };
+					Skeleton.AddChild(LeftHandPivot);
+					LeftHandPivot.Transform = Skeleton.GetBoneGlobalPose(leftHandBone);
+				}
+				if (rightHandBone >= 0)
+				{
+					RightHandPivot = new Node3D { Name = "RightHandPivot" };
+					Skeleton.AddChild(RightHandPivot);
+					RightHandPivot.Transform = Skeleton.GetBoneGlobalPose(rightHandBone);
+				}
+			}
+		}
+
+		HeadMeshInstance ??= GDNode.GetNodeOrNull<MeshInstance3D>("Character/Poly/Skeleton3D/O_Head/Head");
+		TorsoMeshInstance ??= GDNode.GetNodeOrNull<MeshInstance3D>("Character/Poly/Skeleton3D/O_UpperTorso/Torso");
+		LeftArmMeshInstance ??= GDNode.GetNodeOrNull<MeshInstance3D>("Character/Poly/Skeleton3D/O_UpperArm_L/LeftArm");
+		RightArmMeshInstance ??= GDNode.GetNodeOrNull<MeshInstance3D>("Character/Poly/Skeleton3D/O_UpperArm_R/RightArm");
+		LeftLegMeshInstance ??= GDNode.GetNodeOrNull<MeshInstance3D>("Character/Poly/Skeleton3D/O_UpperLeg_L/LeftLeg");
+		RightLegMeshInstance ??= GDNode.GetNodeOrNull<MeshInstance3D>("Character/Poly/Skeleton3D/O_UpperLeg_R/RightLeg");
 		Pivot = GDNode.GetNode<Node3D>("Character/Poly");
+
+		// Hide legacy static body parts (replaced by glb skinned surfaces)
+		var oldSkel = GDNode.GetNodeOrNull<Skeleton3D>("Character/Poly/Skeleton3D");
+		if (oldSkel != null)
+		{
+			foreach (Node child in oldSkel.GetChildren())
+			{
+				if (child is MeshInstance3D oldM3d && oldM3d != HeadMeshInstance && oldM3d != TorsoMeshInstance && oldM3d != LeftArmMeshInstance && oldM3d != RightArmMeshInstance && oldM3d != LeftLegMeshInstance && oldM3d != RightLegMeshInstance)
+				{
+					oldM3d.Visible = false;
+				}
+			}
+		}
 
 		LeftHandPivot = GDNode.GetNodeOrNull<Node3D>("Character/Poly/Skeleton3D/LeftHandPivot");
 		RightHandPivot = GDNode.GetNodeOrNull<Node3D>("Character/Poly/Skeleton3D/RightHandPivot");
@@ -441,27 +512,12 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 		Animator.AnimationTree = AnimTree;
 		Animator.AnimatorInit();
 		Animator.ImportAnimationRaw("emote_dance", "Dance");
-		Animator.ImportAnimationRaw("emote_helicopter", "Helicopter");
-		Animator.ImportAnimationRaw("emote_sit", "Sit");
-		Animator.ImportAnimationRaw("emote_dance2", "Dance2");
+		Animator.ImportAnimationRaw("emote_sit", "Sit 01");
+		Animator.ImportAnimationRaw("emote_agree", "Agree");
 
-		Animator.ImportOneShotAnimationRaw("emote_wave", "Wave");
-		Animator.ImportOneShotAnimationRaw("emote_point", "Point");
-		Animator.ImportOneShotAnimationRaw("emote_disagree", "Disagree");
 		Animator.ImportOneShotAnimationRaw("emote_agree", "Agree");
-		Animator.ImportOneShotAnimationRaw("emote_scream", "Scream");
-		Animator.ImportOneShotAnimationRaw("emote_disappointed", "Disappointed");
-
-		/*
-		Animator.ImportOneShotAnimationRaw("poly_welcome", "goscriptbuildn_2/welcome");
-		Animator.ImportOneShotAnimationRaw("avataredit_pose1", "goscriptbuildn_2/pose1");
-		Animator.ImportOneShotAnimationRaw("avataredit_pose2", "goscriptbuildn_2/pose2");
-		Animator.ImportOneShotAnimationRaw("avataredit_pose3", "goscriptbuildn_2/pose3");
-		*/
-
-		Animator.ImportOneShotAnimationRaw("slash", "ToolSlash", true);
-		Animator.ImportOneShotAnimationRaw("eat", "ToolEat", true);
-		Animator.ImportOneShotAnimationRaw("drink", "ToolDrink", true);
+		Animator.ImportOneShotAnimationRaw("eat", "Consume", true);
+		Animator.ImportOneShotAnimationRaw("drink", "Drink", true);
 	}
 
 	internal override void OnNodeSizeChanged(Vector3 newSize)
@@ -742,25 +798,45 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 
 	public Node3D GetNode3DAttachment(CharacterAttachmentEnum attachmentEnum)
 	{
-		Node3D result = attachmentEnum switch
+		string boneName = attachmentEnum switch
 		{
-			CharacterAttachmentEnum.Head => GDNode.GetNode<Node3D>("Character/Poly/Skeleton3D/O_Head/HeadAttachment"),
-			CharacterAttachmentEnum.UpperTorso => GDNode.GetNode<Node3D>("Character/Poly/Skeleton3D/O_UpperTorso/UpperTorsoAttachment"),
-			CharacterAttachmentEnum.LowerTorso => GDNode.GetNode<Node3D>("Character/Poly/Skeleton3D/O_LowerTorso/LowerTorsoAttachment"),
-			CharacterAttachmentEnum.ShoulderLeft => GDNode.GetNode<Node3D>("Character/Poly/Skeleton3D/O_UpperArm_L/LeftShoulderAttachment"),
-			CharacterAttachmentEnum.ShoulderRight => GDNode.GetNode<Node3D>("Character/Poly/Skeleton3D/O_UpperArm_R/RightShoulderAttachment"),
-			CharacterAttachmentEnum.ElbowLeft => GDNode.GetNode<Node3D>("Character/Poly/Skeleton3D/O_LowerArm_L/LeftElbowAttachment"),
-			CharacterAttachmentEnum.ElbowRight => GDNode.GetNode<Node3D>("Character/Poly/Skeleton3D/O_LowerArm_R/RightElbowAttachment"),
-			CharacterAttachmentEnum.HandLeft => GDNode.GetNode<Node3D>("Character/Poly/Skeleton3D/O_Hand_L/LeftHandAttachment"),
-			CharacterAttachmentEnum.HandRight => GDNode.GetNode<Node3D>("Character/Poly/Skeleton3D/O_Hand_R/RightHandAttachment"),
-			CharacterAttachmentEnum.LegLeft => GDNode.GetNode<Node3D>("Character/Poly/Skeleton3D/O_UpperLeg_L/LeftLegAttachment"),
-			CharacterAttachmentEnum.LegRight => GDNode.GetNode<Node3D>("Character/Poly/Skeleton3D/O_UpperLeg_R/RightLegAttachment"),
-			CharacterAttachmentEnum.KneeLeft => GDNode.GetNode<Node3D>("Character/Poly/Skeleton3D/O_LowerLeg_L/LeftKneeAttachment"),
-			CharacterAttachmentEnum.KneeRight => GDNode.GetNode<Node3D>("Character/Poly/Skeleton3D/O_LowerLeg_R/RightKneeAttachment"),
+			CharacterAttachmentEnum.Head => "mixamorigHead",
+			CharacterAttachmentEnum.UpperTorso => "mixamorigSpine2",
+			CharacterAttachmentEnum.LowerTorso => "mixamorigHips",
+			CharacterAttachmentEnum.ShoulderLeft => "mixamorigLeftShoulder",
+			CharacterAttachmentEnum.ShoulderRight => "mixamorigRightShoulder",
+			CharacterAttachmentEnum.ElbowLeft => "mixamorigLeftForeArm",
+			CharacterAttachmentEnum.ElbowRight => "mixamorigRightForeArm",
+			CharacterAttachmentEnum.HandLeft => "mixamorigLeftHand",
+			CharacterAttachmentEnum.HandRight => "mixamorigRightHand",
+			CharacterAttachmentEnum.LegLeft => "mixamorigLeftUpLeg",
+			CharacterAttachmentEnum.LegRight => "mixamorigRightUpLeg",
+			CharacterAttachmentEnum.KneeLeft => "mixamorigLeftLeg",
+			CharacterAttachmentEnum.KneeRight => "mixamorigRightLeg",
 			_ => throw new NotImplementedException(),
 		};
 
-		return result;
+		int boneIdx = Skeleton.FindBone(boneName);
+		if (boneIdx < 0)
+		{
+			GSB.PrintErr($"[GoScriptBuildModel] Bone not found: {boneName}");
+			return Skeleton;
+		}
+
+		string attachName = $"Attach_{boneName}";
+		var attach = Skeleton.GetNodeOrNull<BoneAttachment3D>(attachName);
+		if (attach == null)
+		{
+			attach = new BoneAttachment3D { Name = attachName, BoneName = boneName };
+			Skeleton.AddChild(attach);
+		}
+
+		var existing = attach.GetChildCount() > 0 ? attach.GetChild<Node3D>(0) : null;
+		if (existing != null) return existing;
+
+		var node = new Node3D { Name = $"{boneName}Attachment" };
+		attach.AddChild(node);
+		return node;
 	}
 
 	public override void RecvBlendValue(CharacterModelBlendEnum blendName, float blendValue)
