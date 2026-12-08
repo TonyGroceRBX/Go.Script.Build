@@ -1,0 +1,16 @@
+{
+  // Avatar animation playback speed configuration.
+  // Edit these values to tune how animation speed scales with player ground speed.
+  // Walk/Sprint SpeedScale is computed as: clamp(horizSpeed / ReferenceSpeed, MinSpeedScale, MaxSpeedScale).
+  // Idle and Jump use fixed SpeedScale values.
+  // Changes take effect immediately (hot-reloaded each Process frame from disk if user:// override exists).
+
+  "WalkReferenceSpeed": 12.0,
+  "WalkMinSpeedScale": 0.65,
+  "WalkMaxSpeedScale": 1.65,
+  "SprintReferenceSpeed": 22.0,
+  "SprintMinSpeedScale": 0.85,
+  "SprintMaxSpeedScale": 1.75,
+  "IdleSpeedScale": 1.0,
+  "JumpSpeedScale": 1.0
+}

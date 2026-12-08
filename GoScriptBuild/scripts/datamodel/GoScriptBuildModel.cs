@@ -116,6 +116,20 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 	private static readonly Dictionary<string, StringName> _blendParamNames = [];
 	private static StringName? _timeScaleParamName;
 	private int _toBeLoadedCount = 0;
+
+	// Editable animation speed config (loaded from avatar_anim_config.json, with user:// override).
+	private sealed class AnimSpeedConfig
+	{
+		public float WalkReferenceSpeed { get; set; } = 12.0f;
+		public float WalkMinSpeedScale { get; set; } = 0.65f;
+		public float WalkMaxSpeedScale { get; set; } = 1.65f;
+		public float SprintReferenceSpeed { get; set; } = 22.0f;
+		public float SprintMinSpeedScale { get; set; } = 0.85f;
+		public float SprintMaxSpeedScale { get; set; } = 1.75f;
+		public float IdleSpeedScale { get; set; } = 1.0f;
+		public float JumpSpeedScale { get; set; } = 1.0f;
+	}
+	private AnimSpeedConfig _animConfig = new();
 	private bool _faceLoaded = false;
 	private float _lastLookBlendX = 0;
 	private float _lastLookBlendY = 0;
@@ -457,6 +471,21 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 					// 100% dead-center on torso between shoulders.
 					var spine2Rest = Skeleton.GetBoneGlobalRest(spine2Idx);
 					HeadMeshInstance.Position = spine2Rest.AffineInverse().Origin;
+
+					// Physical cylinder neck under head (without moving the head).
+					// Connects bottom of head to top of torso, eliminating floating gap in back.
+					var headAabb = HeadMeshInstance.GetAabb();
+					var neckMesh = new MeshInstance3D { Name = "NeckMesh" };
+					neckMesh.Mesh = new CylinderMesh
+					{
+						TopRadius = 0.135f,
+						BottomRadius = 0.145f,
+						Height = 0.18f,
+						RadialSegments = 24
+					};
+					neckMesh.MaterialOverride = _headMat;
+					neckMesh.Position = new Vector3(headAabb.GetCenter().X, headAabb.Position.Y - 0.05f, headAabb.GetCenter().Z);
+					HeadMeshInstance.AddChild(neckMesh);
 				}
 			}
 
@@ -573,6 +602,15 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 		if (LeftLegMeshInstance != null) LeftLegMeshInstance.MaterialOverride = _leftLegMat;
 		if (RightLegMeshInstance != null) RightLegMeshInstance.MaterialOverride = _rightLegMat;
 
+		// Force ALL claw/thumb surfaces (Surface_6, Surface_7, Surface_9, Surface_10) to use skin material,
+		// never the torso shirt color. SetSurfaceOverrideMaterial takes precedence over MaterialOverride per-surface.
+		if (RightArmMeshInstance != null && RightArmMeshInstance.Mesh != null)
+			for (int i = 0; i < RightArmMeshInstance.Mesh.GetSurfaceCount(); i++)
+				RightArmMeshInstance.SetSurfaceOverrideMaterial(i, _rightArmMat);
+		if (LeftArmMeshInstance != null && LeftArmMeshInstance.Mesh != null)
+			for (int i = 0; i < LeftArmMeshInstance.Mesh.GetSurfaceCount(); i++)
+				LeftArmMeshInstance.SetSurfaceOverrideMaterial(i, _leftArmMat);
+
 		AnimTree = GDNode.GetNode<AnimationTree>("AnimationTree");
 		AnimTree.Active = false;
 
@@ -589,6 +627,7 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 		SetProcess(true);
 
 		_lastWorldPos = GDNode3D != null ? GDNode3D.GlobalPosition : (AvatarGLB != null ? AvatarGLB.GlobalPosition : Vector3.Zero);
+		LoadAnimSpeedConfig();
 		// Diagnostic: log AvatarGLB state
 		if (AvatarGLB != null)
 		{
@@ -917,6 +956,29 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 				_debugLogTimer = 0f;
 			}
 
+			// Sync animation playback speed (SpeedScale) to real player ground speed via config.
+			// Walk/Sprint scale proportionally to horizSpeed so footstep stride matches actual movement (no foot sliding).
+			if (_glbAnimPlayer != null && _glbAnimPlayer.IsInsideTree() && !string.IsNullOrEmpty(_glbCurrentClip))
+			{
+				string current = _glbCurrentClip;
+				if (current == _glbWalkClip)
+				{
+					_glbAnimPlayer.SpeedScale = Mathf.Clamp(speed / _animConfig.WalkReferenceSpeed, _animConfig.WalkMinSpeedScale, _animConfig.WalkMaxSpeedScale);
+				}
+				else if (current == _glbRunClip || current == _glbSprintLeftClip || current == _glbSprintRightClip)
+				{
+					_glbAnimPlayer.SpeedScale = Mathf.Clamp(speed / _animConfig.SprintReferenceSpeed, _animConfig.SprintMinSpeedScale, _animConfig.SprintMaxSpeedScale);
+				}
+				else if (current == _glbIdleClip)
+				{
+					_glbAnimPlayer.SpeedScale = _animConfig.IdleSpeedScale;
+				}
+				else if (current == _glbJumpClip || current == _glbJumpStartClip || current == _glbJumpLandClip)
+				{
+					_glbAnimPlayer.SpeedScale = _animConfig.JumpSpeedScale;
+				}
+			}
+
 			// Apply dynamic torso/root roll lean (±8°) when turning left or right while moving
 			if (speed >= 0.35f && Mathf.Abs(turnRate) > 0.5f)
 			{
@@ -930,6 +992,44 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 
 			if (AvatarGLB != null)
 				AvatarGLB.Rotation = new Vector3(0, AvatarGLB.Rotation.Y, _targetLeanZ);
+		}
+	}
+
+	private void LoadAnimSpeedConfig()
+	{
+		_animConfig = new AnimSpeedConfig();
+		string[] paths = {
+			"res://assets/goscriptbuild/avatar/avatar_anim_config.json",
+			"user://avatar_anim_config.json"
+		};
+		foreach (var path in paths)
+		{
+			if (!FileAccess.FileExists(path)) continue;
+			try
+			{
+				using var f = FileAccess.Open(path, FileAccess.ModeFlags.Read);
+				long len = (long)f.GetLength();
+				byte[] data = f.GetBuffer(len);
+				string json = System.Text.Encoding.UTF8.GetString(data);
+				var parseResult = Json.ParseString(json);
+				if (parseResult.VariantType == Variant.Type.Dictionary)
+				{
+					var dict = (Godot.Collections.Dictionary)parseResult;
+					if (dict.ContainsKey("WalkReferenceSpeed")) _animConfig.WalkReferenceSpeed = System.Convert.ToSingle(dict["WalkReferenceSpeed"]);
+					if (dict.ContainsKey("WalkMinSpeedScale")) _animConfig.WalkMinSpeedScale = System.Convert.ToSingle(dict["WalkMinSpeedScale"]);
+					if (dict.ContainsKey("WalkMaxSpeedScale")) _animConfig.WalkMaxSpeedScale = System.Convert.ToSingle(dict["WalkMaxSpeedScale"]);
+					if (dict.ContainsKey("SprintReferenceSpeed")) _animConfig.SprintReferenceSpeed = System.Convert.ToSingle(dict["SprintReferenceSpeed"]);
+					if (dict.ContainsKey("SprintMinSpeedScale")) _animConfig.SprintMinSpeedScale = System.Convert.ToSingle(dict["SprintMinSpeedScale"]);
+					if (dict.ContainsKey("SprintMaxSpeedScale")) _animConfig.SprintMaxSpeedScale = System.Convert.ToSingle(dict["SprintMaxSpeedScale"]);
+					if (dict.ContainsKey("IdleSpeedScale")) _animConfig.IdleSpeedScale = System.Convert.ToSingle(dict["IdleSpeedScale"]);
+					if (dict.ContainsKey("JumpSpeedScale")) _animConfig.JumpSpeedScale = System.Convert.ToSingle(dict["JumpSpeedScale"]);
+					GD.Print($"[GSB Anim] Loaded anim speed config from {path}");
+				}
+			}
+			catch (Exception e)
+			{
+				GD.PushWarning($"[GSB Anim] Failed to load anim config from {path}: {e.Message}");
+			}
 		}
 	}
 
