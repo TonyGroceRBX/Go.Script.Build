@@ -13,6 +13,7 @@ using GoScriptBuild.Shared.Misc;
 using GoScriptBuild.Utils;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 
 namespace GoScriptBuild.Datamodel;
@@ -286,18 +287,35 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 		_ragdollBoneSim = GDNode.GetNode<PhysicalBoneSimulator3D>("Character/Poly/Skeleton3D/RagdollBone");
 
 		AvatarGLB = GDNode.GetNodeOrNull<Node3D>("Character/Poly/AvatarGLB");
+		bool avatarGLBLoaded = false;
+		int surfaceCount = 0;
+
+		if (AvatarGLB == null)
+		{
+			// Dynamically load the glb PackedScene if not instanced in the scene tree
+			var glbScene = GD.Load<PackedScene>("res://assets/goscriptbuild/avatar/gsb_rigged_avatar.glb");
+			if (glbScene != null)
+			{
+				AvatarGLB = glbScene.Instantiate<Node3D>();
+				AvatarGLB.Name = "AvatarGLB";
+				var poly = GDNode.GetNodeOrNull<Node3D>("Character/Poly");
+				if (poly != null) poly.AddChild(AvatarGLB);
+			}
+		}
+
 		if (AvatarGLB != null)
 		{
-			AnimPlayer = AvatarGLB.GetNodeOrNull<AnimationPlayer>("AnimationPlayer") ?? null!;
-			var glbSkeleton = AvatarGLB.GetNodeOrNull<Skeleton3D>("AuxScene/AuxScene_1/Skeleton3D");
-			if (glbSkeleton != null) Skeleton = glbSkeleton;
+			AvatarGLB.Visible = true;
+			AvatarGLB.Scale = Vector3.One * 2.75f;
+			AvatarGLB.Position = Vector3.Zero;
+
+			// Recursively find all MeshInstance3D surfaces within AvatarGLB
+			var surfaces = FindNodesOfType<MeshInstance3D>(AvatarGLB);
+			surfaceCount = surfaces.Count;
 
 			// Map glb surfaces to body parts by bounding box
-			var skelNode = AvatarGLB.GetNodeOrNull<Node3D>("AuxScene/AuxScene_1/Skeleton3D");
-			var surfaces = skelNode != null ? skelNode.GetChildren() : new Godot.Collections.Array<Node>();
-			foreach (Node child in surfaces)
+			foreach (var m3d in surfaces)
 			{
-				if (child is not MeshInstance3D m3d) continue;
 				var aabb = m3d.GetAabb();
 				var center = aabb.Position + aabb.Size / 2f;
 				if (center.Y < 0.8f)
@@ -320,6 +338,31 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 				}
 			}
 
+			// Recursively find Skeleton3D
+			var skeletons = FindNodesOfType<Skeleton3D>(AvatarGLB);
+			if (skeletons.Count > 0)
+			{
+				Skeleton = skeletons[0];
+				Skeleton.ShowRestOnly = false;
+				_ragdollBoneSim = Skeleton.GetNodeOrNull<PhysicalBoneSimulator3D>("RagdollBone");
+			}
+
+			// Recursively find AnimationPlayer and play idle
+			var animPlayers = FindNodesOfType<AnimationPlayer>(AvatarGLB);
+			if (animPlayers.Count > 0)
+			{
+				AnimPlayer = animPlayers[0];
+				var animNames = new[] { "Standing 01", "Tpose", "Idle", "idle" };
+				foreach (var name in animNames)
+				{
+					if (AnimPlayer.HasAnimation(name))
+					{
+						AnimPlayer.Play(name);
+						break;
+					}
+				}
+			}
+
 			// Hand pivots from glb skeleton bones
 			if (Skeleton != null)
 			{
@@ -338,6 +381,8 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 					RightHandPivot.Transform = Skeleton.GetBoneGlobalPose(rightHandBone);
 				}
 			}
+
+			avatarGLBLoaded = true;
 		}
 
 		HeadMeshInstance ??= GDNode.GetNodeOrNull<MeshInstance3D>("Character/Poly/Skeleton3D/O_Head/Head");
@@ -361,29 +406,31 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 			}
 		}
 
-		// Permanently disable legacy mesh instances so they can NEVER render.
-		// BodyPart/Character code may re-enable Visible=true on these nodes,
-		// so we also null the mesh resource to make rendering impossible.
-		var legacyPaths = new[]
+		// Permanently disable legacy mesh instances ONLY if AvatarGLB loaded successfully.
+		// Safety fallback: if AvatarGLB failed to load, keep legacy meshes so character isn't invisible.
+		if (avatarGLBLoaded && surfaceCount > 0)
 		{
-			"Character/Poly/Skeleton3D/O_Head/Head",
-			"Character/Poly/Skeleton3D/O_UpperTorso/Torso",
-			"Character/Poly/Skeleton3D/O_UpperArm_L/LeftArm",
-			"Character/Poly/Skeleton3D/O_UpperArm_R/RightArm",
-			"Character/Poly/Skeleton3D/O_UpperLeg_L/LeftLeg",
-			"Character/Poly/Skeleton3D/O_UpperLeg_R/RightLeg",
-			"Character/Poly/Skeleton3D/LeftHandPivot/LeftHandClawThumb",
-			"Character/Poly/Skeleton3D/LeftHandPivot/LeftHandClawGripper",
-			"Character/Poly/Skeleton3D/RightHandPivot/RightHandClawThumb",
-			"Character/Poly/Skeleton3D/RightHandPivot/RightHandClawGripper"
-		};
-		foreach (var path in legacyPaths)
-		{
-			var m = GDNode.GetNodeOrNull<MeshInstance3D>(path);
-			if (m != null)
+			var legacyPaths = new[]
 			{
-				m.Mesh = null;
-				m.Visible = false;
+				"Character/Poly/Skeleton3D/O_Head/Head",
+				"Character/Poly/Skeleton3D/O_UpperTorso/Torso",
+				"Character/Poly/Skeleton3D/O_UpperArm_L/LeftArm",
+				"Character/Poly/Skeleton3D/O_UpperArm_R/RightArm",
+				"Character/Poly/Skeleton3D/O_UpperLeg_L/LeftLeg",
+				"Character/Poly/Skeleton3D/O_UpperLeg_R/RightLeg",
+				"Character/Poly/Skeleton3D/LeftHandPivot/LeftHandClawThumb",
+				"Character/Poly/Skeleton3D/LeftHandPivot/LeftHandClawGripper",
+				"Character/Poly/Skeleton3D/RightHandPivot/RightHandClawThumb",
+				"Character/Poly/Skeleton3D/RightHandPivot/RightHandClawGripper"
+			};
+			foreach (var path in legacyPaths)
+			{
+				var m = GDNode.GetNodeOrNull<MeshInstance3D>(path);
+				if (m != null)
+				{
+					m.Mesh = null;
+					m.Visible = false;
+				}
 			}
 		}
 
@@ -422,32 +469,6 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 
 		Pivot.Scale = NodeSize;
 
-		// Configure AvatarGLB: visible, scaled, centered, playing idle animation
-		if (AvatarGLB != null)
-		{
-			AvatarGLB.Visible = true;
-			AvatarGLB.Scale = Vector3.One * 2.75f;
-			AvatarGLB.Position = Vector3.Zero;
-
-			// Find AnimationPlayer inside AvatarGLB (direct child or nested under AuxScene)
-			AnimationPlayer? glbAp = AvatarGLB.GetNodeOrNull<AnimationPlayer>("AnimationPlayer");
-			if (glbAp == null)
-				glbAp = AvatarGLB.GetNodeOrNull<AnimationPlayer>("AuxScene/AuxScene_1/AnimationPlayer");
-
-			if (glbAp != null)
-			{
-				var animNames = new[] { "Standing 01", "Tpose", "Idle", "idle" };
-				foreach (var name in animNames)
-				{
-					if (glbAp.HasAnimation(name))
-					{
-						glbAp.Play(name);
-						break;
-					}
-				}
-			}
-		}
-
 		if (HeadMeshInstance != null) HeadMeshInstance.MaterialOverride = _headMat;
 		if (TorsoMeshInstance != null) TorsoMeshInstance.MaterialOverride = _torsoMat;
 		if (LeftArmMeshInstance != null) LeftArmMeshInstance.MaterialOverride = _leftArmMat;
@@ -473,11 +494,10 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 		// Diagnostic: log AvatarGLB state
 		if (AvatarGLB != null)
 		{
-			var ap = AvatarGLB.GetNodeOrNull<AnimationPlayer>("AnimationPlayer")
-				?? AvatarGLB.GetNodeOrNull<AnimationPlayer>("AuxScene/AuxScene_1/AnimationPlayer");
+			var ap = FindNodesOfType<AnimationPlayer>(AvatarGLB).FirstOrDefault();
 			var animName = ap?.CurrentAnimation ?? "(none)";
-			var animCount = 0;
-			var surfaceCount = AvatarGLB.GetNodeOrNull<Node3D>("AuxScene/AuxScene_1/Skeleton3D")?.GetChildCount() ?? 0;
+			var animCount = ap != null ? 1 : 0;
+			surfaceCount = FindNodesOfType<MeshInstance3D>(AvatarGLB).Count;
 			GD.Print($"[GoScriptBuildModel] AvatarGLB: visible={AvatarGLB.Visible} scale={AvatarGLB.Scale} pos={AvatarGLB.Position} surfaces={surfaceCount} animations={animCount} playing={animName}");
 		}
 		else
@@ -1166,6 +1186,18 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 	public void SetHandClamp(float amount)
 	{
 		_handClampTarget = Mathf.Clamp(amount, 0f, 1f);
+	}
+
+	/// <summary>
+	/// Recursively finds all nodes of type T within the given node (including itself).
+	/// </summary>
+	private static List<T> FindNodesOfType<T>(Node from) where T : Node
+	{
+		var result = new List<T>();
+		if (from is T t) result.Add(t);
+		foreach (Node child in from.GetChildren())
+			result.AddRange(FindNodesOfType<T>(child));
+		return result;
 	}
 
 	internal struct AvatarLoadResponse()
