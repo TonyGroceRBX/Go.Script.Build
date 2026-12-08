@@ -91,7 +91,8 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 	private bool _wasJumping;
 	private float _jumpLandTimer;
 	private float _locomotionHoldTimer;
-	private Vector3 _lastPosition;
+	private Vector3 _lastWorldPos;
+	private Vector3 _smoothedHorizVel;
 
 	private static readonly Shader _limbShader = GD.Load<Shader>("res://resources/shaders/character/limb.gdshader");
 	private static readonly Shader _transparentLimbShader = GD.Load<Shader>("res://resources/shaders/character/limb_transparent.gdshader");
@@ -436,19 +437,22 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 				if (headBoneIdx >= 0)
 				{
 					var headAttach = new BoneAttachment3D { Name = "HeadRigidAttach", BoneName = "mixamorigHead" };
+					headAttach.Scale = Vector3.One;
 					Skeleton.AddChild(headAttach);
 
 					// Detach from skin/skeleton so BBW32 shoulder weights stop denting the head
 					HeadMeshInstance.Skin = null;
 					HeadMeshInstance.Skeleton = new NodePath();
+					HeadMeshInstance.Scale = Vector3.One;
 
 					// Reparent under BoneAttachment3D for rigid head follow
 					HeadMeshInstance.GetParent()?.RemoveChild(HeadMeshInstance);
 					headAttach.AddChild(HeadMeshInstance);
 
-					// Offset head to match mixamorigHead rest position
-					var headRest = Skeleton.GetBoneGlobalRest(headBoneIdx);
-					HeadMeshInstance.Transform = headAttach.GlobalTransform.Inverse() * headRest;
+					// Position head so its bottom AABB sits at the attachment point,
+					// canceling the mesh's own bottom offset so it doesn't float above the shoulders
+					var headAabb = HeadMeshInstance.GetAabb();
+					HeadMeshInstance.Position = new Vector3(0f, -headAabb.Position.Y, 0f);
 				}
 			}
 
@@ -580,8 +584,7 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 		base.Init();
 		SetProcess(true);
 
-		_lastPosition = GDNode3D.GlobalPosition;
-
+		_lastWorldPos = AvatarGLB != null ? AvatarGLB.GlobalPosition : GDNode3D.GlobalPosition;
 		// Diagnostic: log AvatarGLB state
 		if (AvatarGLB != null)
 		{
@@ -789,15 +792,19 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 			bool isGrounded = CurrentState != CharacterModelStateEnum.Jumping;
 			bool isJumping = !isGrounded && CurrentState == CharacterModelStateEnum.Jumping;
 
-			// Compute velocity for speed/direction
-			Vector3 velocity = Vector3.Zero;
-			if (GDNode3D != null)
+			// Compute horizontal movement speed from AvatarGLB GlobalPosition delta
+			// (CharacterBody3D.Velocity stays 0 when movement is driven by GlobalPosition on parent)
+			Vector3 horizVel = Vector3.Zero;
+			if (AvatarGLB != null && AvatarGLB.IsInsideTree())
 			{
-				velocity = (GDNode3D.GlobalPosition - _lastPosition) / (float)Math.Max(delta, 0.001);
-				_lastPosition = GDNode3D.GlobalPosition;
+				Vector3 worldDelta = AvatarGLB.GlobalPosition - _lastWorldPos;
+				_lastWorldPos = AvatarGLB.GlobalPosition;
+				Vector3 rawHorizVel = new Vector3(worldDelta.X, 0f, worldDelta.Z) / Mathf.Max((float)delta, 0.0001f);
+				_smoothedHorizVel = _smoothedHorizVel.Lerp(rawHorizVel, 0.35f);
+				horizVel = _smoothedHorizVel;
 			}
-			Vector3 localVel = GDNode3D.GlobalTransform.Basis.Inverse() * velocity;
-			float speed = velocity.Length();
+			float speed = horizVel.Length();
+			Vector3 localVel = AvatarGLB != null ? AvatarGLB.GlobalTransform.Basis.Inverse() * horizVel : Vector3.Zero;
 
 			// Compute turn rate for lean
 			float currentYaw = GDNode3D.RotationDegrees.Y;
@@ -849,18 +856,16 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 				if (_jumpLandTimer <= 0) _jumpLandTimer = 0;
 			}
 
-			// 4. Ground locomotion
-			if (targetClip == null && isGrounded && !_isSitting)
 			// 4. Ground locomotion (hold timer prevents rapid clip-switch flicker)
 			if (targetClip == null && isGrounded && !_isSitting && _locomotionHoldTimer <= 0f)
 			{
-				if (speed < 0.35f)
+				if (speed <= 0.5f)
 				{
 					targetClip = _glbIdleClip;
 				}
-				else if (localVel.Z > 0.6f && Mathf.Abs(localVel.Z) > Mathf.Abs(localVel.X) * 1.4f)
+				else if (localVel.Z > 0f)
 				{
-					// Moving backward (+Z)
+					// Moving backward (+Z local)
 					targetClip = _glbWalkClip ?? _glbIdleClip;
 				}
 				else
