@@ -93,6 +93,7 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 	private float _locomotionHoldTimer;
 	private Vector3 _lastWorldPos;
 	private Vector3 _smoothedHorizVel;
+	private float _debugLogTimer;
 
 	private static readonly Shader _limbShader = GD.Load<Shader>("res://resources/shaders/character/limb.gdshader");
 	private static readonly Shader _transparentLimbShader = GD.Load<Shader>("res://resources/shaders/character/limb_transparent.gdshader");
@@ -449,10 +450,12 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 					HeadMeshInstance.GetParent()?.RemoveChild(HeadMeshInstance);
 					headAttach.AddChild(HeadMeshInstance);
 
-					// Position head so its bottom AABB sits at the attachment point,
-					// canceling the mesh's own bottom offset so it doesn't float above the shoulders
-					var headAabb = HeadMeshInstance.GetAabb();
-					HeadMeshInstance.Position = new Vector3(0f, -headAabb.Position.Y, 0f);
+				// Position head so its bottom AABB sits at the attachment point,
+				// canceling the mesh's own bottom offset so it doesn't float above the shoulders
+				var headAabb = HeadMeshInstance.GetAabb();
+				HeadMeshInstance.Position = new Vector3(0f, -headAabb.Position.Y, 0f);
+				// Seat head flush on the collar: mixamorigHead bone sits slightly forward/higher than neck base
+				HeadMeshInstance.Position += new Vector3(0f, -0.14f, -0.05f);
 				}
 			}
 
@@ -584,7 +587,7 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 		base.Init();
 		SetProcess(true);
 
-		_lastWorldPos = AvatarGLB != null ? AvatarGLB.GlobalPosition : GDNode3D.GlobalPosition;
+		_lastWorldPos = GDNode3D != null ? GDNode3D.GlobalPosition : (AvatarGLB != null ? AvatarGLB.GlobalPosition : Vector3.Zero);
 		// Diagnostic: log AvatarGLB state
 		if (AvatarGLB != null)
 		{
@@ -792,19 +795,20 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 			bool isGrounded = CurrentState != CharacterModelStateEnum.Jumping;
 			bool isJumping = !isGrounded && CurrentState == CharacterModelStateEnum.Jumping;
 
-			// Compute horizontal movement speed from AvatarGLB GlobalPosition delta
-			// (CharacterBody3D.Velocity stays 0 when movement is driven by GlobalPosition on parent)
+			// Compute horizontal movement speed from GDNode3D GlobalPosition delta
+			// (GDNode3D is the CharacterBody3D root that actually moves when walking;
+			// AvatarGLB is a child whose local position may stay zero while parent drives motion)
 			Vector3 horizVel = Vector3.Zero;
-			if (AvatarGLB != null && AvatarGLB.IsInsideTree())
+			if (GDNode3D != null && GDNode3D.IsInsideTree())
 			{
-				Vector3 worldDelta = AvatarGLB.GlobalPosition - _lastWorldPos;
-				_lastWorldPos = AvatarGLB.GlobalPosition;
+				Vector3 worldDelta = GDNode3D.GlobalPosition - _lastWorldPos;
+				_lastWorldPos = GDNode3D.GlobalPosition;
 				Vector3 rawHorizVel = new Vector3(worldDelta.X, 0f, worldDelta.Z) / Mathf.Max((float)delta, 0.0001f);
 				_smoothedHorizVel = _smoothedHorizVel.Lerp(rawHorizVel, 0.35f);
 				horizVel = _smoothedHorizVel;
 			}
 			float speed = horizVel.Length();
-			Vector3 localVel = AvatarGLB != null ? AvatarGLB.GlobalTransform.Basis.Inverse() * horizVel : Vector3.Zero;
+			Vector3 localVel = GDNode3D != null ? GDNode3D.GlobalTransform.Basis.Inverse() * horizVel : Vector3.Zero;
 
 			// Compute turn rate for lean
 			float currentYaw = GDNode3D.RotationDegrees.Y;
@@ -886,6 +890,21 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 			{
 				_glbAnimPlayer.Play(targetClip, 0.12);
 				_glbCurrentClip = targetClip;
+			}
+
+			// Throttled debug log once per second when moving to verify Sprint/Walk Backward triggers
+			if (speed > 0.5f)
+			{
+				_debugLogTimer += (float)delta;
+				if (_debugLogTimer >= 1.0f)
+				{
+					_debugLogTimer = 0f;
+					GD.Print($"[GSB Anim] speed={speed:F2}, grounded={isGrounded}, clip={_glbCurrentClip ?? "(none)"}, localVel=({localVel.X:F2},{localVel.Y:F2},{localVel.Z:F2})");
+				}
+			}
+			else
+			{
+				_debugLogTimer = 0f;
 			}
 
 			// Apply dynamic torso/root roll lean (±8°) when turning left or right while moving
