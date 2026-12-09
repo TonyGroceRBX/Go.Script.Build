@@ -114,7 +114,7 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 	private readonly ShaderMaterial _rightArmMat = new() { Shader = _limbShader };
 	private readonly ShaderMaterial _leftLegMat = new() { Shader = _limbShader };
 	private readonly ShaderMaterial _rightLegMat = new() { Shader = _limbShader };
-	private readonly StandardMaterial3D _clawSkinMaterial = new() { AlbedoColor = _warmSkinTone };
+	private readonly StandardMaterial3D _clawSkinMat = new() { AlbedoColor = _warmSkinTone, AlbedoTexture = null, Roughness = 0.85f };
 	private ShaderMaterial[] LimbMats => [_torsoMat, _leftArmMat, _rightArmMat, _leftLegMat, _rightLegMat];
 	private PhysicalBoneSimulator3D _ragdollBoneSim = null!;
 	private PhysicalBoneSimulator3D? _lastPhysicalBoneSim = null!;
@@ -576,27 +576,27 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 		RightHandClawThumb = RightHandPivot?.GetNodeOrNull<MeshInstance3D>("RightHandClawThumb");
 		RightHandClawGripper = RightHandPivot?.GetNodeOrNull<MeshInstance3D>("RightHandClawGripper");
 
-		if (LeftHandClawThumb != null) LeftHandClawThumb.MaterialOverride = _clawSkinMaterial;
-		if (LeftHandClawGripper != null) LeftHandClawGripper.MaterialOverride = _clawSkinMaterial;
-		if (RightHandClawThumb != null) RightHandClawThumb.MaterialOverride = _clawSkinMaterial;
-		if (RightHandClawGripper != null) RightHandClawGripper.MaterialOverride = _clawSkinMaterial;
+		if (LeftHandClawThumb != null) LeftHandClawThumb.MaterialOverride = _clawSkinMat;
+		if (LeftHandClawGripper != null) LeftHandClawGripper.MaterialOverride = _clawSkinMat;
+		if (RightHandClawThumb != null) RightHandClawThumb.MaterialOverride = _clawSkinMat;
+		if (RightHandClawGripper != null) RightHandClawGripper.MaterialOverride = _clawSkinMat;
 
 		// Ensure visible claw grippers exist under hand pivots (runtime-created BoxMesh/CapsuleMesh fallback)
 		if (LeftHandPivot != null && LeftHandPivot.GetChildCount() == 0)
 		{
-			var leftThumb = new MeshInstance3D { Name = "LeftHandClawThumbRuntime", Mesh = new BoxMesh { Size = new Vector3(0.06f, 0.06f, 0.18f) }, MaterialOverride = _clawSkinMaterial };
+			var leftThumb = new MeshInstance3D { Name = "LeftHandClawThumbRuntime", Mesh = new BoxMesh { Size = new Vector3(0.06f, 0.06f, 0.18f) }, MaterialOverride = _clawSkinMat };
 			leftThumb.Position = new Vector3(0, -0.04f, 0);
 			LeftHandPivot.AddChild(leftThumb);
-			var leftGripper = new MeshInstance3D { Name = "LeftHandClawGripperRuntime", Mesh = new BoxMesh { Size = new Vector3(0.08f, 0.04f, 0.14f) }, MaterialOverride = _clawSkinMaterial };
+			var leftGripper = new MeshInstance3D { Name = "LeftHandClawGripperRuntime", Mesh = new BoxMesh { Size = new Vector3(0.08f, 0.04f, 0.14f) }, MaterialOverride = _clawSkinMat };
 			leftGripper.Position = new Vector3(0, 0.05f, 0);
 			LeftHandPivot.AddChild(leftGripper);
 		}
 		if (RightHandPivot != null && RightHandPivot.GetChildCount() == 0)
 		{
-			var rightThumb = new MeshInstance3D { Name = "RightHandClawThumbRuntime", Mesh = new BoxMesh { Size = new Vector3(0.06f, 0.06f, 0.18f) }, MaterialOverride = _clawSkinMaterial };
+			var rightThumb = new MeshInstance3D { Name = "RightHandClawThumbRuntime", Mesh = new BoxMesh { Size = new Vector3(0.06f, 0.06f, 0.18f) }, MaterialOverride = _clawSkinMat };
 			rightThumb.Position = new Vector3(0, 0.04f, 0);
 			RightHandPivot.AddChild(rightThumb);
-			var rightGripper = new MeshInstance3D { Name = "RightHandClawGripperRuntime", Mesh = new BoxMesh { Size = new Vector3(0.08f, 0.04f, 0.14f) }, MaterialOverride = _clawSkinMaterial };
+			var rightGripper = new MeshInstance3D { Name = "RightHandClawGripperRuntime", Mesh = new BoxMesh { Size = new Vector3(0.08f, 0.04f, 0.14f) }, MaterialOverride = _clawSkinMat };
 			rightGripper.Position = new Vector3(0, -0.05f, 0);
 			RightHandPivot.AddChild(rightGripper);
 		}
@@ -619,7 +619,7 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 		// Ensure claw surfaces (Surface_6, Surface_7, Surface_9, Surface_10) stay warm skin color
 		// and never receive arm/torso materials. Surface 0 of each arm mesh is the arm itself;
 		// surfaces 1+ are claws. SetSurfaceOverrideMaterial takes precedence over MaterialOverride.
-		EnsureClawSkinMaterials();
+		ApplyClawSkinMaterials();
 
 		// Remap clothing UVs on Shirt/Pants surfaces to match bespoke 1024x1024 templates via MeshDataTool.
 		// Preserves 100% of ARRAY_BONES, ARRAY_WEIGHTS, vertices, and normals (only ARRAY_TEX_UV is modified).
@@ -1115,31 +1115,26 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 		}
 	}
 
-	// Ensures claw surfaces (Surface_6, Surface_7, Surface_9, Surface_10) stay warm skin color
-	// and never receive arm/torso materials. Surface 0 of each arm mesh is the arm itself;
-	// surfaces 1+ are claws. SetSurfaceOverrideMaterial takes precedence over MaterialOverride.
-	// Called at end of Init(), OnBodyLoaded(), and UpdateClothMaterials() so nothing can ever
-	// turn Surface_7 or Surface_10 blue again.
-	private void EnsureClawSkinMaterials()
+	// Applies warm skin material to all claw surfaces (Surface_6, Surface_7, Surface_9, Surface_10)
+	// across every MeshInstance3D inside AvatarGLB, so Pants/Shirt never touch them.
+	// Called at end of Init(), UpdateClothMaterials(), ApplyBodyPart(), and ClearAppearance().
+	private void ApplyClawSkinMaterials()
 	{
-		if (LeftArmMeshInstance != null && LeftArmMeshInstance.Mesh != null)
+		if (AvatarGLB == null) return;
+		foreach (MeshInstance3D mi in AvatarGLB.FindChildren("*", "MeshInstance3D", true, false))
 		{
-			for (int i = 0; i < LeftArmMeshInstance.Mesh.GetSurfaceCount(); i++)
+			string name = mi.Name;
+			if (name.EndsWith("_6") || name.EndsWith("_7") || name.EndsWith("_9") || name.EndsWith("_10"))
 			{
-				LeftArmMeshInstance.SetSurfaceOverrideMaterial(i, i == 0 ? _leftArmMat : _clawSkinMaterial);
+				mi.MaterialOverride = _clawSkinMat;
+				for (int s = 0; s < mi.GetSurfaceOverrideMaterialCount(); s++)
+					mi.SetSurfaceOverrideMaterial(s, _clawSkinMat);
 			}
 		}
-		if (RightArmMeshInstance != null && RightArmMeshInstance.Mesh != null)
-		{
-			for (int i = 0; i < RightArmMeshInstance.Mesh.GetSurfaceCount(); i++)
-			{
-				RightArmMeshInstance.SetSurfaceOverrideMaterial(i, i == 0 ? _rightArmMat : _clawSkinMaterial);
-			}
-		}
-		if (LeftHandClawThumb != null) LeftHandClawThumb.MaterialOverride = _clawSkinMaterial;
-		if (LeftHandClawGripper != null) LeftHandClawGripper.MaterialOverride = _clawSkinMaterial;
-		if (RightHandClawThumb != null) RightHandClawThumb.MaterialOverride = _clawSkinMaterial;
-		if (RightHandClawGripper != null) RightHandClawGripper.MaterialOverride = _clawSkinMaterial;
+		if (LeftHandClawThumb != null) LeftHandClawThumb.MaterialOverride = _clawSkinMat;
+		if (LeftHandClawGripper != null) LeftHandClawGripper.MaterialOverride = _clawSkinMat;
+		if (RightHandClawThumb != null) RightHandClawThumb.MaterialOverride = _clawSkinMat;
+		if (RightHandClawGripper != null) RightHandClawGripper.MaterialOverride = _clawSkinMat;
 	}
 
 	private void UpdateClothMaterials()
@@ -1189,8 +1184,36 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 			_rightLegMat.SetShaderParameter(_albedoTexParam, (Texture2D?)null);
 		}
 
+		// Explicitly bind torso/arm/leg materials to surface 0 so the Shirt/Pants composite
+		// renders cleanly on the body parts every time clothing changes.
+		if (TorsoMeshInstance != null && TorsoMeshInstance.Mesh != null)
+		{
+			TorsoMeshInstance.MaterialOverride = _torsoMat;
+			TorsoMeshInstance.SetSurfaceOverrideMaterial(0, _torsoMat);
+		}
+		if (LeftArmMeshInstance != null && LeftArmMeshInstance.Mesh != null)
+		{
+			LeftArmMeshInstance.MaterialOverride = _leftArmMat;
+			LeftArmMeshInstance.SetSurfaceOverrideMaterial(0, _leftArmMat);
+		}
+		if (RightArmMeshInstance != null && RightArmMeshInstance.Mesh != null)
+		{
+			RightArmMeshInstance.MaterialOverride = _rightArmMat;
+			RightArmMeshInstance.SetSurfaceOverrideMaterial(0, _rightArmMat);
+		}
+		if (LeftLegMeshInstance != null && LeftLegMeshInstance.Mesh != null)
+		{
+			LeftLegMeshInstance.MaterialOverride = _leftLegMat;
+			LeftLegMeshInstance.SetSurfaceOverrideMaterial(0, _leftLegMat);
+		}
+		if (RightLegMeshInstance != null && RightLegMeshInstance.Mesh != null)
+		{
+			RightLegMeshInstance.MaterialOverride = _rightLegMat;
+			RightLegMeshInstance.SetSurfaceOverrideMaterial(0, _rightLegMat);
+		}
+
 		// Final safety: claw surfaces never receive arm/torso/clothing textures
-		EnsureClawSkinMaterials();
+		ApplyClawSkinMaterials();
 	}
 
 	private ImageTexture? BuildClothingComposite(List<Clothing> clothings)
@@ -1265,7 +1288,7 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 			ApplyBodyPart(n, TorsoMeshInstance, "Torso");
 
 			// Re-apply claw skin materials after body mesh replacement
-			EnsureClawSkinMaterials();
+			ApplyClawSkinMaterials();
 
 			n.QueueFree();
 		}
@@ -1547,6 +1570,8 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 				item.Delete();
 			}
 		}
+
+		ApplyClawSkinMaterials();
 	}
 
 	private static void MatSetAlbedo(ShaderMaterial mat, Color albedo)

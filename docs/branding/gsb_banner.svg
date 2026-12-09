@@ -1,58 +1,35 @@
-<svg width="1280" height="720" viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg">
+<svg width="1920" height="1080" viewBox="0 0 1920 1080" xmlns="http://www.w3.org/2000/svg">
   <!-- Go.Script.Build() Brand Banner - Widescreen -->
-  <!-- Background: Deep Charcoal Grid #14171A with #1F2429 blueprint grid lines -->
-  
   <defs>
-    <pattern id="grid" x="0" y="0" width="40" height="40" patternUnits="userSpaceOnUse">
-      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1F2429" stroke-width="1"/>
+    <pattern id="grid" x="0" y="0" width="60" height="60" patternUnits="userSpaceOnUse">
+      <path d="M 60 0 L 0 0 0 60" fill="none" stroke="#1F2429" stroke-width="1"/>
     </pattern>
   </defs>
-  
-  <!-- Background -->
-  <rect width="1280" height="720" fill="#14171A"/>
-  <rect width="1280" height="720" fill="url(#grid)"/>
-  
-  <!-- Logo Emblem (left side) -->
-  <g transform="translate(100, 100)">
-    <!-- Script Page -->
-    <rect x="0" y="0" width="260" height="340" fill="#2B7BBA" rx="12"/>
-    <path d="M 260 0 L 320 0 L 260 60 Z" fill="#1F5F8E"/>
-    
-    <!-- Code lines -->
-    <rect x="30" y="60" width="200" height="8" fill="#FFFFFF" rx="2"/>
-    <rect x="30" y="80" width="160" height="8" fill="#FFFFFF" rx="2"/>
-    <rect x="30" y="100" width="220" height="8" fill="#FFFFFF" rx="2"/>
-    <rect x="30" y="120" width="140" height="8" fill="#FFFFFF" rx="2"/>
-    <rect x="30" y="140" width="200" height="8" fill="#FFFFFF" rx="2"/>
-    <rect x="30" y="160" width="180" height="8" fill="#FFFFFF" rx="2"/>
-    <rect x="30" y="180" width="160" height="8" fill="#FFFFFF" rx="2"/>
-    <rect x="30" y="200" width="200" height="8" fill="#FFFFFF" rx="2"/>
-    
-    <!-- Curly brace -->
-    <path d="M 230 100 Q 250 100 250 140 Q 250 180 230 180" fill="none" stroke="#FFFFFF" stroke-width="10" stroke-linecap="round"/>
-    
-    <!-- House -->
-    <rect x="240" y="200" width="120" height="120" fill="#F38020"/>
-    <path d="M 240 200 L 300 140 L 360 200 Z" fill="#F38020"/>
-    <!-- Doorway cutout -->
-    <rect x="280" y="250" width="30" height="70" fill="#14171A"/>
-    <!-- Window cutout -->
-    <rect x="260" y="220" width="30" height="30" fill="#14171A"/>
-    
-    <!-- Hammer -->
-    <rect x="290" y="120" width="80" height="40" fill="#F38020" rx="4"/>
-    <rect x="310" y="140" width="20" height="100" fill="#D46A14" rx="4"/>
-    <path d="M 310 140 L 295 120 L 295 140" fill="none" stroke="#D46A14" stroke-width="8" stroke-linecap="round"/>
-    <!-- Hammer bevel -->
-    <path d="M 290 160 L 290 180 L 370 180 L 370 160 Z" fill="#D46A14" opacity="0.6"/>
-    <!-- Hammer/roof shadow -->
-    <path d="M 300 140 L 360 140 L 360 160 L 300 160 Z" fill="#000000" opacity="0.3"/>
+
+  <!-- Background: deep charcoal with blueprint grid -->
+  <rect width="1920" height="1080" fill="#14171A"/>
+  <rect width="1920" height="1080" fill="url(#grid)"/>
+
+  <!-- Logo emblem group (left side), scaled from 512x512 design -->
+  <g transform="translate(180, 390) scale(1.3)">
+    <path d="M 64 148 L 194 148 L 236 190 L 236 376 L 64 376 Z" fill="#2B7BBA"/>
+    <polygon points="194,148 194,190 236,190" fill="#1E5A8A"/>
+    <rect x="86" y="212" width="66" height="12" rx="6" fill="#FFFFFF"/>
+    <rect x="86" y="240" width="90" height="12" rx="6" fill="#FFFFFF"/>
+    <rect x="86" y="268" width="84" height="12" rx="6" fill="#FFFFFF"/>
+    <rect x="86" y="296" width="76" height="12" rx="6" fill="#FFFFFF"/>
+    <rect x="86" y="324" width="64" height="12" rx="6" fill="#FFFFFF"/>
+    <path d="M 186 206 C 202 206, 204 214, 204 228 L 204 256 C 204 268, 212 274, 222 274 C 212 274, 204 280, 204 292 L 204 320 C 204 334, 202 342, 186 342" fill="none" stroke="#FFFFFF" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M 252 248 L 356 166 L 460 248 L 438 376 L 274 376 Z M 304 296 L 348 296 L 348 376 L 304 376 Z M 374 282 L 414 282 L 414 322 L 374 322 Z" fill="#F38020" fill-rule="evenodd"/>
+    <rect x="132" y="444" width="230" height="34" rx="6" fill="#F38020" transform="rotate(36 247 461)"/>
+    <rect x="132" y="444" width="230" height="10" rx="3" fill="#D46A14" transform="rotate(36 247 461)"/>
+    <path d="M 246 82 L 230 72 L 230 90 Z" fill="#F38020"/>
+    <rect x="226" y="90" width="16" height="22" rx="3" fill="#F38020"/>
+    <rect x="414" y="138" width="32" height="34" rx="4" fill="#F38020"/>
   </g>
-  
+
   <!-- Wordmark "Go.Script.Build()" (right side) -->
-  <text x="520" y="360" font-family="Arial, sans-serif" font-size="96" font-weight="bold" fill="#FFFFFF" text-anchor="middle" dominant-baseline="middle">Go.Script.Build()</text>
-  
+  <text x="980" y="540" font-family="DejaVu Sans, Liberation Sans, sans-serif" font-size="136" font-weight="800" fill="#FFFFFF" text-anchor="middle" dominant-baseline="middle">Go.Script.Build()</text>
   <!-- Tagline -->
-  <text x="520" y="460" font-family="Arial, sans-serif" font-size="24" fill="#8899AA" text-anchor="middle" dominant-baseline="middle">Build. Script. Create.</text>
-  
+  <text x="980" y="700" font-family="DejaVu Sans, Liberation Sans, sans-serif" font-size="36" fill="#8899AA" text-anchor="middle" dominant-baseline="middle">Build. Script. Create.</text>
 </svg>

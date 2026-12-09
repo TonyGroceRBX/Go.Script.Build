@@ -1,49 +1,27 @@
 <svg width="512" height="512" viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
-  <!-- Go.Script.Build() Brand Logo - White Monochrome Version -->
-  <!-- All elements in pure white #FFFFFF on transparent background -->
-  
-  <!-- Background (transparent) -->
-  
-  <!-- Script Page (left side) -->
-  <rect x="60" y="60" width="260" height="340" fill="#FFFFFF" rx="12"/>
-  <!-- Dog-ear corner (top right of script page) -->
-  <path d="M 320 60 L 380 60 L 320 120 Z" fill="#CCCCCC"/>
-  
-  <!-- Code lines (negative space / cutout style on white page) -->
-  <rect x="90" y="120" width="200" height="8" fill="#000000" rx="2"/>
-  <rect x="90" y="140" width="160" height="8" fill="#000000" rx="2"/>
-  <rect x="90" y="160" width="220" height="8" fill="#000000" rx="2"/>
-  <rect x="90" y="180" width="140" height="8" fill="#000000" rx="2"/>
-  <rect x="90" y="200" width="200" height="8" fill="#000000" rx="2"/>
-  <rect x="90" y="220" width="180" height="8" fill="#000000" rx="2"/>
-  <rect x="90" y="240" width="160" height="8" fill="#000000" rx="2"/>
-  <rect x="90" y="260" width="200" height="8" fill="#000000" rx="2"/>
-  
-  <!-- Right curly brace -->
-  <path d="M 290 160 Q 310 160 310 200 Q 310 240 290 240" fill="none" stroke="#000000" stroke-width="10" stroke-linecap="round"/>
-  
-  <!-- Claw Hammer & House (right side) -->
-  <!-- House base -->
-  <rect x="300" y="260" width="120" height="120" fill="#FFFFFF"/>
-  <!-- House roof -->
-  <path d="M 300 260 L 360 200 L 420 260 Z" fill="#FFFFFF"/>
-  <!-- House doorway (cutout) -->
-  <rect x="340" y="310" width="30" height="70" fill="#000000"/>
-  <!-- House window (cutout) -->
-  <rect x="320" y="280" width="30" height="30" fill="#000000"/>
-  
-  <!-- Claw Hammer -->
-  <!-- Hammer head -->
-  <rect x="350" y="180" width="80" height="40" fill="#FFFFFF" rx="4"/>
-  <!-- Hammer handle -->
-  <rect x="370" y="200" width="20" height="100" fill="#CCCCCC" rx="4"/>
-  <!-- Hammer claw -->
-  <path d="M 370 200 L 355 180 L 355 200" fill="none" stroke="#CCCCCC" stroke-width="8" stroke-linecap="round"/>
-  
-  <!-- Bevel shading on hammer head -->
-  <path d="M 350 200 L 350 220 L 430 220 L 430 200 Z" fill="#999999" opacity="0.6"/>
-  
-  <!-- Shadow where hammer crosses house roof -->
-  <path d="M 360 200 L 420 200 L 420 220 L 360 220 Z" fill="#000000" opacity="0.3"/>
-  
+  <!-- Go.Script.Build() Brand Logo - White Monochrome -->
+
+  <!-- Left: Script Document (white) -->
+  <path d="M 64 148 L 194 148 L 236 190 L 236 376 L 64 376 Z" fill="#FFFFFF"/>
+  <polygon points="194,148 194,190 236,190" fill="#FFFFFF"/>
+
+  <!-- 5 Crisp Horizontal White Code Bars (#FFFFFF) -->
+  <rect x="86" y="212" width="66" height="12" rx="6" fill="#FFFFFF"/>
+  <rect x="86" y="240" width="90" height="12" rx="6" fill="#FFFFFF"/>
+  <rect x="86" y="268" width="84" height="12" rx="6" fill="#FFFFFF"/>
+  <rect x="86" y="296" width="76" height="12" rx="6" fill="#FFFFFF"/>
+  <rect x="86" y="324" width="64" height="12" rx="6" fill="#FFFFFF"/>
+
+  <!-- White Right Curly Brace } -->
+  <path d="M 186 206 C 202 206, 204 214, 204 228 L 204 256 C 204 268, 212 274, 222 274 C 212 274, 204 280, 204 292 L 204 320 C 204 334, 202 342, 186 342" fill="none" stroke="#FFFFFF" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Right: House (white) with evenodd cutouts -->
+  <path d="M 252 248 L 356 166 L 460 248 L 438 376 L 274 376 Z M 304 296 L 348 296 L 348 376 L 304 376 Z M 374 282 L 414 282 L 414 322 L 374 322 Z" fill="#FFFFFF" fill-rule="evenodd"/>
+
+  <!-- Center Foreground: Diagonal Claw Hammer (white), drawn on top -->
+  <rect x="132" y="444" width="230" height="34" rx="6" fill="#FFFFFF" transform="rotate(36 247 461)"/>
+  <rect x="132" y="444" width="230" height="10" rx="3" fill="#FFFFFF" transform="rotate(36 247 461)"/>
+  <path d="M 246 82 L 230 72 L 230 90 Z" fill="#FFFFFF"/>
+  <rect x="226" y="90" width="16" height="22" rx="3" fill="#FFFFFF"/>
+  <rect x="414" y="138" width="32" height="34" rx="4" fill="#FFFFFF"/>
 </svg>

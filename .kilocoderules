@@ -72,3 +72,10 @@ CHANGELOG=$REPO_ROOT/DEV_CHANGELOG.md
 # ============================================================================
 BRAND_NAME="GoScriptBuild"          # never Polytoria or GoScriptBuild 2.0
 FORBIDDEN_BRAND=(Polytoria "GoScriptBuild 2.0")
+
+## Installed System Tools & Fast Build Hints
+- `rsvg-convert` (librsvg2-bin) and `inkscape` are installed: ALWAYS use `rsvg-convert` for anti-aliased SVG-to-PNG rendering instead of PIL.
+- `blender` is installed: use `blender --background --python` for inspecting or modifying `.glb` meshes, UVs, pivots, or armatures safely without crashing headless Godot.
+- `rg` (ripgrep) and `fdfind` (`fd`) are installed: prefer `rg` and `fdfind` for fast codebase/asset searches.
+- `jq` and `optipng` are installed: use `jq` to validate JSON configs and `optipng` to optimize PNG assets.
+- Faster .NET builds: pass `--no-restore` to `dotnet build` / `dotnet publish` unless `.csproj` dependencies changed.
