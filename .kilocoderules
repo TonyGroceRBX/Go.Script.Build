@@ -116,3 +116,25 @@ Before declaring ANY task complete, you MUST execute this self-inspection cycle 
 - **Diagrams, Downloads, Archives, & Native Build Cache:** `graphviz` (`dot`), `curl`, `wget`, `unzip`, `zip`, `7z` (`p7zip-full`), `ccache`, and `ninja` (`ninja-build`) are also installed for scene/dependency graphs, asset downloads, `.gsbpacked`/`.ptproj` archive inspection, and faster native builds.
 - **Audio & Mesh Conversion:** `ffmpeg` and `meshlab` (`meshlabserver`) are installed for `.ogg`/`.wav` audio processing and 3D mesh/normal conversion.
 - **Audio & Mesh Conversion:** `ffmpeg` and `meshlab` (`meshlabserver`) are installed for `.ogg`/`.wav` audio processing and 3D mesh/normal conversion.
+
+## Automated Movement, Feature, & Unit Testing
+- `wmctrl`, `xdotool`, `xvfb-run`, `pyautogui`, `scrot`, `import`, and `dotnet test` are installed.
+- **Unit & Luau Datamodel Tests:** Run `dotnet test /home/tony/Dev/Go.Script.Build/GoScriptBuild.Tests/GoScriptBuild.Tests.csproj -c ExportRelease` to verify Luau scripting, signals, datamodel services, and networking.
+- **Automated Live Movement & Feature Smoke Test:** When verifying movement, animations, tools, or chat features in `GoScriptBuildCreator`:
+  1. Launch `GoScriptBuildCreator --rendering-driver opengl3 > /home/tony/Dev/Go.Script.Build/LAST_RUNTIME_LOG.txt 2>&1 &` (`APP_PID=$!`).
+  2. Focus the window via `wmctrl -a "GoScriptBuild"` / `xdotool`, trigger Playtest, and send timed key sequences (`W` walk, `Shift+W` sprint, `Space` jump, `1` equip tool, `/` + test chat message + `Return`) while logging `[GSB Anim]` state transitions to `LAST_RUNTIME_LOG.txt`.
+  3. Capture `LAST_WINDOW_CAPTURE.png`, verify zero exceptions and expected animation transitions in `LAST_RUNTIME_LOG.txt`, and kill `$APP_PID` (`killall -9 GoScriptBuildCreator`) when finished.
+
+## Full-Stack Networking, Server, & Multiplayer Testing
+- `nc` (`netcat-openbsd`), `socat`, `ss` (`iproute2`), `dig` (`dnsutils`), `nmap`, `curl`, `node`/`npm`, `gh`, and `dotnet test` are installed.
+- **1. Local Directory Server (`./local-server`):**
+  - Run unit tests with `npm test --prefix /home/tony/Dev/Go.Script.Build/local-server`.
+  - To live-test endpoints, start `node /home/tony/Dev/Go.Script.Build/local-server/index.js > /home/tony/Dev/Go.Script.Build/LAST_SERVER_LOG.txt 2>&1 &` (`SRV_PID=$!`), probe HTTP routes with `curl -sf http://127.0.0.1:<port>/...`, verify listening sockets with `ss -tulnp`, and kill `$SRV_PID` when finished.
+- **2. C# Networking & LAN Discovery Unit Tests:**
+  - Run `dotnet test /home/tony/Dev/Go.Script.Build/GoScriptBuild.Tests/GoScriptBuild.Tests.csproj -c ExportRelease` to verify `LanServerDiscoveryTest`, `PTSignalTest`, and datamodel replication.
+- **3. Live Multi-Instance Host + Client Loopback Test:**
+  - To test multiplayer replication, RPCs, voice/chat sync, or EOS/LAN joins without external servers:
+    1. Launch a headless host/server instance redirecting output to `/home/tony/Dev/Go.Script.Build/LAST_SERVER_LOG.txt` (`HOST_PID=$!`) and verify its UDP/TCP port binds via `ss -tulnp` or `nc -zuv 127.0.0.1 <port>`.
+    2. Launch a client/Creator join instance connecting to `127.0.0.1` redirecting output to `/home/tony/Dev/Go.Script.Build/LAST_CLIENT_LOG.txt` (`CLIENT_PID=$!`).
+    3. Inspect both `LAST_SERVER_LOG.txt` and `LAST_CLIENT_LOG.txt` via `rg -i "error|exception|rpc|disconnect|timeout|connected"` to confirm clean handshake and zero RPC errors.
+    4. Always kill both `$CLIENT_PID` and `$HOST_PID` (`killall -9 GoScriptBuildCreator node 2>/dev/null || true`) before finishing so zero background processes linger.
