@@ -1,0 +1,124 @@
+commit 1d708998e83472185ad4c14106795d0eed72545c
+Author: Kilo <kilo@localhost>
+Date:   Wed Dec 9 02:14:51 2026 -0500
+
+    High-res new-branding assets everywhere + tool hotbar auto-detect + clean process exit
+    
+    - Branding: copied high-res ./new-branding/ assets (icon.svg, icon.png, icon_white.png, boot_splash.png) to EVERY remaining logo/splash/quick tour slot — root icons, logo textures, logo client/creator platform icons, creator/logo.svg (About/Credits), creator/introduct/ (Quick Tour), creator/wizard/new-place/new_place.png, menu buttons (white icon), emoji, filebrowser SVG, placeholder banner, boot screen
+    - Tool auto-detect: Process() auto-detects equipped Tool from parent Player/NPC (npcParent.HoldingTool != null) and calls SetHoldingTool() automatically, so pressing '1' in hotbar works without external calls; right-arm hold override applies cached Fish Overhand Idle rotations during Walk/Sprint/Jump
+    - Clean process exit: Globals.cs Quit() now calls System.Environment.Exit(0) after GetTree().Quit(code), so both window X button and File -> Quit terminate 100% of processes with zero invisible background PIDs
+
+ .kilocoderules                                     |   9 +
+ DEV_CHANGELOG.md                                   |   2 +
+ GoScriptBuild/.kilocoderules                       |   9 +
+ .../goscriptbuild/branding/gsb_logo_white.png      | Bin 11352 -> 68031 bytes
+ .../assets/goscriptbuild/branding/icon.png         | Bin 3144 -> 670965 bytes
+ .../assets/goscriptbuild/branding/icon.svg         | 871 +++++++++++++++++++--
+ .../assets/goscriptbuild/branding/icon.svg.import  |  43 +
+ .../textures/client/emojis/goscriptbuild.png       | Bin 2318 -> 670965 bytes
+ .../client/placeholder/place_thumbnail.png         | Bin 37154 -> 879189 bytes
+ .../client/ui/menu_button/goscriptbuild_outer.png  | Bin 0 -> 68031 bytes
+ .../ui/menu_button/goscriptbuild_outer.png.import  |  40 +
+ .../client/ui/menu_button/pt/goscriptbuild_box.png | Bin 8596 -> 68031 bytes
+ .../ui/menu_button/pt/goscriptbuild_outer.png      | Bin 8596 -> 68031 bytes
+ .../creator/filebrowser/icons/goscriptbuild.svg    | 857 +++++++++++++++++++-
+ .../textures/creator/introduct/codeeditor.png      | Bin 7372 -> 879189 bytes
+ .../assets/textures/creator/introduct/start.png    | Bin 7372 -> 879189 bytes
+ GoScriptBuild/assets/textures/creator/logo.svg     | 871 +++++++++++++++++++--
+ .../creator/wizard/new-place/new_place.png         | Bin 11050 -> 670965 bytes
+ GoScriptBuild/assets/textures/logo/boot.png        | Bin 36328 -> 879189 bytes
+ .../logo/client/AndroidAdaptiveBackground.png      | Bin 7983 -> 670965 bytes
+ .../logo/client/AndroidAdaptiveForeground.png      | Bin 7983 -> 670965 bytes
+ .../logo/client/AndroidAdaptiveMonochrome.png      | Bin 7983 -> 670965 bytes
+ .../assets/textures/logo/client/android.png        | Bin 10073 -> 670965 bytes
+ .../assets/textures/logo/client/linux.png          | Bin 10073 -> 670965 bytes
+ GoScriptBuild/assets/textures/logo/client/mac.png  | Bin 10073 -> 670965 bytes
+ .../assets/textures/logo/client/windows.png        | Bin 10073 -> 670965 bytes
+ .../assets/textures/logo/creator/linux.png         | Bin 10073 -> 670965 bytes
+ GoScriptBuild/assets/textures/logo/creator/mac.png | Bin 10073 -> 670965 bytes
+ .../assets/textures/logo/creator/windows.png       | Bin 10073 -> 670965 bytes
+ GoScriptBuild/assets/textures/logo/logo-text.png   | Bin 21182 -> 670965 bytes
+ GoScriptBuild/assets/textures/logo/logo.png        | Bin 21182 -> 670965 bytes
+ GoScriptBuild/assets/textures/logo/text-only.png   | Bin 21182 -> 670965 bytes
+ GoScriptBuild/icon.png                             | Bin 18007 -> 670965 bytes
+ GoScriptBuild/icon.svg                             | 871 +++++++++++++++++++--
+ .../scripts/datamodel/GoScriptBuildModel.cs        |   9 +
+ GoScriptBuild/scripts/shared/Globals.cs            |   1 +
+ 36 files changed, 3409 insertions(+), 174 deletions(-)
+
+commit 5b847bc20cb5454ee4740298b53ada210bf0b3e9
+Author: Kilo <kilo@localhost>
+Date:   Wed Dec 9 01:28:41 2026 -0500
+
+    Right-arm tool hold override + Accessory head-top snap + Shirt texture fix + foreground claw hammer + branding
+    
+    - Right-arm tool hold: CacheRightArmIdleRotations() samples Fish Overhand Idle pose at time 0 via AnimPlayer.Seek(); Process() applies cached rotations via SetBonePoseRotation when holding tool and moving/airborne so right arm stays raised during Walk/Sprint/Jump
+    - Accessory head-top snap: RefreshAttachment() uses keepGlobalTransform=false so child Part/Mesh sits at top-center of HeadAttachment (local Position=Vector3.Zero) instead of preserving floor coordinates
+    - Shirt texture: InternalLoadAppearance() sets Clothing.Type based on asset name; UpdateClothMaterials() explicitly sets Surface_3 torso, Surface_5 left arm, Surface_8 right arm, Surface_1 left leg, Surface_2 right leg via SetSurfaceOverrideMaterial
+    - Foreground claw hammer: SVG hammer drawn last with dark outline + cutout mask; all SVGs validated with xmlstarlet, rendered via librsvg+cairo+optipng
+    - Branding: replaced creator/logo.svg (credits), creator/banner/blog.png (splash), logo/boot.png (boot screen) with new Go.Script.Build() emblem
+
+ .kilocoderules                                     |   2 +
+ DEV_CHANGELOG.md                                   |   2 +
+ GoScriptBuild/.kilocoderules                       |   2 +
+ .../goscriptbuild/branding/goscriptbuild.png       | Bin 2318 -> 2620 bytes
+ .../assets/goscriptbuild/branding/gsb_banner.svg   |  38 ++++++----
+ .../goscriptbuild/branding/gsb_logo_color.png      | Bin 14231 -> 18007 bytes
+ .../goscriptbuild/branding/gsb_logo_color.svg      |  64 ++++++++++------
+ .../goscriptbuild/branding/gsb_logo_white.png      | Bin 8596 -> 11352 bytes
+ .../goscriptbuild/branding/gsb_logo_white.svg      |  53 ++++++++-----
+ .../assets/goscriptbuild/branding/icon.svg         |  47 ++++++++++++
+ .../goscriptbuild/branding/place_thumbnail.png     | Bin 37154 -> 38886 bytes
+ .../assets/textures/creator/banner/blog.png        | Bin 8875 -> 36328 bytes
+ GoScriptBuild/assets/textures/creator/logo.svg     |  56 ++++++++++----
+ GoScriptBuild/assets/textures/logo/boot.png        | Bin 16154 -> 36328 bytes
+ GoScriptBuild/icon.png                             | Bin 3144 -> 18007 bytes
+ GoScriptBuild/icon.svg                             |  64 ++++++++++------
+ GoScriptBuild/scripts/datamodel/Accessory.cs       |  14 ++--
+ .../scripts/datamodel/GoScriptBuildModel.cs        |  84 +++++++++++++++++++++
+ docs/branding/gsb_banner.svg                       |  38 ++++++----
+ docs/branding/gsb_logo_color.png                   | Bin 14231 -> 12697 bytes
+ docs/branding/gsb_logo_color.svg                   |  64 ++++++++++------
+ docs/branding/gsb_logo_white.png                   | Bin 8596 -> 7017 bytes
+ docs/branding/gsb_logo_white.svg                   |  53 ++++++++-----
+ docs/branding/place_thumbnail.png                  | Bin 37154 -> 36328 bytes
+ 24 files changed, 416 insertions(+), 165 deletions(-)
+
+commit c2fd2cd2b60e9c5fb1815ee6947aeb90b813170e
+Author: Kilo <kilo@localhost>
+Date:   Wed Dec 9 00:30:54 2026 -0500
+
+    Exact SVG branding + claw/skin/shirt/accessory fixes + Creator rebuild
+    
+    - Claws: _clawSkinMat applied to all AvatarGLB MeshInstance3D ending in _6/_7/_9/_10 via FindChildren at end of Init/UpdateClothMaterials/OnBodyLoaded/ClearAppearance
+    - Shirt texture: UpdateClothMaterials() binds _torsoMat→Surface_3, _leftArmMat→Surface_5, _rightArmMat→Surface_8, _leftLegMat→Surface_1, _rightLegMat→Surface_2 via MaterialOverride + SetSurfaceOverrideMaterial(0,mat)
+    - Accessory head-top: HeadAttachment at crown position (headAabb center X, End Y, center Z), Scale=Vector3.One/7.0f, Rotation=Vector3.Zero; RefreshAttachment() reparents Mesh/Part children under remoteTransform with keepGlobalTransform=true
+    - SVG branding: hand-crafted SVG paths (folded page, 5 white code bars + curly brace, evenodd house, diagonal claw hammer); rendered via librsvg+cairo; replaced all GSB icons project-wide
+    - Build: godot --export-release 'Creator Linux' FIRST, dotnet publish --no-restore SECOND
+
+ .kilocoderules                                     |   7 ++
+ DEV_CHANGELOG.md                                   |   2 +
+ GoScriptBuild/.kilocoderules                       |   7 ++
+ .../goscriptbuild/branding/goscriptbuild.png       | Bin 374 -> 2318 bytes
+ .../assets/goscriptbuild/branding/gsb_banner.svg   |  77 +++++++-----------
+ .../goscriptbuild/branding/gsb_logo_color.png      | Bin 3144 -> 14231 bytes
+ .../goscriptbuild/branding/gsb_logo_color.svg      |  78 +++++++-----------
+ .../goscriptbuild/branding/gsb_logo_white.png      | Bin 2990 -> 8596 bytes
+ .../goscriptbuild/branding/gsb_logo_white.svg      |  72 ++++++-----------
+ .../goscriptbuild/branding/place_thumbnail.png     | Bin 10798 -> 37154 bytes
+ .../textures/client/emojis/goscriptbuild.png       | Bin 374 -> 2318 bytes
+ .../client/placeholder/place_thumbnail.png         | Bin 10798 -> 37154 bytes
+ .../client/ui/menu_button/goscriptbuild.png        | Bin 2990 -> 8596 bytes
+ .../client/ui/menu_button/pt/goscriptbuild_box.png | Bin 2990 -> 8596 bytes
+ .../ui/menu_button/pt/goscriptbuild_outer.png      | Bin 2990 -> 8596 bytes
+ .../creator/filebrowser/icons/goscriptbuild.svg    |  78 +++++++-----------
+ GoScriptBuild/icon.svg                             |  78 +++++++-----------
+ GoScriptBuild/scripts/datamodel/Accessory.cs       |  21 +++--
+ .../scripts/datamodel/GoScriptBuildModel.cs        |  89 +++++++++++++--------
+ docs/branding/gsb_banner.svg                       |  77 +++++++-----------
+ docs/branding/gsb_logo_color.png                   | Bin 3144 -> 14231 bytes
+ docs/branding/gsb_logo_color.svg                   |  78 +++++++-----------
+ docs/branding/gsb_logo_white.png                   | Bin 2990 -> 8596 bytes
+ docs/branding/gsb_logo_white.svg                   |  72 ++++++-----------
+ docs/branding/place_thumbnail.png                  | Bin 10798 -> 37154 bytes
+ 25 files changed, 315 insertions(+), 421 deletions(-)
