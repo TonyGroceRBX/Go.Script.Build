@@ -605,19 +605,21 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 
 		if (HeadMeshInstance != null) HeadMeshInstance.MaterialOverride = _headMat;
 		if (TorsoMeshInstance != null) TorsoMeshInstance.MaterialOverride = _torsoMat;
+		if (TorsoMeshInstance != null && TorsoMeshInstance.Mesh != null)
+			TorsoMeshInstance.SetSurfaceOverrideMaterial(0, _torsoMat);
 		if (LeftArmMeshInstance != null) LeftArmMeshInstance.MaterialOverride = _leftArmMat;
+		if (LeftArmMeshInstance != null && LeftArmMeshInstance.Mesh != null)
+			LeftArmMeshInstance.SetSurfaceOverrideMaterial(0, _leftArmMat);
 		if (RightArmMeshInstance != null) RightArmMeshInstance.MaterialOverride = _rightArmMat;
+		if (RightArmMeshInstance != null && RightArmMeshInstance.Mesh != null)
+			RightArmMeshInstance.SetSurfaceOverrideMaterial(0, _rightArmMat);
 		if (LeftLegMeshInstance != null) LeftLegMeshInstance.MaterialOverride = _leftLegMat;
 		if (RightLegMeshInstance != null) RightLegMeshInstance.MaterialOverride = _rightLegMat;
 
-		// Force ALL claw/thumb surfaces (Surface_6, Surface_7, Surface_9, Surface_10) to use skin material,
-		// never the torso shirt color. SetSurfaceOverrideMaterial takes precedence over MaterialOverride per-surface.
-		if (RightArmMeshInstance != null && RightArmMeshInstance.Mesh != null)
-			for (int i = 0; i < RightArmMeshInstance.Mesh.GetSurfaceCount(); i++)
-				RightArmMeshInstance.SetSurfaceOverrideMaterial(i, _clawSkinMaterial);
-		if (LeftArmMeshInstance != null && LeftArmMeshInstance.Mesh != null)
-			for (int i = 0; i < LeftArmMeshInstance.Mesh.GetSurfaceCount(); i++)
-				LeftArmMeshInstance.SetSurfaceOverrideMaterial(i, _clawSkinMaterial);
+		// Ensure claw surfaces (Surface_6, Surface_7, Surface_9, Surface_10) stay warm skin color
+		// and never receive arm/torso materials. Surface 0 of each arm mesh is the arm itself;
+		// surfaces 1+ are claws. SetSurfaceOverrideMaterial takes precedence over MaterialOverride.
+		EnsureClawSkinMaterials();
 
 		// Remap clothing UVs on Shirt/Pants surfaces to match bespoke 1024x1024 templates via MeshDataTool.
 		// Preserves 100% of ARRAY_BONES, ARRAY_WEIGHTS, vertices, and normals (only ARRAY_TEX_UV is modified).
@@ -1113,6 +1115,33 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 		}
 	}
 
+	// Ensures claw surfaces (Surface_6, Surface_7, Surface_9, Surface_10) stay warm skin color
+	// and never receive arm/torso materials. Surface 0 of each arm mesh is the arm itself;
+	// surfaces 1+ are claws. SetSurfaceOverrideMaterial takes precedence over MaterialOverride.
+	// Called at end of Init(), OnBodyLoaded(), and UpdateClothMaterials() so nothing can ever
+	// turn Surface_7 or Surface_10 blue again.
+	private void EnsureClawSkinMaterials()
+	{
+		if (LeftArmMeshInstance != null && LeftArmMeshInstance.Mesh != null)
+		{
+			for (int i = 0; i < LeftArmMeshInstance.Mesh.GetSurfaceCount(); i++)
+			{
+				LeftArmMeshInstance.SetSurfaceOverrideMaterial(i, i == 0 ? _leftArmMat : _clawSkinMaterial);
+			}
+		}
+		if (RightArmMeshInstance != null && RightArmMeshInstance.Mesh != null)
+		{
+			for (int i = 0; i < RightArmMeshInstance.Mesh.GetSurfaceCount(); i++)
+			{
+				RightArmMeshInstance.SetSurfaceOverrideMaterial(i, i == 0 ? _rightArmMat : _clawSkinMaterial);
+			}
+		}
+		if (LeftHandClawThumb != null) LeftHandClawThumb.MaterialOverride = _clawSkinMaterial;
+		if (LeftHandClawGripper != null) LeftHandClawGripper.MaterialOverride = _clawSkinMaterial;
+		if (RightHandClawThumb != null) RightHandClawThumb.MaterialOverride = _clawSkinMaterial;
+		if (RightHandClawGripper != null) RightHandClawGripper.MaterialOverride = _clawSkinMaterial;
+	}
+
 	private void UpdateClothMaterials()
 	{
 		// currently the head gets a unique material since its face isn't baked into the texture
@@ -1159,6 +1188,9 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 			_leftLegMat.SetShaderParameter(_albedoTexParam, (Texture2D?)null);
 			_rightLegMat.SetShaderParameter(_albedoTexParam, (Texture2D?)null);
 		}
+
+		// Final safety: claw surfaces never receive arm/torso/clothing textures
+		EnsureClawSkinMaterials();
 	}
 
 	private ImageTexture? BuildClothingComposite(List<Clothing> clothings)
@@ -1231,6 +1263,9 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 			ApplyBodyPart(n, LeftLegMeshInstance, "LeftLeg");
 			ApplyBodyPart(n, RightLegMeshInstance, "RightLeg");
 			ApplyBodyPart(n, TorsoMeshInstance, "Torso");
+
+			// Re-apply claw skin materials after body mesh replacement
+			EnsureClawSkinMaterials();
 
 			n.QueueFree();
 		}

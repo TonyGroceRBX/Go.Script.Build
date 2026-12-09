@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://inspect_test"]
+
+[ext_resource path="res://scripts/tools/__inspect_glb__.gd" type="Script" id="1_inspect"]
+
+[node name="Inspector" type="Node"]
+script = ExtResource("1_inspect")

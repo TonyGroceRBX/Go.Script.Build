@@ -4,6 +4,7 @@
 
 using Godot;
 using GoScriptBuild.Attributes;
+using System.Collections.Generic;
 
 namespace GoScriptBuild.Datamodel;
 
@@ -38,8 +39,20 @@ public partial class Accessory : Dynamic
 			UpdateRotation = true,
 			UpdateScale = false
 		};
-		attachment.GDNode.AddChild(remoteTransform, @internal: Node.InternalMode.Back);
-		remoteTransform.RemotePath = remoteTransform.GetPathTo(GDNode);
+		// Make remoteTransform a child of this Accessory node so it can drive the Accessory's transform
+		GDNode.AddChild(remoteTransform, @internal: Node.InternalMode.Back);
+		// RemotePath: path from this Accessory to the attachment node (HeadAttachment on headSurface)
+		remoteTransform.RemotePath = GDNode.GetPathTo(attachment.GDNode);
+		// Reparent any Mesh children under remoteTransform so they follow the attachment node
+		// and move/tilt locked with the head during every animation.
+		var childrenToMove = new List<Node>();
+		foreach (Node child in GDNode.GetChildren())
+		{
+			if (child != remoteTransform && child is Mesh)
+				childrenToMove.Add(child);
+		}
+		foreach (Node child in childrenToMove)
+			child.Reparent(remoteTransform);
 	}
 
 	public override void EnterTree()

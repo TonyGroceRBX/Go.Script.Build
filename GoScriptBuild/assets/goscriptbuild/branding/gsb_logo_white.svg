@@ -1,0 +1,49 @@
+<svg width="512" height="512" viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
+  <!-- Go.Script.Build() Brand Logo - White Monochrome Version -->
+  <!-- All elements in pure white #FFFFFF on transparent background -->
+  
+  <!-- Background (transparent) -->
+  
+  <!-- Script Page (left side) -->
+  <rect x="60" y="60" width="260" height="340" fill="#FFFFFF" rx="12"/>
+  <!-- Dog-ear corner (top right of script page) -->
+  <path d="M 320 60 L 380 60 L 320 120 Z" fill="#CCCCCC"/>
+  
+  <!-- Code lines (negative space / cutout style on white page) -->
+  <rect x="90" y="120" width="200" height="8" fill="#000000" rx="2"/>
+  <rect x="90" y="140" width="160" height="8" fill="#000000" rx="2"/>
+  <rect x="90" y="160" width="220" height="8" fill="#000000" rx="2"/>
+  <rect x="90" y="180" width="140" height="8" fill="#000000" rx="2"/>
+  <rect x="90" y="200" width="200" height="8" fill="#000000" rx="2"/>
+  <rect x="90" y="220" width="180" height="8" fill="#000000" rx="2"/>
+  <rect x="90" y="240" width="160" height="8" fill="#000000" rx="2"/>
+  <rect x="90" y="260" width="200" height="8" fill="#000000" rx="2"/>
+  
+  <!-- Right curly brace -->
+  <path d="M 290 160 Q 310 160 310 200 Q 310 240 290 240" fill="none" stroke="#000000" stroke-width="10" stroke-linecap="round"/>
+  
+  <!-- Claw Hammer & House (right side) -->
+  <!-- House base -->
+  <rect x="300" y="260" width="120" height="120" fill="#FFFFFF"/>
+  <!-- House roof -->
+  <path d="M 300 260 L 360 200 L 420 260 Z" fill="#FFFFFF"/>
+  <!-- House doorway (cutout) -->
+  <rect x="340" y="310" width="30" height="70" fill="#000000"/>
+  <!-- House window (cutout) -->
+  <rect x="320" y="280" width="30" height="30" fill="#000000"/>
+  
+  <!-- Claw Hammer -->
+  <!-- Hammer head -->
+  <rect x="350" y="180" width="80" height="40" fill="#FFFFFF" rx="4"/>
+  <!-- Hammer handle -->
+  <rect x="370" y="200" width="20" height="100" fill="#CCCCCC" rx="4"/>
+  <!-- Hammer claw -->
+  <path d="M 370 200 L 355 180 L 355 200" fill="none" stroke="#CCCCCC" stroke-width="8" stroke-linecap="round"/>
+  
+  <!-- Bevel shading on hammer head -->
+  <path d="M 350 200 L 350 220 L 430 220 L 430 200 Z" fill="#999999" opacity="0.6"/>
+  
+  <!-- Shadow where hammer crosses house roof -->
+  <path d="M 360 200 L 420 200 L 420 220 L 360 220 Z" fill="#000000" opacity="0.3"/>
+  
+</svg>
