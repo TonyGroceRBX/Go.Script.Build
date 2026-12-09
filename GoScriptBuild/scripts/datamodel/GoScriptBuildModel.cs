@@ -114,6 +114,7 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 	private readonly ShaderMaterial _rightArmMat = new() { Shader = _limbShader };
 	private readonly ShaderMaterial _leftLegMat = new() { Shader = _limbShader };
 	private readonly ShaderMaterial _rightLegMat = new() { Shader = _limbShader };
+	private readonly StandardMaterial3D _clawSkinMaterial = new() { AlbedoColor = _warmSkinTone };
 	private ShaderMaterial[] LimbMats => [_torsoMat, _leftArmMat, _rightArmMat, _leftLegMat, _rightLegMat];
 	private PhysicalBoneSimulator3D _ragdollBoneSim = null!;
 	private PhysicalBoneSimulator3D? _lastPhysicalBoneSim = null!;
@@ -575,27 +576,27 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 		RightHandClawThumb = RightHandPivot?.GetNodeOrNull<MeshInstance3D>("RightHandClawThumb");
 		RightHandClawGripper = RightHandPivot?.GetNodeOrNull<MeshInstance3D>("RightHandClawGripper");
 
-		if (LeftHandClawThumb != null) LeftHandClawThumb.MaterialOverride = _leftArmMat;
-		if (LeftHandClawGripper != null) LeftHandClawGripper.MaterialOverride = _leftArmMat;
-		if (RightHandClawThumb != null) RightHandClawThumb.MaterialOverride = _rightArmMat;
-		if (RightHandClawGripper != null) RightHandClawGripper.MaterialOverride = _rightArmMat;
+		if (LeftHandClawThumb != null) LeftHandClawThumb.MaterialOverride = _clawSkinMaterial;
+		if (LeftHandClawGripper != null) LeftHandClawGripper.MaterialOverride = _clawSkinMaterial;
+		if (RightHandClawThumb != null) RightHandClawThumb.MaterialOverride = _clawSkinMaterial;
+		if (RightHandClawGripper != null) RightHandClawGripper.MaterialOverride = _clawSkinMaterial;
 
 		// Ensure visible claw grippers exist under hand pivots (runtime-created BoxMesh/CapsuleMesh fallback)
 		if (LeftHandPivot != null && LeftHandPivot.GetChildCount() == 0)
 		{
-			var leftThumb = new MeshInstance3D { Name = "LeftHandClawThumbRuntime", Mesh = new BoxMesh { Size = new Vector3(0.06f, 0.06f, 0.18f) }, MaterialOverride = _leftArmMat };
+			var leftThumb = new MeshInstance3D { Name = "LeftHandClawThumbRuntime", Mesh = new BoxMesh { Size = new Vector3(0.06f, 0.06f, 0.18f) }, MaterialOverride = _clawSkinMaterial };
 			leftThumb.Position = new Vector3(0, -0.04f, 0);
 			LeftHandPivot.AddChild(leftThumb);
-			var leftGripper = new MeshInstance3D { Name = "LeftHandClawGripperRuntime", Mesh = new BoxMesh { Size = new Vector3(0.08f, 0.04f, 0.14f) }, MaterialOverride = _leftArmMat };
+			var leftGripper = new MeshInstance3D { Name = "LeftHandClawGripperRuntime", Mesh = new BoxMesh { Size = new Vector3(0.08f, 0.04f, 0.14f) }, MaterialOverride = _clawSkinMaterial };
 			leftGripper.Position = new Vector3(0, 0.05f, 0);
 			LeftHandPivot.AddChild(leftGripper);
 		}
 		if (RightHandPivot != null && RightHandPivot.GetChildCount() == 0)
 		{
-			var rightThumb = new MeshInstance3D { Name = "RightHandClawThumbRuntime", Mesh = new BoxMesh { Size = new Vector3(0.06f, 0.06f, 0.18f) }, MaterialOverride = _rightArmMat };
+			var rightThumb = new MeshInstance3D { Name = "RightHandClawThumbRuntime", Mesh = new BoxMesh { Size = new Vector3(0.06f, 0.06f, 0.18f) }, MaterialOverride = _clawSkinMaterial };
 			rightThumb.Position = new Vector3(0, 0.04f, 0);
 			RightHandPivot.AddChild(rightThumb);
-			var rightGripper = new MeshInstance3D { Name = "RightHandClawGripperRuntime", Mesh = new BoxMesh { Size = new Vector3(0.08f, 0.04f, 0.14f) }, MaterialOverride = _rightArmMat };
+			var rightGripper = new MeshInstance3D { Name = "RightHandClawGripperRuntime", Mesh = new BoxMesh { Size = new Vector3(0.08f, 0.04f, 0.14f) }, MaterialOverride = _clawSkinMaterial };
 			rightGripper.Position = new Vector3(0, -0.05f, 0);
 			RightHandPivot.AddChild(rightGripper);
 		}
@@ -613,10 +614,10 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 		// never the torso shirt color. SetSurfaceOverrideMaterial takes precedence over MaterialOverride per-surface.
 		if (RightArmMeshInstance != null && RightArmMeshInstance.Mesh != null)
 			for (int i = 0; i < RightArmMeshInstance.Mesh.GetSurfaceCount(); i++)
-				RightArmMeshInstance.SetSurfaceOverrideMaterial(i, _rightArmMat);
+				RightArmMeshInstance.SetSurfaceOverrideMaterial(i, _clawSkinMaterial);
 		if (LeftArmMeshInstance != null && LeftArmMeshInstance.Mesh != null)
 			for (int i = 0; i < LeftArmMeshInstance.Mesh.GetSurfaceCount(); i++)
-				LeftArmMeshInstance.SetSurfaceOverrideMaterial(i, _leftArmMat);
+				LeftArmMeshInstance.SetSurfaceOverrideMaterial(i, _clawSkinMaterial);
 
 		// Remap clothing UVs on Shirt/Pants surfaces to match bespoke 1024x1024 templates via MeshDataTool.
 		// Preserves 100% of ARRAY_BONES, ARRAY_WEIGHTS, vertices, and normals (only ARRAY_TEX_UV is modified).
@@ -1116,34 +1117,73 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 	{
 		// currently the head gets a unique material since its face isn't baked into the texture
 
-		ImageTexture composite = null!;
+		// Separate Shirt and Pants clothing items
 		Clothing[] clothings = GetChildrenOfClass<Clothing>();
-		if (clothings.Length != 0)
+		List<Clothing> shirtClothings = [];
+		List<Clothing> pantsClothings = [];
+		foreach (Clothing clothing in clothings)
 		{
-			Image result = Image.CreateEmpty(ClothingWidth, ClothingHeight, false, ClothingFormat);
-			// the loop draws from back to front, like a painter
-			// clothing is ordered from front to back
-			clothings.Reverse();
-			foreach (Clothing clothing in clothings)
+			if (clothing.Type == Clothing.ClothingType.Pants)
+				pantsClothings.Add(clothing);
+			else
+				shirtClothings.Add(clothing);
+		}
+
+		// Build Shirt composite (Torso + Arms)
+		ImageTexture? shirtComposite = BuildClothingComposite(shirtClothings);
+		// Build Pants composite (Legs)
+		ImageTexture? pantsComposite = BuildClothingComposite(pantsClothings);
+
+		// Apply Shirt composite to torso and arm materials
+		if (shirtComposite != null)
+		{
+			_torsoMat.SetShaderParameter(_albedoTexParam, shirtComposite);
+			_leftArmMat.SetShaderParameter(_albedoTexParam, shirtComposite);
+			_rightArmMat.SetShaderParameter(_albedoTexParam, shirtComposite);
+		}
+		else
+		{
+			_torsoMat.SetShaderParameter(_albedoTexParam, (Texture2D?)null);
+			_leftArmMat.SetShaderParameter(_albedoTexParam, (Texture2D?)null);
+			_rightArmMat.SetShaderParameter(_albedoTexParam, (Texture2D?)null);
+		}
+
+		// Apply Pants composite to leg materials
+		if (pantsComposite != null)
+		{
+			_leftLegMat.SetShaderParameter(_albedoTexParam, pantsComposite);
+			_rightLegMat.SetShaderParameter(_albedoTexParam, pantsComposite);
+		}
+		else
+		{
+			_leftLegMat.SetShaderParameter(_albedoTexParam, (Texture2D?)null);
+			_rightLegMat.SetShaderParameter(_albedoTexParam, (Texture2D?)null);
+		}
+	}
+
+	private ImageTexture? BuildClothingComposite(List<Clothing> clothings)
+	{
+		if (clothings.Count == 0) return null;
+
+		Image result = Image.CreateEmpty(ClothingWidth, ClothingHeight, false, ClothingFormat);
+		// the loop draws from back to front, like a painter
+		// clothing is ordered from front to back
+		clothings.Reverse();
+		foreach (Clothing clothing in clothings)
+		{
+			Texture2D? texture = clothing.ClothTexture;
+			// Skip unloaded ones
+			if (texture != null)
 			{
-				Texture2D? texture = clothing.ClothTexture;
-				// Skip unloaded ones
-				if (texture != null)
-				{
-					Image image = texture.GetImage();
-					// just in case the clothing isn't the correct format or size
-					// Godot will skip these if the format or size already match
-					image.Convert(ClothingFormat);
-					image.Resize(ClothingWidth, ClothingHeight);
-					result.BlendRect(image, _clothingRect, Vector2I.Zero);
-				}
+				Image image = texture.GetImage();
+				// just in case the clothing isn't the correct format or size
+				// Godot will skip these if the format or size already match
+				image.Convert(ClothingFormat);
+				image.Resize(ClothingWidth, ClothingHeight);
+				result.BlendRect(image, _clothingRect, Vector2I.Zero);
 			}
-			composite = ImageTexture.CreateFromImage(result);
 		}
-		foreach (ShaderMaterial mat in LimbMats)
-		{
-			mat.SetShaderParameter(_albedoTexParam, composite);
-		}
+		return ImageTexture.CreateFromImage(result);
 	}
 
 	private void OnFaceLoaded(Resource tex)
@@ -1318,10 +1358,12 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 			if (hatAttach == null)
 			{
 				hatAttach = new Node3D { Name = hatAttachName };
-				// Position hat attachment at top-center of head
+				// Position hat attachment at crown (top-center) of head AABB
 				var headAabb = HeadMeshInstance.GetAabb();
-				hatAttach.Position = new Vector3(headAabb.GetCenter().X, headAabb.Position.Y - 0.02f, headAabb.GetCenter().Z);
-				hatAttach.Scale = Vector3.One;
+				hatAttach.Position = new Vector3(headAabb.GetCenter().X, headAabb.End.Y, headAabb.GetCenter().Z);
+				hatAttach.Rotation = Vector3.Zero;
+				// Compensate for AvatarGLB scale 7.0f so hats sit at normal size on the head
+				hatAttach.Scale = new Vector3(1.0f / 7.0f, 1.0f / 7.0f, 1.0f / 7.0f);
 				HeadMeshInstance.AddChild(hatAttach);
 			}
 			return hatAttach;

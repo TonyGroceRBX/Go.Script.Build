@@ -84,7 +84,8 @@ public partial class InsertMenuPopup : PopupPanel
 		[new() { Title = "Characters", RecommendOn = [typeof(CharacterModel)] }] = new()
 		{
 			"Accessory",
-			"Clothing",
+			"Shirt",
+			"Pants",
 			"NPC",
 			"Tool",
 		},
@@ -294,7 +295,18 @@ public partial class InsertMenuPopup : PopupPanel
 			return;
 		}
 
-		Instance instance = Globals.LoadInstance<Instance>(className, World.Current)!;
+		Instance instance;
+		if (className == "Shirt" || className == "Pants")
+		{
+			var clothing = World.Current.New<Clothing>();
+			clothing.Type = className == "Shirt" ? Clothing.ClothingType.Shirt : Clothing.ClothingType.Pants;
+			clothing.Name = className;
+			instance = clothing;
+		}
+		else
+		{
+			instance = Globals.LoadInstance<Instance>(className, World.Current)!;
+		}
 		Instance parentTo;
 
 		if (InsertTo != null)

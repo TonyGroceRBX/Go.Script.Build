@@ -155,8 +155,9 @@ public partial class EOSNetworkManager : Node
 			_wrapper.Call("poll_p2p_packets");
 		}
 
-		// Live mic capture: feed CurrentMicLevel every frame when mic is enabled/unmuted
-		if (_micCapture != null && HasMicEnabled && !IsMicMuted)
+		// Live mic capture: feed CurrentMicLevel every frame when mic is unmuted
+		// (works in solo Creator Playtest even without EOS voice lobby connected)
+		if (_micCapture != null && !IsMicMuted)
 		{
 			var frames = _micCapture.GetFramesAvailable();
 			if (frames > 0)

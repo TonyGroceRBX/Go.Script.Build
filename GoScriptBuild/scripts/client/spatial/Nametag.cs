@@ -72,6 +72,6 @@ public partial class Nametag : Node3D
 			_healthBarValue = health;
 			_healthBarMat!.SetShaderParameter(_valueParam, health);
 		}
-		_titleLabel.Offset = _outlineLabel.Offset = new(0, _healthBar.Visible ? 50 : 16);
+		_titleLabel.Offset = _outlineLabel.Offset = new(0, _healthBar.Visible ? 120 : 100);
 	}
 }

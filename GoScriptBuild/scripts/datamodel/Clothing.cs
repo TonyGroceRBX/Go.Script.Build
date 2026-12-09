@@ -11,10 +11,19 @@ namespace GoScriptBuild.Datamodel;
 [Instantiable]
 public partial class Clothing : Instance
 {
+	public enum ClothingType
+	{
+		Shirt,
+		Pants
+	}
+
 	private ImageAsset? _asset;
 	private GoScriptBuildModel? _target;
 
 	internal Texture2D? ClothTexture;
+
+	[Editable, ScriptProperty]
+	public ClothingType Type { get; set; } = ClothingType.Shirt;
 
 	[Editable, ScriptProperty]
 	public ImageAsset? Image
