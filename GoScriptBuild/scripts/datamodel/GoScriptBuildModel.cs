@@ -131,6 +131,10 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 	}
 	private AnimSpeedConfig _animConfig = new();
 	private bool _faceLoaded = false;
+
+	// Cached shoulder bone indices for tiny outward/backward offset (fixes back shoulder clipping).
+	private int _leftShoulderIdx = -1;
+	private int _rightShoulderIdx = -1;
 	private float _lastLookBlendX = 0;
 	private float _lastLookBlendY = 0;
 	private bool _faceOverrided = false;
@@ -489,6 +493,13 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 				}
 			}
 
+			// Cache shoulder bone indices for tiny outward/backward offset (fixes back shoulder clipping).
+			if (Skeleton != null)
+			{
+				_leftShoulderIdx = Skeleton.FindBone("mixamorigLeftShoulder");
+				_rightShoulderIdx = Skeleton.FindBone("mixamorigRightShoulder");
+			}
+
 			// Hand pivots from glb skeleton bones
 			if (Skeleton != null)
 			{
@@ -610,6 +621,9 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 		if (LeftArmMeshInstance != null && LeftArmMeshInstance.Mesh != null)
 			for (int i = 0; i < LeftArmMeshInstance.Mesh.GetSurfaceCount(); i++)
 				LeftArmMeshInstance.SetSurfaceOverrideMaterial(i, _leftArmMat);
+
+		// Explicitly ensure all four claw/thumb surfaces match skin color on init.
+		EnsureClawSkinMaterials();
 
 		AnimTree = GDNode.GetNode<AnimationTree>("AnimationTree");
 		AnimTree.Active = false;
@@ -979,6 +993,22 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 				}
 			}
 
+			// Eliminate tiny shoulder clipping on back: shift both shoulders slightly outward/backward
+			// each frame after the AnimationPlayer has posed the skeleton. Arms + claws move with the bones.
+			if (Skeleton != null)
+			{
+				if (_leftShoulderIdx >= 0)
+				{
+					var pos = Skeleton.GetBonePosePosition(_leftShoulderIdx);
+					Skeleton.SetBonePosePosition(_leftShoulderIdx, pos + new Vector3(-0.028f, 0f, -0.022f));
+				}
+				if (_rightShoulderIdx >= 0)
+				{
+					var pos = Skeleton.GetBonePosePosition(_rightShoulderIdx);
+					Skeleton.SetBonePosePosition(_rightShoulderIdx, pos + new Vector3(0.028f, 0f, -0.022f));
+				}
+			}
+
 			// Apply dynamic torso/root roll lean (±8°) when turning left or right while moving
 			if (speed >= 0.35f && Mathf.Abs(turnRate) > 0.5f)
 			{
@@ -1126,6 +1156,9 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 			ApplyDefaultBodyPart(RightLegMeshInstance, "RightLeg");
 			ApplyDefaultBodyPart(TorsoMeshInstance, "Torso");
 		}
+
+		// Re-apply claw skin materials after body mesh replacement (mesh swap can clear SurfaceOverrideMaterial).
+		EnsureClawSkinMaterials();
 	}
 
 	private static void ApplyDefaultBodyPart(MeshInstance3D m3d, string k)
@@ -1164,6 +1197,20 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 		{
 			throw new Exception("Invalid Body Mesh");
 		}
+	}
+
+	// Ensures all four claw/thumb surfaces (Surface_6, Surface_7 on left arm; Surface_9, Surface_10 on right arm)
+	// use the skin shader material, never the torso shirt color. Called on init and after body mesh replacement.
+	private void EnsureClawSkinMaterials()
+	{
+		if (LeftArmMeshInstance != null && LeftArmMeshInstance.Mesh != null)
+			for (int i = 0; i < LeftArmMeshInstance.Mesh.GetSurfaceCount(); i++)
+				LeftArmMeshInstance.SetSurfaceOverrideMaterial(i, _leftArmMat);
+		if (RightArmMeshInstance != null && RightArmMeshInstance.Mesh != null)
+			for (int i = 0; i < RightArmMeshInstance.Mesh.GetSurfaceCount(); i++)
+				RightArmMeshInstance.SetSurfaceOverrideMaterial(i, _rightArmMat);
+		if (LeftHandClawThumb != null) LeftHandClawThumb.MaterialOverride = _leftArmMat;
+		if (RightHandClawThumb != null) RightHandClawThumb.MaterialOverride = _rightArmMat;
 	}
 
 	[ScriptMethod]
