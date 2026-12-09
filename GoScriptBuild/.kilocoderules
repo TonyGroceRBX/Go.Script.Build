@@ -138,3 +138,8 @@ Before declaring ANY task complete, you MUST execute this self-inspection cycle 
     2. Launch a client/Creator join instance connecting to `127.0.0.1` redirecting output to `/home/tony/Dev/Go.Script.Build/LAST_CLIENT_LOG.txt` (`CLIENT_PID=$!`).
     3. Inspect both `LAST_SERVER_LOG.txt` and `LAST_CLIENT_LOG.txt` via `rg -i "error|exception|rpc|disconnect|timeout|connected"` to confirm clean handshake and zero RPC errors.
     4. Always kill both `$CLIENT_PID` and `$HOST_PID` (`killall -9 GoScriptBuildCreator node 2>/dev/null || true`) before finishing so zero background processes linger.
+
+## Strict `/tmp` & Disk Space Rules
+- `/tmp` is a small RAM-backed `tmpfs` on this system: NEVER copy repositories, export `.pck` files, or stage builds inside `/tmp`!
+- Use a folder on the real disk (e.g., `/home/tony/Dev/.gsb_stage`—deleted immediately after pushing) for any temporary staging.
+- NEVER export or publish into `/home/tony/Dev/Go.Script.Build/GoScriptBuild/builds/`—ONLY use `/home/tony/Dev/Go.Script.Build/builds/linux/`.
