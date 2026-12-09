@@ -1070,6 +1070,10 @@ public sealed partial class Player : NPC
 		HoldingTool = null;
 		tool.InvokeUnequipped();
 		InternalDetachTool();
+
+		// Stop Fish Overhand Idle when tool is unequipped
+		if (Character is GoScriptBuildModel gsb)
+			gsb.SetHoldingTool(false);
 	}
 
 	[ScriptMethod]

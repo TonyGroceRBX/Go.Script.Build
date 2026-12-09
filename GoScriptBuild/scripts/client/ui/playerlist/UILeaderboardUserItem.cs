@@ -114,10 +114,30 @@ public partial class UILeaderboardUserItem : Button
 		var mgr = GetNodeOrNull<EOSNetworkManager>("/root/EOSNetworkManager");
 		if (mgr == null)
 		{
-			_micIcon.Texture = _mic0;
+			_micIcon.Visible = false;
 			return;
 		}
 
+		// Determine if this player has a mic enabled
+		bool playerHasMicEnabled;
+		if (TargetPlayer.Name == mgr.LocalPlayerName)
+		{
+			// Local player: check mic muted/enabled state
+			playerHasMicEnabled = mgr.HasMicEnabled && !mgr.IsMicMuted;
+		}
+		else
+		{
+			// Remote player: check if they have voice enabled / active voice state
+			playerHasMicEnabled = mgr.GetPlayerVoiceLevel(TargetPlayer.Name) > 0 || mgr.VoiceEnabled;
+		}
+
+		if (!playerHasMicEnabled)
+		{
+			_micIcon.Visible = false;
+			return;
+		}
+
+		_micIcon.Visible = true;
 		int level = mgr.GetPlayerVoiceLevel(TargetPlayer.Name);
 		switch (level)
 		{

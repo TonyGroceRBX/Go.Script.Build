@@ -1168,6 +1168,10 @@ public partial class NPC : Physical
 			}
 
 			tool.InvokeEquipped();
+
+			// Trigger Fish Overhand Idle when holding a tool
+			if (Character is GoScriptBuildModel gsb)
+				gsb.SetHoldingTool(true);
 		}
 	}
 

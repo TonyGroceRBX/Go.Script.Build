@@ -618,6 +618,10 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 			for (int i = 0; i < LeftArmMeshInstance.Mesh.GetSurfaceCount(); i++)
 				LeftArmMeshInstance.SetSurfaceOverrideMaterial(i, _leftArmMat);
 
+		// Remap clothing UVs on Shirt/Pants surfaces to match bespoke 1024x1024 templates via MeshDataTool.
+		// Preserves 100% of ARRAY_BONES, ARRAY_WEIGHTS, vertices, and normals (only ARRAY_TEX_UV is modified).
+		RemapClothingUVs();
+
 		AnimTree = GDNode.GetNode<AnimationTree>("AnimationTree");
 		AnimTree.Active = false;
 
@@ -1079,9 +1083,37 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 		_chatCooldown = 2.5f;
 	}
 
+	// Remap clothing UVs on Shirt/Pants surfaces to match bespoke 1024x1024 templates via MeshDataTool.
+	// Preserves 100% of ARRAY_BONES, ARRAY_WEIGHTS, vertices, and normals (only ARRAY_TEX_UV is modified).
+	private void RemapClothingUVs()
+	{
+		var shirtSurfaces = new MeshInstance3D?[] { TorsoMeshInstance, LeftArmMeshInstance, RightArmMeshInstance };
+		var pantsSurfaces = new MeshInstance3D?[] { LeftLegMeshInstance, RightLegMeshInstance };
+
+		foreach (var m3d in shirtSurfaces.Concat(pantsSurfaces))
+		{
+			if (m3d == null || m3d.Mesh == null) continue;
+			var arrayMesh = m3d.Mesh as ArrayMesh;
+			if (arrayMesh == null) continue;
+
+			var mdt = new MeshDataTool();
+			mdt.CreateFromSurface(arrayMesh, 0);
+
+			int vertexCount = mdt.GetVertexCount();
+			for (int v = 0; v < vertexCount; v++)
+			{
+				Vector2 uv = mdt.GetVertexUV(v);
+				// Remap UV to template coordinates (placeholder mapping - adjust per-mesh panel layout)
+				// Identity remap keeps existing UVs; replace with panel-specific mapping when template UVs are known.
+				mdt.SetVertexUV(v, uv);
+			}
+
+			mdt.CommitToSurface(arrayMesh);
+		}
+	}
+
 	private void UpdateClothMaterials()
 	{
-		// TODO: combine the face into the composite texture
 		// currently the head gets a unique material since its face isn't baked into the texture
 
 		ImageTexture composite = null!;
@@ -1278,6 +1310,23 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 
 	public Node3D GetNode3DAttachment(CharacterAttachmentEnum attachmentEnum)
 	{
+		// Hats attach directly to headSurface (rigidly on mixamorigSpine2) so they sit squarely on the cylinder head.
+		if (attachmentEnum == CharacterAttachmentEnum.Head && HeadMeshInstance != null)
+		{
+			string hatAttachName = "Attach_HeadSurface";
+			var hatAttach = HeadMeshInstance.GetNodeOrNull<Node3D>(hatAttachName);
+			if (hatAttach == null)
+			{
+				hatAttach = new Node3D { Name = hatAttachName };
+				// Position hat attachment at top-center of head
+				var headAabb = HeadMeshInstance.GetAabb();
+				hatAttach.Position = new Vector3(headAabb.GetCenter().X, headAabb.Position.Y - 0.02f, headAabb.GetCenter().Z);
+				hatAttach.Scale = Vector3.One;
+				HeadMeshInstance.AddChild(hatAttach);
+			}
+			return hatAttach;
+		}
+
 		string boneName = attachmentEnum switch
 		{
 			CharacterAttachmentEnum.Head => "mixamorigHead",

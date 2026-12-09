@@ -223,6 +223,10 @@ public partial class UIChat : Control
 		newPending.IsPending = true;
 
 		Root.Chat.SendChatMessage(text);
+
+		// Trigger Idle Talking animation for 2.5s when sending a chat message while standing still
+		var localModel = Root.Players.LocalPlayer?.Character as GoScriptBuildModel;
+		localModel?.OnChatMessageSent();
 	}
 
 	public override void _UnhandledInput(InputEvent @event)

@@ -11,6 +11,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using GoScriptBuild;
+using GoScriptBuild.Datamodel;
 
 namespace GoScriptBuild.Networking;
 
@@ -153,7 +154,9 @@ public partial class EOSNetworkManager : Node
 		{
 			_wrapper.Call("poll_p2p_packets");
 		}
-		if (_micCapture != null && Input.IsKeyPressed(Key.V))
+
+		// Live mic capture: feed CurrentMicLevel every frame when mic is enabled/unmuted
+		if (_micCapture != null && HasMicEnabled && !IsMicMuted)
 		{
 			var frames = _micCapture.GetFramesAvailable();
 			if (frames > 0)
@@ -166,26 +169,60 @@ public partial class EOSNetworkManager : Node
 					if (v > peak) peak = v;
 				}
 				CurrentMicLevel = Mathf.Clamp(peak * 2f, 0f, 1f);
-				IsSpeaking = CurrentMicLevel > 0.05f;
-				if (!string.IsNullOrEmpty(LocalPlayerName))
-				{
-					RpcId(1, nameof(ReportVoiceLevel), LocalPlayerName, LevelToInt(CurrentMicLevel, IsSpeaking));
-				}
 			}
 		}
-		else if (!Input.IsKeyPressed(Key.V))
+		else
 		{
 			CurrentMicLevel = 0f;
-			IsSpeaking = false;
+		}
+
+		// Push-to-talk (V key) for voice transmission
+		bool wasSpeaking = IsSpeaking;
+		if (Input.IsKeyPressed(Key.V))
+		{
+			IsSpeaking = CurrentMicLevel > 0.05f;
 			if (!string.IsNullOrEmpty(LocalPlayerName))
+			{
+				RpcId(1, nameof(ReportVoiceLevel), LocalPlayerName, LevelToInt(CurrentMicLevel, IsSpeaking));
+			}
+		}
+		else
+		{
+			IsSpeaking = false;
+			if (!string.IsNullOrEmpty(LocalPlayerName) && wasSpeaking)
 			{
 				RpcId(1, nameof(ReportVoiceLevel), LocalPlayerName, 0);
 			}
 		}
+
+		// Wire Idle Talking to local player's GoScriptBuildModel
+		if (IsSpeaking != wasSpeaking)
+		{
+			var localModel = GetLocalPlayerModel();
+			if (localModel != null)
+				localModel.SetVoiceActive(IsSpeaking);
+		}
+
 		if (_micBarFill != null)
 		{
 			_micBarFill.Size = new Vector2(60f * CurrentMicLevel, 8f);
 			_micBarFill.Visible = CurrentMicLevel > 0.01f;
+		}
+	}
+
+	private GoScriptBuildModel? GetLocalPlayerModel()
+	{
+		try
+		{
+			var world = World.Current;
+			if (world == null) return null;
+			var localPlayer = world.Players.LocalPlayer;
+			if (localPlayer == null) return null;
+			return localPlayer.Character as GoScriptBuildModel;
+		}
+		catch
+		{
+			return null;
 		}
 	}
 
@@ -465,6 +502,8 @@ public partial class EOSNetworkManager : Node
 
 	public bool SpatialAudio { get; private set; } = false;
 	public bool VoiceEnabled { get; private set; } = false;
+	public bool IsMicMuted { get; private set; } = false;
+	public bool HasMicEnabled { get; private set; } = false;
 	public float CurrentMicLevel { get; private set; } = 0f;
 	public bool IsSpeaking { get; private set; } = false;
 
