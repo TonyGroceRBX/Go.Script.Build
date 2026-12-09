@@ -89,6 +89,11 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 	private string? _glbToolIdleClip;
 	private string? _glbIdleTalkingClip;
 	private bool _isHoldingTool;
+	/// <summary>
+	/// Cached Fish Overhand Idle track-0.0 rotations for the 4 right-arm bones only,
+	/// so the right arm stays raised holding the tool during Walk/Sprint/Jump.
+	/// </summary>
+	private readonly Dictionary<string, Quaternion> _rightArmIdleRotations = [];
 	private float _voiceCooldown;
 	private float _chatCooldown;
 	private float _lastYaw;
@@ -426,6 +431,10 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 				_glbStrafeRightClip = FindClip("Strafe Right", "StrafeRight");
 				_glbToolIdleClip = FindClip("Fish Overhand Idle", "FishOverhandIdle", "Tool Idle", "ToolIdle");
 				_glbIdleTalkingClip = FindClip("Idle Talking", "IdleTalking", "Talking", "Chat");
+
+				// Cache right-arm hold rotations from Fish Overhand Idle track 0.0 so the
+				// right arm stays raised holding the tool during Walk/Sprint/Jump.
+				CacheRightArmIdleRotations();
 
 				// Force LoopMode.Linear on ALL locomotion/idle clips so none can ever freeze at the end
 				foreach (var name in new[] { _glbIdleClip, _glbWalkClip, _glbRunClip, _glbSitClip, _glbSprintLeftClip, _glbSprintRightClip, _glbJumpClip, _glbStrafeLeftClip, _glbStrafeRightClip, _glbWalkForwardLeftClip, _glbWalkForwardRightClip, _glbWalkBackwardLeftClip, _glbWalkBackwardRightClip, _glbToolIdleClip, _glbIdleTalkingClip })
@@ -972,6 +981,20 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 				}
 			}
 
+			// Right-arm tool hold override: when holding tool and moving/airborne,
+			// Walk/Sprint/Jump animate legs/torso/left arm normally but right arm
+			// stays raised holding the tool (Fish Overhand Idle pose).
+			if (_isHoldingTool && Skeleton != null && _rightArmIdleRotations.Count > 0 &&
+				(speed >= 0.6f || !isGrounded))
+			{
+				foreach (var kvp in _rightArmIdleRotations)
+				{
+					int boneIdx = Skeleton.FindBone(kvp.Key);
+					if (boneIdx >= 0)
+						Skeleton.SetBonePoseRotation(boneIdx, kvp.Value);
+				}
+			}
+
 			// Throttled debug log once per second when moving to verify Sprint/Walk Backward triggers
 			if (speed > 0.5f)
 			{
@@ -1190,26 +1213,39 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 		{
 			TorsoMeshInstance.MaterialOverride = _torsoMat;
 			TorsoMeshInstance.SetSurfaceOverrideMaterial(0, _torsoMat);
+			// Torso shirt surface (Surface_3) explicitly receives torso material
+			if (TorsoMeshInstance.Mesh.GetSurfaceCount() > 3)
+				TorsoMeshInstance.SetSurfaceOverrideMaterial(3, _torsoMat);
 		}
 		if (LeftArmMeshInstance != null && LeftArmMeshInstance.Mesh != null)
 		{
 			LeftArmMeshInstance.MaterialOverride = _leftArmMat;
 			LeftArmMeshInstance.SetSurfaceOverrideMaterial(0, _leftArmMat);
+			// Left arm shirt surface (Surface_5) explicitly receives arm material
+			if (LeftArmMeshInstance.Mesh.GetSurfaceCount() > 5)
+				LeftArmMeshInstance.SetSurfaceOverrideMaterial(5, _leftArmMat);
 		}
 		if (RightArmMeshInstance != null && RightArmMeshInstance.Mesh != null)
 		{
 			RightArmMeshInstance.MaterialOverride = _rightArmMat;
 			RightArmMeshInstance.SetSurfaceOverrideMaterial(0, _rightArmMat);
+			// Right arm shirt surface (Surface_8) explicitly receives arm material
+			if (RightArmMeshInstance.Mesh.GetSurfaceCount() > 8)
+				RightArmMeshInstance.SetSurfaceOverrideMaterial(8, _rightArmMat);
 		}
 		if (LeftLegMeshInstance != null && LeftLegMeshInstance.Mesh != null)
 		{
 			LeftLegMeshInstance.MaterialOverride = _leftLegMat;
 			LeftLegMeshInstance.SetSurfaceOverrideMaterial(0, _leftLegMat);
+			if (LeftLegMeshInstance.Mesh.GetSurfaceCount() > 1)
+				LeftLegMeshInstance.SetSurfaceOverrideMaterial(1, _leftLegMat);
 		}
 		if (RightLegMeshInstance != null && RightLegMeshInstance.Mesh != null)
 		{
 			RightLegMeshInstance.MaterialOverride = _rightLegMat;
 			RightLegMeshInstance.SetSurfaceOverrideMaterial(0, _rightLegMat);
+			if (RightLegMeshInstance.Mesh.GetSurfaceCount() > 2)
+				RightLegMeshInstance.SetSurfaceOverrideMaterial(2, _rightLegMat);
 		}
 
 		// Final safety: claw surfaces never receive arm/torso/clothing textures
@@ -1627,6 +1663,11 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 				Clothing c = New<Clothing>();
 				c.Name = asset.Name;
 				c.Image = txt;
+				// Explicitly set Shirt vs Pants type based on asset name so the
+				// texture renders on the correct body parts (torso/arms vs legs).
+				c.Type = asset.Name.IndexOf("pants", StringComparison.OrdinalIgnoreCase) >= 0
+					? Clothing.ClothingType.Pants
+					: Clothing.ClothingType.Shirt;
 				c.Parent = this;
 			}
 			else if (asset.Type == "face")
@@ -1772,6 +1813,49 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 					anim.RemoveTrack(i);
 				}
 			}
+		}
+	}
+
+	/// <summary>
+	/// Caches right-arm hold rotations from Fish Overhand Idle at time 0.0
+	/// so the right arm stays raised holding the tool during Walk/Sprint/Jump.
+	/// </summary>
+	private void CacheRightArmIdleRotations()
+	{
+		_rightArmIdleRotations.Clear();
+		if (string.IsNullOrEmpty(_glbToolIdleClip) || _glbAnimPlayer == null ||
+			!_glbAnimPlayer.HasAnimation(_glbToolIdleClip) || Skeleton == null) return;
+
+		// Remember current playback state
+		string prevClip = _glbAnimPlayer.CurrentAnimation;
+		bool wasPlaying = _glbAnimPlayer.IsPlaying();
+		double prevSeek = _glbAnimPlayer.GetCurrentAnimationPosition();
+
+		// Seek to tool idle at time 0 to sample the right-arm hold pose
+		_glbAnimPlayer.Play(_glbToolIdleClip);
+		_glbAnimPlayer.Seek(0.0, true);
+
+		string[] rightArmBones = { "mixamorigRightShoulder", "mixamorigRightArm",
+			"mixamorigRightForeArm", "mixamorigRightHand" };
+
+		foreach (var bone in rightArmBones)
+		{
+			int boneIdx = Skeleton.FindBone(bone);
+			if (boneIdx >= 0)
+				_rightArmIdleRotations[bone] = Skeleton.GetBonePoseRotation(boneIdx);
+		}
+
+		// Restore previous playback state
+		if (!string.IsNullOrEmpty(prevClip))
+			_glbAnimPlayer.Play(prevClip);
+		_glbAnimPlayer.Seek(prevSeek, true);
+		if (!wasPlaying)
+			_glbAnimPlayer.Stop();
+
+		if (_rightArmIdleRotations.Count > 0)
+		{
+			GD.Print($"[GSB Anim] Cached right-arm tool-hold rotations for bones: " +
+				string.Join(", ", _rightArmIdleRotations.Keys));
 		}
 	}
 

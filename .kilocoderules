@@ -79,3 +79,5 @@ FORBIDDEN_BRAND=(Polytoria "GoScriptBuild 2.0")
 - `rg` (ripgrep) and `fdfind` (`fd`) are installed: prefer `rg` and `fdfind` for fast codebase/asset searches.
 - `jq` and `optipng` are installed: use `jq` to validate JSON configs and `optipng` to optimize PNG assets.
 - Faster .NET builds: pass `--no-restore` to `dotnet build` / `dotnet publish` unless `.csproj` dependencies changed.
+- `imagemagick` (`convert`/`identify`), `xmlstarlet`, `python3-pil`, and `python3-cairosvg` are also installed for image inspection and XML/SVG validation.
+- `imagemagick` (`convert`/`identify`), `xmlstarlet`, `python3-pil`, and `python3-cairosvg` are also installed for image inspection and XML/SVG validation.

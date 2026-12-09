@@ -44,8 +44,10 @@ public partial class Accessory : Dynamic
 		// RemotePath: path from this Accessory to the attachment node (HeadAttachment on headSurface)
 		remoteTransform.RemotePath = GDNode.GetPathTo(attachment.GDNode);
 		// Reparent any Mesh/Part children under remoteTransform so they move/tilt locked
-		// with the head during every animation, preserving their custom Position/Rotation/Scale
-		// offset relative to the attachment pivot (top-center crown of head).
+		// with the head during every animation. Use keepGlobalTransform=false so the child's
+		// local Position (default Vector3.Zero = right on top-center of HeadAttachment) is
+		// preserved relative to the attachment pivot; editing Part.Position in Properties/gizmo
+		// still offsets the child from that pivot.
 		var childrenToMove = new List<Node3D>();
 		foreach (Node child in GDNode.GetChildren())
 		{
@@ -53,13 +55,7 @@ public partial class Accessory : Dynamic
 				childrenToMove.Add(n3d);
 		}
 		foreach (Node3D child in childrenToMove)
-		{
-			// Keep the child's global position so any user-edited offset is preserved;
-			// as remoteTransform follows HeadAttachment, the child moves/tilts with the head.
-			Transform3D global = child.GlobalTransform;
-			child.Reparent(remoteTransform, keepGlobalTransform: true);
-			child.GlobalTransform = global;
-		}
+			child.Reparent(remoteTransform, keepGlobalTransform: false);
 	}
 
 	public override void EnterTree()
