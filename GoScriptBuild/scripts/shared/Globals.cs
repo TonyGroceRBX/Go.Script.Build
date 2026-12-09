@@ -670,6 +670,7 @@ public sealed partial class Globals : Node
 			}
 			KillAllChildProcesses();
 			GetTree().Quit(code);
+			System.Environment.Exit(0);
 			}).CallDeferred();
 		}).CallDeferred();
 	}

@@ -87,3 +87,12 @@ FORBIDDEN_BRAND=(Polytoria "GoScriptBuild 2.0")
 - Faster .NET builds: pass `--no-restore` to `dotnet build` / `dotnet publish` unless `.csproj` dependencies changed.
 - `imagemagick` (`convert`/`identify`), `xmlstarlet`, `python3-pil`, and `python3-cairosvg` are also installed for image inspection and XML/SVG validation.
 - `imagemagick` (`convert`/`identify`), `xmlstarlet`, `python3-pil`, and `python3-cairosvg` are also installed for image inspection and XML/SVG validation.
+
+## Automatic Project Tree Dump
+- At the end of every task (right before committing), update `/home/tony/Dev/Go.Script.Build/PROJECT_TREE.txt` by running:
+  `cd /home/tony/Dev/Go.Script.Build && find . -maxdepth 5 -not -path '*/.*' -not -path './builds*' -not -path './GoScriptBuild/builds*' -not -path '*/bin*' -not -path '*/obj*' | sort > /home/tony/Dev/Go.Script.Build/PROJECT_TREE.txt`
+
+## Automatic Diagnostic Logs (Update Before Committing)
+- Save `git log -n 3 --stat > /home/tony/Dev/Go.Script.Build/LAST_GIT_DIFF.txt` before committing.
+- Redirect build output (`export-release` + `dotnet publish`) to `/home/tony/Dev/Go.Script.Build/LAST_BUILD_LOG.txt`.
+- Launch `GoScriptBuildCreator --rendering-driver opengl3 > /home/tony/Dev/Go.Script.Build/LAST_RUNTIME_LOG.txt 2>&1 &` so runtime `GD.Print` logs and errors are always captured.

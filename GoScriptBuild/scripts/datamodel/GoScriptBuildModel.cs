@@ -793,6 +793,15 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 		delta += Mathf.Min(_skippedAnimTime, 5.0);
 		_skippedAnimTime = 0;
 
+		// Auto-detect equipped tool from parent Player/NPC so pressing "1" in hotbar
+		// sets isHoldingTool without relying on external SetHoldingTool() calls.
+		if (Parent is NPC npcParent)
+		{
+			bool toolEquipped = npcParent.HoldingTool != null;
+			if (toolEquipped != _isHoldingTool)
+				SetHoldingTool(toolEquipped);
+		}
+
 		// Decrement locomotion hold timer to prevent rapid clip-switch flicker
 		if (_locomotionHoldTimer > 0f)
 			_locomotionHoldTimer -= (float)delta;
