@@ -642,6 +642,7 @@ public sealed partial class CreatorService : Node, IScriptObject
 		}
 
 		LocalTestProcesses.Add(processID);
+		Globals.RegisterChildProcessPid(processID);
 		LocalTestStarted.Invoke();
 	}
 
@@ -746,6 +747,7 @@ public sealed partial class CreatorService : Node, IScriptObject
 		GSB.Print("Starting server with args: ", string.Join(" ", safeArgs));
 
 		LocalTestProcesses.Add(procID);
+		Globals.RegisterChildProcessPid(procID);
 	}
 
 	private static void AddServerDirectoryArgument(List<string> args)

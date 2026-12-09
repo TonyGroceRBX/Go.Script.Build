@@ -39,6 +39,43 @@ public sealed partial class Globals : Node
 	public const string ProjectInputMapName = "input.json";
 	public const string ModelFileExtension = "model";
 	public static readonly string[] ScriptFileExtensions = ["lua", "luau"];
+	public static readonly List<System.Diagnostics.Process> _creatorChildProcesses = [];
+	public static readonly List<int> _creatorChildProcessPids = [];
+	public static void RegisterChildProcess(System.Diagnostics.Process process)
+	{
+#if CREATOR
+		_creatorChildProcesses.Add(process);
+#endif
+	}
+	public static void RegisterChildProcessPid(int pid)
+	{
+#if CREATOR
+		if (pid > 0) _creatorChildProcessPids.Add(pid);
+#endif
+	}
+	public static void KillAllChildProcesses()
+	{
+#if CREATOR
+		foreach (var p in _creatorChildProcesses)
+		{
+			try
+			{
+				if (!p.HasExited) p.Kill(true);
+			}
+			catch { }
+		}
+		_creatorChildProcesses.Clear();
+		foreach (var pid in _creatorChildProcessPids)
+		{
+			try
+			{
+				OS.Kill(pid);
+			}
+			catch { }
+		}
+		_creatorChildProcessPids.Clear();
+#endif
+	}
 #endif
 
 	public static Globals Singleton { get; private set; } = null!;
@@ -627,11 +664,12 @@ public sealed partial class Globals : Node
 			Callable.From(() =>
 			{
 				long deadline = System.Environment.TickCount64 + 3000;
-				while (Volatile.Read(ref _backgroundTasks) > 0 && System.Environment.TickCount64 < deadline)
-				{
-					Thread.Sleep(1);
-				}
-				GetTree().Quit(code);
+			while (Volatile.Read(ref _backgroundTasks) > 0 && System.Environment.TickCount64 < deadline)
+			{
+				Thread.Sleep(1);
+			}
+			KillAllChildProcesses();
+			GetTree().Quit(code);
 			}).CallDeferred();
 		}).CallDeferred();
 	}

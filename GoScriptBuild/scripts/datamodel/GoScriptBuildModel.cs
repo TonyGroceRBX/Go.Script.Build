@@ -86,6 +86,11 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 	private string? _glbStrafeLeftClip;
 	private string? _glbStrafeRightClip;
 	private string? _glbCurrentClip;
+	private string? _glbToolIdleClip;
+	private string? _glbIdleTalkingClip;
+	private bool _isHoldingTool;
+	private float _voiceCooldown;
+	private float _chatCooldown;
 	private float _lastYaw;
 	private float _targetLeanZ;
 	private bool _wasJumping;
@@ -131,10 +136,6 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 	}
 	private AnimSpeedConfig _animConfig = new();
 	private bool _faceLoaded = false;
-
-	// Cached shoulder bone indices for tiny outward/backward offset (fixes back shoulder clipping).
-	private int _leftShoulderIdx = -1;
-	private int _rightShoulderIdx = -1;
 	private float _lastLookBlendX = 0;
 	private float _lastLookBlendY = 0;
 	private bool _faceOverrided = false;
@@ -422,9 +423,11 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 				_glbWalkBackwardRightClip = FindClip("Walk Backward Right", "WalkBackwardRight");
 				_glbStrafeLeftClip = FindClip("Strafe Left", "StrafeLeft");
 				_glbStrafeRightClip = FindClip("Strafe Right", "StrafeRight");
+				_glbToolIdleClip = FindClip("Fish Overhand Idle", "FishOverhandIdle", "Tool Idle", "ToolIdle");
+				_glbIdleTalkingClip = FindClip("Idle Talking", "IdleTalking", "Talking", "Chat");
 
 				// Force LoopMode.Linear on ALL locomotion/idle clips so none can ever freeze at the end
-				foreach (var name in new[] { _glbIdleClip, _glbWalkClip, _glbRunClip, _glbSitClip, _glbSprintLeftClip, _glbSprintRightClip, _glbJumpClip, _glbStrafeLeftClip, _glbStrafeRightClip, _glbWalkForwardLeftClip, _glbWalkForwardRightClip, _glbWalkBackwardLeftClip, _glbWalkBackwardRightClip })
+				foreach (var name in new[] { _glbIdleClip, _glbWalkClip, _glbRunClip, _glbSitClip, _glbSprintLeftClip, _glbSprintRightClip, _glbJumpClip, _glbStrafeLeftClip, _glbStrafeRightClip, _glbWalkForwardLeftClip, _glbWalkForwardRightClip, _glbWalkBackwardLeftClip, _glbWalkBackwardRightClip, _glbToolIdleClip, _glbIdleTalkingClip })
 				{
 					if (!string.IsNullOrEmpty(name) && AnimPlayer.HasAnimation(name))
 					{
@@ -491,13 +494,6 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 					neckMesh.Position = new Vector3(headAabb.GetCenter().X, headAabb.Position.Y - 0.05f, headAabb.GetCenter().Z);
 					HeadMeshInstance.AddChild(neckMesh);
 				}
-			}
-
-			// Cache shoulder bone indices for tiny outward/backward offset (fixes back shoulder clipping).
-			if (Skeleton != null)
-			{
-				_leftShoulderIdx = Skeleton.FindBone("mixamorigLeftShoulder");
-				_rightShoulderIdx = Skeleton.FindBone("mixamorigRightShoulder");
 			}
 
 			// Hand pivots from glb skeleton bones
@@ -621,9 +617,6 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 		if (LeftArmMeshInstance != null && LeftArmMeshInstance.Mesh != null)
 			for (int i = 0; i < LeftArmMeshInstance.Mesh.GetSurfaceCount(); i++)
 				LeftArmMeshInstance.SetSurfaceOverrideMaterial(i, _leftArmMat);
-
-		// Explicitly ensure all four claw/thumb surfaces match skin color on init.
-		EnsureClawSkinMaterials();
 
 		AnimTree = GDNode.GetNode<AnimationTree>("AnimationTree");
 		AnimTree.Active = false;
@@ -919,7 +912,24 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 			{
 				if (speed < 0.6f)
 				{
-					targetClip = _glbIdleClip;
+					// Standing still: tool idle / idle talking / normal idle
+					_voiceCooldown = Mathf.Max(0f, _voiceCooldown - (float)delta);
+					_chatCooldown = Mathf.Max(0f, _chatCooldown - (float)delta);
+					bool voiceActive = _voiceCooldown > 0f;
+					bool chatRecent = _chatCooldown > 0f;
+
+					if (_isHoldingTool && !string.IsNullOrEmpty(_glbToolIdleClip))
+					{
+						targetClip = _glbToolIdleClip;
+					}
+					else if ((voiceActive || chatRecent) && !string.IsNullOrEmpty(_glbIdleTalkingClip))
+					{
+						targetClip = _glbIdleTalkingClip;
+					}
+					else
+					{
+						targetClip = _glbIdleClip;
+					}
 				}
 				else if (Input.IsKeyPressed(Key.Shift))
 				{
@@ -987,25 +997,13 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 				{
 					_glbAnimPlayer.SpeedScale = _animConfig.IdleSpeedScale;
 				}
+				else if (current == _glbToolIdleClip || current == _glbIdleTalkingClip)
+				{
+					_glbAnimPlayer.SpeedScale = _animConfig.IdleSpeedScale;
+				}
 				else if (current == _glbJumpClip || current == _glbJumpStartClip || current == _glbJumpLandClip)
 				{
 					_glbAnimPlayer.SpeedScale = _animConfig.JumpSpeedScale;
-				}
-			}
-
-			// Eliminate tiny shoulder clipping on back: shift both shoulders slightly outward/backward
-			// each frame after the AnimationPlayer has posed the skeleton. Arms + claws move with the bones.
-			if (Skeleton != null)
-			{
-				if (_leftShoulderIdx >= 0)
-				{
-					var pos = Skeleton.GetBonePosePosition(_leftShoulderIdx);
-					Skeleton.SetBonePosePosition(_leftShoulderIdx, pos + new Vector3(-0.028f, 0f, -0.022f));
-				}
-				if (_rightShoulderIdx >= 0)
-				{
-					var pos = Skeleton.GetBonePosePosition(_rightShoulderIdx);
-					Skeleton.SetBonePosePosition(_rightShoulderIdx, pos + new Vector3(0.028f, 0f, -0.022f));
 				}
 			}
 
@@ -1061,6 +1059,24 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 				GD.PushWarning($"[GSB Anim] Failed to load anim config from {path}: {e.Message}");
 			}
 		}
+	}
+
+	/// <summary>Called externally when the player equips/unequips a tool.</summary>
+	public void SetHoldingTool(bool holding)
+	{
+		_isHoldingTool = holding;
+	}
+
+	/// <summary>Called externally when microphone voice becomes active/inactive.</summary>
+	public void SetVoiceActive(bool active)
+	{
+		_voiceCooldown = active ? 2.5f : 0f;
+	}
+
+	/// <summary>Called externally when the player sends a chat message.</summary>
+	public void OnChatMessageSent()
+	{
+		_chatCooldown = 2.5f;
 	}
 
 	private void UpdateClothMaterials()
@@ -1156,9 +1172,6 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 			ApplyDefaultBodyPart(RightLegMeshInstance, "RightLeg");
 			ApplyDefaultBodyPart(TorsoMeshInstance, "Torso");
 		}
-
-		// Re-apply claw skin materials after body mesh replacement (mesh swap can clear SurfaceOverrideMaterial).
-		EnsureClawSkinMaterials();
 	}
 
 	private static void ApplyDefaultBodyPart(MeshInstance3D m3d, string k)
@@ -1197,20 +1210,6 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 		{
 			throw new Exception("Invalid Body Mesh");
 		}
-	}
-
-	// Ensures all four claw/thumb surfaces (Surface_6, Surface_7 on left arm; Surface_9, Surface_10 on right arm)
-	// use the skin shader material, never the torso shirt color. Called on init and after body mesh replacement.
-	private void EnsureClawSkinMaterials()
-	{
-		if (LeftArmMeshInstance != null && LeftArmMeshInstance.Mesh != null)
-			for (int i = 0; i < LeftArmMeshInstance.Mesh.GetSurfaceCount(); i++)
-				LeftArmMeshInstance.SetSurfaceOverrideMaterial(i, _leftArmMat);
-		if (RightArmMeshInstance != null && RightArmMeshInstance.Mesh != null)
-			for (int i = 0; i < RightArmMeshInstance.Mesh.GetSurfaceCount(); i++)
-				RightArmMeshInstance.SetSurfaceOverrideMaterial(i, _rightArmMat);
-		if (LeftHandClawThumb != null) LeftHandClawThumb.MaterialOverride = _leftArmMat;
-		if (RightHandClawThumb != null) RightHandClawThumb.MaterialOverride = _rightArmMat;
 	}
 
 	[ScriptMethod]
