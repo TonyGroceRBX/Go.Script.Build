@@ -2,7 +2,7 @@
 
 [ext_resource type="Theme" uid="uid://ba5b14cxxnwe1" path="res://resources/themes/creator/creator.tres" id="1_ka27s"]
 [ext_resource type="Script" uid="uid://cirhnli124hob" path="res://scripts/creator/ui/popups/CreditsPopup.cs" id="2_fxs13"]
-[ext_resource type="Texture2D" uid="uid://wroxhmkx2ios" path="res://assets/textures/creator/logo.svg" id="3_edfiy"]
+[ext_resource type="Texture2D" uid="uid://wroxhmkx2ios" path="res://assets/textures/logo/logo.png" id="3_edfiy"]
 
 [node name="Credits" type="Window" unique_id=439088174 node_paths=PackedStringArray("_versionLabel")]
 oversampling_override = 1.0

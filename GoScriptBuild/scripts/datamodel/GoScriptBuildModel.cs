@@ -1674,9 +1674,14 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 				c.Image = txt;
 				// Explicitly set Shirt vs Pants type based on asset name so the
 				// texture renders on the correct body parts (torso/arms vs legs).
-				c.Type = asset.Name.IndexOf("pants", StringComparison.OrdinalIgnoreCase) >= 0
-					? Clothing.ClothingType.Pants
-					: Clothing.ClothingType.Shirt;
+				// Check for explicit "shirt" or "pants" in name first; default to Shirt.
+				string lowerName = asset.Name.ToLowerInvariant();
+				if (lowerName.Contains("pants"))
+					c.Type = Clothing.ClothingType.Pants;
+				else if (lowerName.Contains("shirt"))
+					c.Type = Clothing.ClothingType.Shirt;
+				else
+					c.Type = Clothing.ClothingType.Shirt; // Default to Shirt for unknown clothing types
 				c.Parent = this;
 			}
 			else if (asset.Type == "face")

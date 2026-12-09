@@ -247,7 +247,7 @@ public sealed partial class CreatorService : Node, IScriptObject
 
 		Interface.LoadOverlay?.SetTitle("Saving world");
 		Interface.LoadOverlay?.SetStatus("Saving world");
-		Interface.LoadOverlay?.SetMaxProgress(2);
+		Interface.LoadOverlay?.SetMaxProgress(3);
 		Interface.LoadOverlay?.Show();
 
 		try
@@ -260,8 +260,36 @@ public sealed partial class CreatorService : Node, IScriptObject
 			throw;
 		}
 
-		Interface.LoadOverlay?.SetStatus("Saving index...");
+		Interface.LoadOverlay?.SetStatus("Saving viewport thumbnail...");
 		Interface.LoadOverlay?.SetProgress(1);
+
+		// Capture Creator 3D viewport screenshot as project thumbnail
+		try
+		{
+			if (World.Current.Container is WorldContainer container && container.Viewport3D != null)
+			{
+				var viewport = container.Viewport3D;
+				var texture = viewport.GetTexture();
+				if (texture != null)
+				{
+					var image = texture.GetImage();
+					if (image != null)
+					{
+						string projectFolder = CurrentSession.ProjectFolderPath;
+						string thumbnailPath = Path.Join(projectFolder, "thumbnail.png");
+						image.SavePng(thumbnailPath);
+						GSB.Print($"[CreatorService] Saved project thumbnail to {thumbnailPath}");
+					}
+				}
+			}
+		}
+		catch (Exception ex)
+		{
+			GSB.PrintErr($"[CreatorService] Failed to save viewport thumbnail: {ex.Message}");
+		}
+
+		Interface.LoadOverlay?.SetStatus("Saving index...");
+		Interface.LoadOverlay?.SetProgress(2);
 
 		savingTime = (Time.GetTicksUsec() - start) / 1000f;
 		CurrentSession.Save();

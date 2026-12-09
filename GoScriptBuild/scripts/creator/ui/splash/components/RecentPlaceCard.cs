@@ -6,6 +6,7 @@ using Godot;
 using Humanizer;
 using GoScriptBuild.Creator.Managers;
 using GoScriptBuild.Datamodel.Creator;
+using System.IO;
 
 namespace GoScriptBuild.Creator.UI.Splashes.Components;
 
@@ -22,6 +23,23 @@ public partial class RecentPlaceCard : Button
 	{
 		_placeTitleLabel.Text = Data.PlaceName;
 		_recentOpenLabel.Text = Data.LastOpened.Humanize();
+
+		// Load project thumbnail if it exists, otherwise use default place_icon.png
+		var thumbnailRect = GetNodeOrNull<TextureRect>("HBoxContainer/Panel/TextureRect");
+		if (thumbnailRect != null)
+		{
+			string projectFolder = Data.FolderPath;
+			string thumbnailPath = Path.Join(projectFolder, "thumbnail.png");
+			if (File.Exists(thumbnailPath))
+			{
+				var image = Image.LoadFromFile(thumbnailPath);
+				if (image != null)
+				{
+					var texture = ImageTexture.CreateFromImage(image);
+					thumbnailRect.Texture = texture;
+				}
+			}
+		}
 
 		PopupMenu menu = _menuLabel.GetPopup();
 		menu.IdPressed += OnMenu;

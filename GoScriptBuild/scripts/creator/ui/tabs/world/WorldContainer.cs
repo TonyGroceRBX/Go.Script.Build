@@ -23,6 +23,8 @@ public sealed partial class WorldContainer : SubViewportContainer
 	public WorldContainerOverlay Overlay = null!;
 	public UIGizmos UIGizmos = null!;
 	internal event Action<InputEvent>? GodotInputEvent;
+
+	public SubViewport Viewport3D => _subViewport;
 	private ViewportAxis _overlayAxis = null!;
 
 	public WorldContainer(World game)

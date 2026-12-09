@@ -44,12 +44,6 @@ STEP2_EXPORT="$GODOT_BIN --headless --path $GSB_DIR --export-release \"$GODOT_EX
 # ============================================================================
 # 4. RENDERER / AUDIO / STORAGE RULES
 # ============================================================================
-# Always keep dotnet/embed_build_outputs=false in export_presets.cfg so Godot
-# loads the compiled C# assemblies from data_GoScriptBuild_linuxbsd_x86_64/.
-# Setting this to true makes Godot look for embedded assemblies in the .pck,
-# which fails because dotnet publish outputs them to the sibling data folder.
-# Without this fix, every Creator UI script fails with "class could not be found".
-# ============================================================================
 RENDERER_DRIVER="opengl3"        # GT 755M max Vulkan 1.2 → always OpenGL3 compatibility
 RENDERING_METHOD="gl_compatibility"  # project.godot rendering/renderer/rendering_method
 AUDIO_INPUT_ENABLED="true"       # project.godot [audio] audio/driver/enable_input=true
@@ -96,3 +90,29 @@ FORBIDDEN_BRAND=(Polytoria "GoScriptBuild 2.0")
 - Save `git log -n 3 --stat > /home/tony/Dev/Go.Script.Build/LAST_GIT_DIFF.txt` before committing.
 - Redirect build output (`export-release` + `dotnet publish`) to `/home/tony/Dev/Go.Script.Build/LAST_BUILD_LOG.txt`.
 - Launch `GoScriptBuildCreator --rendering-driver opengl3 > /home/tony/Dev/Go.Script.Build/LAST_RUNTIME_LOG.txt 2>&1 &` so runtime `GD.Print` logs and errors are always captured.
+
+## Full Installed System Toolkit
+- **Fast Code & File Search:** `rg` (ripgrep), `fdfind` (`fd`), `tree`, and `ctags` (`universal-ctags`) are installed—prefer `rg` and `fdfind` over `grep`/`find`.
+- **3D & glTF Inspection:** `assimp` (`assimp-utils`) and `blender` (`blender --background --python`) are installed—use `assimp info` or headless `blender` to inspect `.glb` bones, meshes, UVs, and animations in milliseconds without risking headless Godot GUI popups.
+- **Vector SVG & Image Processing:** `rsvg-convert` (`librsvg2-bin`), `inkscape`, `imagemagick` (`convert`/`identify`/`import`), `optipng`, `pngquant`, `python3-pil`, and `python3-cairosvg` are installed—ALWAYS render SVGs via `rsvg-convert` + `optipng` instead of PIL drawings.
+- **Programmatic Visual & Text Verification:** `xdotool`, `scrot`, `tesseract` (`tesseract-ocr`), and `python3-pil` are installed—capture `GoScriptBuildCreator` with `xdotool` + `import` into `LAST_WINDOW_CAPTURE.png` and verify pixel colors (`PIL`) or on-screen labels (`tesseract`) automatically.
+- **Config & Process Management:** `jq`, `xmlstarlet`, `python3-yaml`, `killall` (`psmisc`), `pkill` (`procps`), and `lsof` are installed—validate JSON/XML configs and cleanly terminate stale processes (`killall -9 GoScriptBuildCreator`).
+- **Faster .NET Builds:** Pass `--no-restore` to `dotnet build` / `dotnet publish` unless `.csproj` dependencies changed.
+
+## Autonomous Self-Verification Loop (No Human Review Required Until Verified)
+Before declaring ANY task complete, you MUST execute this self-inspection cycle automatically:
+1. **Clean Slate & Build:**
+   - Stop any lingering instance (`killall -9 GoScriptBuildCreator 2>/dev/null || true`).
+   - Run `godot --headless --path /home/tony/Dev/Go.Script.Build/GoScriptBuild --import --quit` if any assets/scenes changed.
+   - Run `godot --headless --path /home/tony/Dev/Go.Script.Build/GoScriptBuild --export-release "Creator Linux" /home/tony/Dev/Go.Script.Build/builds/linux/GoScriptBuildCreator > /home/tony/Dev/Go.Script.Build/LAST_BUILD_LOG.txt 2>&1` FIRST, then `dotnet publish /home/tony/Dev/Go.Script.Build/GoScriptBuild/GoScriptBuild.csproj -c ExportRelease -r linux-x64 --self-contained true --no-restore -p:PT_BUILD_TARGET=CREATOR -o /home/tony/Dev/Go.Script.Build/builds/linux/data_GoScriptBuild_linuxbsd_x86_64 >> /home/tony/Dev/Go.Script.Build/LAST_BUILD_LOG.txt 2>&1` SECOND.
+   - Check `LAST_BUILD_LOG.txt` for any `CS` compilation errors or failed exports; if any exist, fix them immediately and rebuild.
+2. **Automated Runtime Launch, Capture, & Programmatic Inspection:**
+   - Launch `/home/tony/Dev/Go.Script.Build/builds/linux/GoScriptBuildCreator --rendering-driver opengl3 > /home/tony/Dev/Go.Script.Build/LAST_RUNTIME_LOG.txt 2>&1 &` and store its PID (`APP_PID=$!`).
+   - Wait 5 seconds, verify `ps -p $APP_PID` is still alive (no startup crash), and capture the visible window to `/home/tony/Dev/Go.Script.Build/LAST_WINDOW_CAPTURE.png` using `xdotool` + `import`.
+   - Inspect `LAST_RUNTIME_LOG.txt` (via `rg -i "error|exception|nullreference|failed"`), verify `LAST_WINDOW_CAPTURE.png` dimensions/colors/text via `python3` (`PIL`) or `tesseract` (and `read_file` if vision is enabled), and if ANY new runtime exception, broken asset, or visual defect appears, fix it and re-run this verification loop.
+3. **Clean Shutdown & Telemetry Dump:**
+   - Terminate the test instance cleanly (`kill -TERM $APP_PID 2>/dev/null || true; sleep 1; killall -9 GoScriptBuildCreator 2>/dev/null || true`) so zero background processes linger on the user's system.
+   - Update `PROJECT_TREE.txt`, `LAST_GIT_DIFF.txt`, and `DEV_CHANGELOG.md`, then commit to the private repo.
+- **Diagrams, Downloads, Archives, & Native Build Cache:** `graphviz` (`dot`), `curl`, `wget`, `unzip`, `zip`, `7z` (`p7zip-full`), `ccache`, and `ninja` (`ninja-build`) are also installed for scene/dependency graphs, asset downloads, `.gsbpacked`/`.ptproj` archive inspection, and faster native builds.
+- **Audio & Mesh Conversion:** `ffmpeg` and `meshlab` (`meshlabserver`) are installed for `.ogg`/`.wav` audio processing and 3D mesh/normal conversion.
+- **Audio & Mesh Conversion:** `ffmpeg` and `meshlab` (`meshlabserver`) are installed for `.ogg`/`.wav` audio processing and 3D mesh/normal conversion.
