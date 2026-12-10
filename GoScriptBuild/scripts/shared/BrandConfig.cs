@@ -14,7 +14,7 @@ public static class BrandConfig
 {
 	// ---- EDIT THIS ONE LINE to point at a real domain later ----
 	// Examples: "localhost:8080" (local stub), "goscriptbuild.com" (prod)
-	public const string Domain = "www.goscriptbuild.com";
+	public const string Domain = "goscriptbuild.com";
 
 	// Scheme for the main site. Use "http" locally, "https" in production.
 	public const string Scheme = "https";

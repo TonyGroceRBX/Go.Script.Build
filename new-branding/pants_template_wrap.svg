@@ -1,0 +1,68 @@
+<svg width="1024" height="1024" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <style>
+      .region { fill:#ffffff; stroke:#1a1a2e; stroke-width:3; stroke-linejoin:round; }
+      .region-alt { fill:#f5f5fa; stroke:#1a1a2e; stroke-width:3; stroke-linejoin:round; }
+      .label { font-family:sans-serif; font-weight:bold; font-size:20; fill:#1a1a2e; text-anchor:middle; dominant-baseline:middle; }
+      .label-dim { font-family:sans-serif; font-size:13; fill:#666677; text-anchor:middle; dominant-baseline:middle; }
+      .seam { stroke:#9aa0b2; stroke-width:2; stroke-dasharray:6 6; fill:none; }
+      .guide { fill:#e8eaef; stroke:#c4c7d0; stroke-width:1; }
+    </style>
+  </defs>
+
+  <!-- Background / safe area -->
+  <rect width="1024" height="1024" fill="#0f121a"/>
+  <rect x="24" y="24" width="976" height="976" class="guide"/>
+
+  <!-- ============ TORSO ============ -->
+  <rect x="343" y="81" width="338" height="199" class="region"/>
+  <text x="512" y="180" class="label">TORSO FRONT</text>
+  <text x="512" y="205" class="label-dim">chest / stomach</text>
+
+  <rect x="343" y="360" width="338" height="199" class="region-alt"/>
+  <text x="512" y="459" class="label">TORSO BACK</text>
+  <text x="512" y="484" class="label-dim">spine / lower back</text>
+
+  <rect x="190" y="81" width="153" height="398" class="region-alt"/>
+  <text x="266" y="240" class="label" transform="rotate(-90 266 240)">TORSO LEFT</text>
+  <text x="266" y="265" class="label-dim" transform="rotate(-90 266 265)">left side</text>
+
+  <rect x="681" y="81" width="153" height="398" class="region-alt"/>
+  <text x="757" y="240" class="label" transform="rotate(90 757 240)">TORSO RIGHT</text>
+  <text x="757" y="265" class="label-dim" transform="rotate(90 757 265)">right side</text>
+
+  <!-- ============ LEGS ============ -->
+  <!-- Left Leg Front -->
+  <rect x="183" y="301" width="138" height="199" class="region"/>
+  <text x="252" y="400" class="label">LEFT LEG FRONT</text>
+  <text x="252" y="425" class="label-dim">thigh / shin</text>
+
+  <!-- Left Leg Back -->
+  <rect x="183" y="501" width="138" height="199" class="region-alt"/>
+  <text x="252" y="600" class="label">LEFT LEG BACK</text>
+  <text x="252" y="625" class="label-dim">hamstring / rear</text>
+
+  <!-- Right Leg Front -->
+  <rect x="703" y="301" width="138" height="199" class="region"/>
+  <text x="772" y="400" class="label">RIGHT LEG FRONT</text>
+  <text x="772" y="425" class="label-dim">thigh / shin</text>
+
+  <!-- Right Leg Back -->
+  <rect x="703" y="501" width="138" height="199" class="region-alt"/>
+  <text x="772" y="600" class="label">RIGHT LEG BACK</text>
+  <text x="772" y="625" class="label-dim">hamstring / rear</text>
+
+  <!-- ============ WAISTBAND ============ -->
+  <rect x="432" y="280" width="160" height="48" class="region"/>
+  <text x="512" y="304" class="label">WAISTBAND</text>
+
+  <!-- ============ SEAM LINES (wrap guide) ============ -->
+  <line x1="512" y1="81" x2="512" y2="699" class="seam"/>
+  <line x1="343" y1="280" x2="681" y2="280" class="seam"/>
+  <line x1="183" y1="301" x2="183" y2="699" class="seam"/>
+  <line x1="703" y1="301" x2="703" y2="699" class="seam"/>
+
+  <!-- Title -->
+  <text x="512" y="40" class="label" style="font-size:28;">GSB Pants Template (Wrap)</text>
+  <text x="512" y="70" class="label-dim" style="font-size:16;">1024 x 1024 • Editable per side: front / back / left / right</text>
+</svg>
