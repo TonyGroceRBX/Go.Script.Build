@@ -1645,6 +1645,9 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 
 		bool hasTool = false;
 
+		bool hasShirt = false;
+		bool hasPants = false;
+
 		foreach (APIAvatarAsset asset in data.Assets)
 		{
 			if (asset.Type == "clothing")
@@ -1659,11 +1662,20 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 				// Check for explicit "shirt" or "pants" in name first; default to Shirt.
 				string lowerName = asset.Name.ToLowerInvariant();
 				if (lowerName.Contains("pants"))
+				{
 					c.Type = Clothing.ClothingType.Pants;
+					hasPants = true;
+				}
 				else if (lowerName.Contains("shirt"))
+				{
 					c.Type = Clothing.ClothingType.Shirt;
+					hasShirt = true;
+				}
 				else
+				{
 					c.Type = Clothing.ClothingType.Shirt; // Default to Shirt for unknown clothing types
+					hasShirt = true;
+				}
 				c.Parent = this;
 			}
 			else if (asset.Type == "face")
@@ -1707,6 +1719,28 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 					GSB.PrintErr(ex);
 				}
 			}
+		}
+
+		// Default free fallbacks when no clothing equipped
+		if (!hasShirt)
+		{
+			GSBImageAsset defaultShirt = New<GSBImageAsset>();
+			defaultShirt.LocalFilePath = "res://assets/textures/client/character/default_shirt.png";
+			Clothing shirt = New<Clothing>();
+			shirt.Name = "Default Shirt";
+			shirt.Image = defaultShirt;
+			shirt.Type = Clothing.ClothingType.Shirt;
+			shirt.Parent = this;
+		}
+		if (!hasPants)
+		{
+			GSBImageAsset defaultPants = New<GSBImageAsset>();
+			defaultPants.LocalFilePath = "res://assets/textures/client/character/default_pants.png";
+			Clothing pants = New<Clothing>();
+			pants.Name = "Default Pants";
+			pants.Image = defaultPants;
+			pants.Type = Clothing.ClothingType.Pants;
+			pants.Parent = this;
 		}
 
 		AssetLoadCheckout();
