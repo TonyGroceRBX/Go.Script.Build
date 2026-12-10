@@ -3062,3 +3062,5 @@ ERROR: EditorSettings not instantiated yet when getting setting "export/android/
   GoScriptBuild -> /home/tony/Dev/Go.Script.Build/GoScriptBuild/.godot/mono/temp/bin/ExportRelease/linux-x64/GoScriptBuild.dll
   GoScriptBuild -> /home/tony/Dev/Go.Script.Build/builds/linux/data_GoScriptBuild_linuxbsd_x86_64/
   Deleted PDB files: 
+
+[2026-12-10 03:26] dotnet build -c ExportRelease: 0 errors (Client) and 0 errors (-p:PT_BUILD_TARGET=CREATOR). Godot 4.7.2 mono exports: Creator Linux, Client Linux, Server Linux OK, each in builds/linux/<App>/. Client export previously failed on missing ALLOW_SELFHOST define (fixed). godot --headless --quit: 0 script errors after EOSWrapper stub.

@@ -39,3 +39,5 @@ PulseAudio: detected 2 output channels
 PulseAudio: audio buffer frames: 512 calculated output latency: 11ms
 
 TextServer: Primary interface set to: "ICU / HarfBuzz / Graphite (Built-in)".
+
+[2026-12-10 03:26] Creator (builds/linux/Creator) launched on Xvfb: start screen rendered (New, Open, Join LAN Server, Host Dedicated Server, Recents). One startup HttpRequestException (likely /v1/creator/token-data, not provided by the site). Earlier Creator build with a shared GoScriptBuild.dll had no docks: cause was the Client export overwriting the Creator assembly.

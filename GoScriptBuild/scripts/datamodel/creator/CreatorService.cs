@@ -704,7 +704,7 @@ public sealed partial class CreatorService : Node, IScriptObject
 			AddServerDirectoryArgument(args);
 			AddServerAccountArguments(args);
 			args.AddRange(["-maxplayers", LanHostMaxPlayers.ToString()]);
-			args.Add("-local-accounts");
+			// Players sign in with their goscriptbuild.com account (token validated by the website); no per-server accounts.
 			if (!string.IsNullOrWhiteSpace(LanHostName))
 			{
 				args.AddRange(["-lan-name", LanHostName]);

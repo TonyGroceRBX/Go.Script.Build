@@ -588,6 +588,7 @@ public sealed partial class NetworkService : Instance
 
 		bool requireAccount = !string.IsNullOrWhiteSpace(ServerAccountEndpoint) || LocalAccountMode;
 		RpcId(peerID, nameof(NetRequestAuth), peerID, requireAccount, ServerAccountEndpoint, LocalAccountMode);
+		// Without a legacy account system the client simply sends its goscriptbuild.com token (or joins as a guest).
 
 		await Globals.Singleton.WaitAsync(requireAccount ? 180 : AuthWaitTimeoutSec);
 		if (IsShuttingDown || IsDeleted) return;

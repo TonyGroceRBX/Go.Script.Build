@@ -236,7 +236,7 @@ public partial class HostLauncherWindow : Window
 			"-lan-dedicated", "-world", worldZip, "-port", config.Port.ToString(),
 			"-lan-name", config.Name, "-lan-genre", config.Genre,
 			"-maxplayers", config.MaxPlayers.ToString(),
-			"-local-accounts", "-datadir", dataDir, "-banfile", Path.Join(dataDir, "bans.txt"), "-lan-dashboard"
+			"-datadir", dataDir, "-banfile", Path.Join(dataDir, "bans.txt"), "-lan-dashboard"
 		];
 		_status.Text = "Starting server...";
 		OS.Execute(exe, [.. args]);

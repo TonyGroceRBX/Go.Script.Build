@@ -143,3 +143,27 @@ Before declaring ANY task complete, you MUST execute this self-inspection cycle 
 - `/tmp` is a small RAM-backed `tmpfs` on this system: NEVER copy repositories, export `.pck` files, or stage builds inside `/tmp`!
 - Use a folder on the real disk (e.g., `/home/tony/Dev/.gsb_stage`—deleted immediately after pushing) for any temporary staging.
 - NEVER export or publish into `/home/tony/Dev/Go.Script.Build/GoScriptBuild/builds/`—ONLY use `/home/tony/Dev/Go.Script.Build/builds/linux/`.
+
+# Free-Tier Speed & Offloading Rules
+- Batch Shell Commands: Combine related file checks, installs, and builds into a single `execute_command` call.
+- Local CLI Over LLM Loops: Use `rg`, `fdfind`, `sed`, or short `bun -e` / `python3 -c` commands for searching and find-and-replace instead of reading whole files into context.
+- Keep Output Short: Pipe long logs through `| tail -n 30` and never read lockfiles, `dist/`, or `node_modules/`.
+
+# Credit & Token Preservation Rules
+- Minimal Diffs & Concise Replies: Apply targeted edits instead of rewriting whole files unnecessarily, and keep explanations brief (1-3 bullet points) to save output tokens.
+- Verify Before Finishing: Run a single build/typecheck command (`bun run build` or `dotnet build`) before finishing so bugs are caught in one pass.
+
+# Kilo Pass Credit-Preservation Protocol
+- Surgical Context: Never read lockfiles, `node_modules/`, `dist/`, or binaries. Use `rg` and targeted line reads instead of full-file reads.
+- Minimal Diffs: Prefer small, targeted edits (`apply_diff`) over rewriting entire files.
+- Batch & Truncate: Combine related shell commands into one `execute_command` and truncate noisy outputs (`| tail -n 35`).
+- Model-Switch Handoff: When complex logic is complete and only builds, git pushes, or simple cleanup remain, tell the user to switch to `kilo-auto/free` before running them.
+- Ultra-Concise Replies: Keep responses to 1-3 short bullet points to minimize output tokens.
+
+# Auto-Efficient & Frontier Escalation Rule
+- Stop & Escalate on Hard Blockers: If a complex C# Godot networking, Luau sandbox, or D1 transaction bug fails twice under `kilo-auto/efficient`, stop retrying immediately and tell the user to switch the model dropdown to `kilo-auto/frontier` (or `Debug` mode) before continuing.
+
+# Structure & Path Maps (CHECK FIRST)
+- Before running ANY build/deploy/path-dependent command, read `STRUCTURE_MAP.md` and `PATH_RENAME_MAP.md` at the repo root.
+- After any change that moves/renames files, adds a build flag, or changes the site<->engine contract, update both maps and append to DEV_CHANGELOG.md, then refresh LAST_BUILD_LOG.txt / LAST_GIT_DIFF.txt / LAST_RUNTIME_LOG.txt / PROJECT_TREE.txt.
+- Build one app at a time under `timeout -k 5 150s`; each app exports to its own folder `builds/linux/<App>/` (override of the old Creator-only rule, user-approved 2026-12-10 for Linux Creator/Client/Server).

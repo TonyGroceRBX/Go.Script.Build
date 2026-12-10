@@ -96,6 +96,9 @@ public sealed partial class ClientEntry : Node3D
 		cmdargs.TryGetValue("network", out string? networkMode);
 		cmdargs.TryGetValue("entry", out string? pathEntry);
 		cmdargs.TryGetValue("token", out string? token);
+		// Saved goscriptbuild.com account (shared by Client/Creator); an explicit -token/deeplink token wins.
+		GoScriptBuild.Client.WebAPI.SiteAccount.Load();
+		if (string.IsNullOrWhiteSpace(token) && GoScriptBuild.Client.WebAPI.SiteAccount.IsSignedIn) token = GoScriptBuild.Client.WebAPI.SiteAccount.Token;
 
 		// Handle goscriptbuild:// deeplink (join/edit)
 		cmdargs.TryGetValue("deeplink", out string? deeplinkUri);

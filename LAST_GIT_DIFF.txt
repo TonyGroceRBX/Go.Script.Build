@@ -1,14 +1,35 @@
- .kilocoderules                                     |   26 +
- GoScriptBuild/.kilocoderules                       |   32 +-
- .../textures/client/placeholder/place_icon.png     |  Bin 208624 -> 134987 bytes
- GoScriptBuild/assets/textures/datamodel/Pants.svg  |   10 +-
- .../world-templates/baseplate/thumbnail.png        |  Bin 288665 -> 100391 bytes
- GoScriptBuild/scenes/creator/popups/credits.tscn   |    2 +-
- .../ui/splash/components/RecentPlaceCard.cs        |   18 +
- .../creator/ui/tabs/world/WorldContainer.cs        |    2 +
- .../scripts/datamodel/GoScriptBuildModel.cs        |   11 +-
- .../scripts/datamodel/creator/CreatorService.cs    |   32 +-
- LAST_BUILD_LOG.txt                                 |    4 +-
- LAST_GIT_DIFF.txt                                  |  124 -
- PROJECT_TREE.txt                                   | 2929 ++------------------
- 13 files changed, 293 insertions(+), 2897 deletions(-)
+ 9 files changed, 31 insertions(+), 16 deletions(-)
+ .github/workflows/dotnet-format.yml                |  12 -
+ .github/workflows/dotnet-test.yml                  |  32 --
+ .github/workflows/export-checks.yml                |  42 --
+ .gsb_build_one.sh                                  |  14 +
+ .kilocoderules                                     |  24 +
+ DEV_CHANGELOG.md                                   |   4 +
+ GoScriptBuild/.kilocoderules                       |   5 +
+ GoScriptBuild/GoScriptBuild.csproj                 |  17 +
+ .../resources/shaders/character/limb.gdshader      |   6 +-
+ .../shaders/character/limb_transparent.gdshader    |   5 +-
+ GoScriptBuild/scripts/client/ClientEntry.cs        |  40 ++
+ .../scripts/client/ui/HostLauncherWindow.cs        |   2 +-
+ .../client/webapi/GSBSiteServerInterface.cs        |  39 ++
+ .../scripts/client/webapi/PolyServerAPI.cs         |   3 +-
+ GoScriptBuild/scripts/creator/CreatorEntry.cs      |  77 +++
+ .../scripts/datamodel/GoScriptBuildModel.cs        | 150 +++---
+ .../scripts/datamodel/creator/CreatorService.cs    |   2 +-
+ .../scripts/datamodel/services/InsertService.cs    | 107 ++++
+ .../scripts/datamodel/services/NetworkService.cs   |  16 +
+ .../scripts/datamodeltest/DatamodelTestEntry.cs    |   6 +
+ GoScriptBuild/scripts/networking/EOSWrapper.gd     | 536 ++++-----------------
+ .../providers/asset_loaders/GSBAssetProvider.cs    |  76 ++-
+ GoScriptBuild/scripts/shared/BrandConfig.cs        |   5 +-
+ GoScriptBuild/scripts/shared/Globals.cs            |  65 ++-
+ GoScriptBuild/scripts/utils/CompressionUtils.cs    |  15 +
+ LAST_BUILD_LOG.txt                                 |   2 +
+ LAST_GIT_DIFF.txt                                  |  15 +-
+ LAST_RUNTIME_LOG.txt                               |   2 +
+ docs/templates/gsb_pants_outline_only.png          | Bin 0 -> 5102 bytes
+ docs/templates/gsb_pants_template.png              | Bin 13785 -> 46335 bytes
+ docs/templates/gsb_shirt_outline_only.png          | Bin 0 -> 4810 bytes
+ docs/templates/gsb_shirt_template.png              | Bin 19072 -> 48032 bytes
+ tools/export_public_mpl.sh                         |  23 +
+ 33 files changed, 687 insertions(+), 655 deletions(-)
