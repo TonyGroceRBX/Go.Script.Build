@@ -579,9 +579,23 @@ public sealed partial class ClientEntry : Node3D
 #if ALLOW_SELFHOST
 			else if (IsLanSession)
 			{
-				// Present the website token (if any) so the creator's server can load this player's real avatar.
-				if (!string.IsNullOrWhiteSpace(token)) GoScriptBuildAuthAPI.SetAuthToken(token);
-				networkService.CreateClient(connectAddress, port);
+				// Present the website token so the creator's server loads this player's real account + avatar.
+				string joinAddress = connectAddress; int joinPort = port;
+				if (string.IsNullOrWhiteSpace(token) && !GoScriptBuild.Client.WebAPI.SiteAccount.IsSignedIn)
+				{
+					// No saved account: sign in with goscriptbuild.com (or continue as a guest), then connect.
+					PromptSiteLogin(() =>
+					{
+						if (GoScriptBuild.Client.WebAPI.SiteAccount.IsSignedIn) GoScriptBuildAuthAPI.SetAuthToken(GoScriptBuild.Client.WebAPI.SiteAccount.Token);
+						networkService.CreateClient(joinAddress, joinPort);
+					});
+				}
+				else
+				{
+					if (string.IsNullOrWhiteSpace(token)) token = GoScriptBuild.Client.WebAPI.SiteAccount.Token;
+					GoScriptBuildAuthAPI.SetAuthToken(token!);
+					networkService.CreateClient(joinAddress, joinPort);
+				}
 			}
 			else
 			{
@@ -624,9 +638,48 @@ public sealed partial class ClientEntry : Node3D
 		}
 	}
 
+	/// <summary>goscriptbuild.com sign-in. Calls <paramref name="done"/> after sign-in OR when the player chooses to play as a guest.</summary>
+	internal void PromptSiteLogin(Action done)
+	{
+		ConfirmationDialog dlg = new() { Title = "Sign in to Go.Script.Build()" };
+		dlg.Set("hide_on_ok", false);
+		VBoxContainer box = new();
+		box.AddChild(new Label { Text = "Use your goscriptbuild.com account. Your password is sent only to goscriptbuild.com, never to the server." });
+		LineEdit user = new() { PlaceholderText = "Username", MaxLength = 24 };
+		LineEdit pass = new() { PlaceholderText = "Password", Secret = true };
+		LineEdit totp = new() { PlaceholderText = "2FA code (if enabled)", MaxLength = 6, Visible = false };
+		Label status = new() { AutowrapMode = TextServer.AutowrapMode.Word };
+		Button guest = new() { Text = "Play as guest" };
+		box.AddChild(user); box.AddChild(pass); box.AddChild(totp); box.AddChild(status); box.AddChild(guest);
+		dlg.AddChild(box);
+		dlg.GetOkButton().Text = "Sign in";
+		bool finished = false;
+		void Finish() { if (finished) return; finished = true; dlg.QueueFree(); done(); }
+		guest.Pressed += Finish;
+		dlg.Canceled += Finish;
+		dlg.Confirmed += async () =>
+		{
+			if (string.IsNullOrWhiteSpace(user.Text) || string.IsNullOrEmpty(pass.Text)) { status.Text = "Enter your username and password."; return; }
+			dlg.GetOkButton().Disabled = true; status.Text = "Signing in...";
+			string? err = await GoScriptBuild.Client.WebAPI.SiteAccount.LoginAsync(user.Text.Trim(), pass.Text, string.IsNullOrWhiteSpace(totp.Text) ? null : totp.Text.Trim());
+			dlg.GetOkButton().Disabled = false;
+			if (err == null) { Finish(); return; }
+			if (err == "TOTP_REQUIRED") { totp.Visible = true; status.Text = "Enter the 6-digit code from your authenticator app."; return; }
+			status.Text = err;
+		};
+		AddChild(dlg);
+		dlg.PopupCentered(new Vector2I(470, 330));
+	}
+
 	internal void PromptServerAccount(string endpoint, bool localMode, Action<string> tokenReceived)
 	{
 		IsServerAccountSession = true;
+		// Website account first: a saved goscriptbuild.com sign-in is used automatically, no per-server registration.
+		if (GoScriptBuild.Client.WebAPI.SiteAccount.IsSignedIn)
+		{
+			tokenReceived(GoScriptBuild.Client.WebAPI.SiteAccount.Token);
+			return;
+		}
 
 		if (localMode)
 		{
