@@ -92,6 +92,12 @@
 		<IsMobile Condition="'$(PT_BUILD_TARGET)' == 'MOBILE'">true</IsMobile>
 	</PropertyGroup>
 
+	<!-- Self-hosting: creators run their own dedicated servers and players join them directly (LAN/direct connect, -lan-dedicated,
+	     -world, -port, ...). Code behind ALLOW_SELFHOST was previously never compiled in. Opt out with -p:GSB_NO_SELFHOST=TRUE. -->
+	<PropertyGroup Condition="'$(GSB_NO_SELFHOST)' != 'TRUE'">
+		<DefineConstants>$(DefineConstants);ALLOW_SELFHOST</DefineConstants>
+	</PropertyGroup>
+
 	<!-- Production Flag -->
 	<PropertyGroup Condition="'$(PT_PRODUCTION)' == 'TRUE'">
 		<DefineConstants>$(DefineConstants);PRODUCTION</DefineConstants>
