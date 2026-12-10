@@ -1,0 +1,165 @@
+# Kilo coding rules — GoScriptBuild Linux build scope
+# Build targets: CREATOR, CLIENT, SERVER (all Linux, one app per builds/linux/<App>/). Installers forbidden.
+
+# ============================================================================
+# 1. ENVIRONMENT & PATHS (verified against actual system layout)
+# ============================================================================
+REPO_ROOT=/home/tony/Dev/Go.Script.Build
+GSB_DIR=$REPO_ROOT/GoScriptBuild
+GSB_CSproj=$GSB_DIR/GoScriptBuild.csproj
+GSB_PROJECT_GODOT=$GSB_DIR/project.godot
+GSB_EXPORT_PRESETS=$GSB_DIR/export_presets.cfg
+GODOT_BIN=/usr/local/bin/godot
+DOTNET_BIN=/usr/bin/dotnet
+BUILD_DIR=$REPO_ROOT/builds/linux
+CREATOR_DATA_DIR=$BUILD_DIR/data_GoScriptBuild_linuxbsd_x86_64
+CREATOR_PCK=$BUILD_DIR/GoScriptBuildCreator.pck
+CREATOR_EXE=$BUILD_DIR/GoScriptBuildCreator
+
+# ============================================================================
+# 2. BUILD TARGET (Linux: CREATOR, CLIENT, SERVER — one app per builds/linux/<App>/)
+# ============================================================================
+# PT_BUILD_TARGET is set per-app via .gsb_build_one.sh (<CREATOR|CLIENT|SERVER>).
+# DOTNET_CONFIGURATION=ExportRelease, DOTNET_RUNTIME_IDENTIFIER=linux-x64.
+# Installers are forbidden; Windows/macOS not yet built.
+FORBIDDEN_TARGETS=(INSTALLER)
+
+# Validation message
+BUILD_SCOPE_MESSAGE="Building GoScriptBuild Creator ONLY (PT_BUILD_TARGET=CREATOR). CLIENT, SERVER, and installers are forbidden by .kilocoderules."
+
+# ============================================================================
+# 3. MANDATORY TWO-STEP SYNC (run BOTH after every .cs/.tscn/project/assets change)
+# ============================================================================
+STEP1_PUBLISH="dotnet publish $GSB_CSproj -c $DOTNET_CONFIGURATION -r $DOTNET_RUNTIME_IDENTIFIER --self-contained true -p:PT_BUILD_TARGET=$PT_BUILD_TARGET -o $CREATOR_DATA_DIR"
+STEP2_EXPORT="$GODOT_BIN --headless --path $GSB_DIR --export-release \"$GODOT_EXPORT_PRESET\" $CREATOR_PCK"
+
+# Assembly folder naming: Godot 4.7 .NET resolves from project.godot config/name="GoScriptBuild"
+# → data folder = data_GoScriptBuild_linuxbsd_x86_64 (NOT the exe filename)
+# Always publish with --self-contained true (bundles libhostfxr.so)
+
+# ============================================================================
+# 4. RENDERER / AUDIO / STORAGE RULES
+# ============================================================================
+RENDERER_DRIVER="opengl3"        # GT 755M max Vulkan 1.2 → always OpenGL3 compatibility
+RENDERING_METHOD="gl_compatibility"  # project.godot rendering/renderer/rendering_method
+AUDIO_INPUT_ENABLED="true"       # project.godot [audio] audio/driver/enable_input=true
+STORAGE_RULE="Keep all git repos, source, builds strictly on /home/tony/Dev/Go.Script.Build/; NEVER run git/dotnet/godot on the shared partition"
+
+# ============================================================================
+# 5. STRICT CHANGE-LOGGING & APPROVAL RULES
+# ============================================================================
+CHANGELOG=$REPO_ROOT/DEV_CHANGELOG.md
+
+# Change Logging Rule: Every update MUST be logged in DEV_CHANGELOG.md with:
+#   - Date/time of change
+#   - Exact files modified (with paths)
+#   - Exact build commands run (both steps)
+#   - "Do Not Break" instruction explaining WHY each fix exists
+#   - Verification result (pass/fail + how verified)
+
+# Approval Rule: If you discover an accidental mistake, broken feature, or needed
+# change to existing code, STOP and explain what is wrong and what you propose to
+# change, and wait for explicit user approval before modifying or reverting it.
+# Exception: Safe viewport/overlay fixes that only prevent UI freezing may be
+# applied immediately but must still be logged in DEV_CHANGELOG.md.
+
+# ============================================================================
+# 6. BRAND IDENTITY (do not change)
+# ============================================================================
+BRAND_NAME="GoScriptBuild"          # never Polytoria or GoScriptBuild 2.0
+FORBIDDEN_BRAND=(Polytoria "GoScriptBuild 2.0")
+
+## Installed System Tools & Fast Build Hints
+- `rsvg-convert` (librsvg2-bin) and `inkscape` are installed: ALWAYS use `rsvg-convert` for anti-aliased SVG-to-PNG rendering instead of PIL.
+- `blender` is installed: use `blender --background --python` for inspecting or modifying `.glb` meshes, UVs, pivots, or armatures safely without crashing headless Godot.
+- `rg` (ripgrep) and `fdfind` (`fd`) are installed: prefer `rg` and `fdfind` for fast codebase/asset searches.
+- `jq` and `optipng` are installed: use `jq` to validate JSON configs and `optipng` to optimize PNG assets.
+- Faster .NET builds: pass `--no-restore` to `dotnet build` / `dotnet publish` unless `.csproj` dependencies changed.
+- `imagemagick` (`convert`/`identify`), `xmlstarlet`, `python3-pil`, and `python3-cairosvg` are also installed for image inspection and XML/SVG validation.
+- `imagemagick` (`convert`/`identify`), `xmlstarlet`, `python3-pil`, and `python3-cairosvg` are also installed for image inspection and XML/SVG validation.
+
+## Automatic Project Tree Dump
+- At the end of every task (right before committing), update `/home/tony/Dev/Go.Script.Build/PROJECT_TREE.txt` by running:
+  `cd /home/tony/Dev/Go.Script.Build && find . -maxdepth 5 -not -path '*/.*' -not -path './builds*' -not -path './GoScriptBuild/builds*' -not -path '*/bin*' -not -path '*/obj*' | sort > /home/tony/Dev/Go.Script.Build/PROJECT_TREE.txt`
+
+## Automatic Diagnostic Logs (Update Before Committing)
+- Save `git log -n 3 --stat > /home/tony/Dev/Go.Script.Build/LAST_GIT_DIFF.txt` before committing.
+- Redirect build output (`export-release` + `dotnet publish`) to `/home/tony/Dev/Go.Script.Build/LAST_BUILD_LOG.txt`.
+- Launch `GoScriptBuildCreator --rendering-driver opengl3 > /home/tony/Dev/Go.Script.Build/LAST_RUNTIME_LOG.txt 2>&1 &` so runtime `GD.Print` logs and errors are always captured.
+
+## Full Installed System Toolkit
+- **Fast Code & File Search:** `rg` (ripgrep), `fdfind` (`fd`), `tree`, and `ctags` (`universal-ctags`) are installed—prefer `rg` and `fdfind` over `grep`/`find`.
+- **3D & glTF Inspection:** `assimp` (`assimp-utils`) and `blender` (`blender --background --python`) are installed—use `assimp info` or headless `blender` to inspect `.glb` bones, meshes, UVs, and animations in milliseconds without risking headless Godot GUI popups.
+- **Vector SVG & Image Processing:** `rsvg-convert` (`librsvg2-bin`), `inkscape`, `imagemagick` (`convert`/`identify`/`import`), `optipng`, `pngquant`, `python3-pil`, and `python3-cairosvg` are installed—ALWAYS render SVGs via `rsvg-convert` + `optipng` instead of PIL drawings.
+- **Programmatic Visual & Text Verification:** `xdotool`, `scrot`, `tesseract` (`tesseract-ocr`), and `python3-pil` are installed—capture `GoScriptBuildCreator` with `xdotool` + `import` into `LAST_WINDOW_CAPTURE.png` and verify pixel colors (`PIL`) or on-screen labels (`tesseract`) automatically.
+- **Config & Process Management:** `jq`, `xmlstarlet`, `python3-yaml`, `killall` (`psmisc`), `pkill` (`procps`), and `lsof` are installed—validate JSON/XML configs and cleanly terminate stale processes (`killall -9 GoScriptBuildCreator`).
+- **Faster .NET Builds:** Pass `--no-restore` to `dotnet build` / `dotnet publish` unless `.csproj` dependencies changed.
+
+## Autonomous Self-Verification Loop (No Human Review Required Until Verified)
+Before declaring ANY task complete, you MUST execute this self-inspection cycle automatically:
+1. **Clean Slate & Build:**
+   - Stop any lingering instance (`killall -9 GoScriptBuildCreator 2>/dev/null || true`).
+   - Run `godot --headless --path /home/tony/Dev/Go.Script.Build/GoScriptBuild --import --quit` if any assets/scenes changed.
+   - Run `godot --headless --path /home/tony/Dev/Go.Script.Build/GoScriptBuild --export-release "Creator Linux" /home/tony/Dev/Go.Script.Build/builds/linux/GoScriptBuildCreator > /home/tony/Dev/Go.Script.Build/LAST_BUILD_LOG.txt 2>&1` FIRST, then `dotnet publish /home/tony/Dev/Go.Script.Build/GoScriptBuild/GoScriptBuild.csproj -c ExportRelease -r linux-x64 --self-contained true --no-restore -p:PT_BUILD_TARGET=CREATOR -o /home/tony/Dev/Go.Script.Build/builds/linux/data_GoScriptBuild_linuxbsd_x86_64 >> /home/tony/Dev/Go.Script.Build/LAST_BUILD_LOG.txt 2>&1` SECOND.
+   - Check `LAST_BUILD_LOG.txt` for any `CS` compilation errors or failed exports; if any exist, fix them immediately and rebuild.
+2. **Automated Runtime Launch, Capture, & Programmatic Inspection:**
+   - Launch `/home/tony/Dev/Go.Script.Build/builds/linux/GoScriptBuildCreator --rendering-driver opengl3 > /home/tony/Dev/Go.Script.Build/LAST_RUNTIME_LOG.txt 2>&1 &` and store its PID (`APP_PID=$!`).
+   - Wait 5 seconds, verify `ps -p $APP_PID` is still alive (no startup crash), and capture the visible window to `/home/tony/Dev/Go.Script.Build/LAST_WINDOW_CAPTURE.png` using `xdotool` + `import`.
+   - Inspect `LAST_RUNTIME_LOG.txt` (via `rg -i "error|exception|nullreference|failed"`), verify `LAST_WINDOW_CAPTURE.png` dimensions/colors/text via `python3` (`PIL`) or `tesseract` (and `read_file` if vision is enabled), and if ANY new runtime exception, broken asset, or visual defect appears, fix it and re-run this verification loop.
+3. **Clean Shutdown & Telemetry Dump:**
+   - Terminate the test instance cleanly (`kill -TERM $APP_PID 2>/dev/null || true; sleep 1; killall -9 GoScriptBuildCreator 2>/dev/null || true`) so zero background processes linger on the user's system.
+   - Update `PROJECT_TREE.txt`, `LAST_GIT_DIFF.txt`, and `DEV_CHANGELOG.md`, then commit to the private repo.
+- **Diagrams, Downloads, Archives, & Native Build Cache:** `graphviz` (`dot`), `curl`, `wget`, `unzip`, `zip`, `7z` (`p7zip-full`), `ccache`, and `ninja` (`ninja-build`) are also installed for scene/dependency graphs, asset downloads, `.gsbpacked`/`.ptproj` archive inspection, and faster native builds.
+- **Audio & Mesh Conversion:** `ffmpeg` and `meshlab` (`meshlabserver`) are installed for `.ogg`/`.wav` audio processing and 3D mesh/normal conversion.
+- **Audio & Mesh Conversion:** `ffmpeg` and `meshlab` (`meshlabserver`) are installed for `.ogg`/`.wav` audio processing and 3D mesh/normal conversion.
+
+## Automated Movement, Feature, & Unit Testing
+- `wmctrl`, `xdotool`, `xvfb-run`, `pyautogui`, `scrot`, `import`, and `dotnet test` are installed.
+- **Unit & Luau Datamodel Tests:** Run `dotnet test /home/tony/Dev/Go.Script.Build/GoScriptBuild.Tests/GoScriptBuild.Tests.csproj -c ExportRelease` to verify Luau scripting, signals, datamodel services, and networking.
+- **Automated Live Movement & Feature Smoke Test:** When verifying movement, animations, tools, or chat features in `GoScriptBuildCreator`:
+  1. Launch `GoScriptBuildCreator --rendering-driver opengl3 > /home/tony/Dev/Go.Script.Build/LAST_RUNTIME_LOG.txt 2>&1 &` (`APP_PID=$!`).
+  2. Focus the window via `wmctrl -a "GoScriptBuild"` / `xdotool`, trigger Playtest, and send timed key sequences (`W` walk, `Shift+W` sprint, `Space` jump, `1` equip tool, `/` + test chat message + `Return`) while logging `[GSB Anim]` state transitions to `LAST_RUNTIME_LOG.txt`.
+  3. Capture `LAST_WINDOW_CAPTURE.png`, verify zero exceptions and expected animation transitions in `LAST_RUNTIME_LOG.txt`, and kill `$APP_PID` (`killall -9 GoScriptBuildCreator`) when finished.
+
+## Full-Stack Networking, Server, & Multiplayer Testing
+- `nc` (`netcat-openbsd`), `socat`, `ss` (`iproute2`), `dig` (`dnsutils`), `nmap`, `curl`, `node`/`npm`, `gh`, and `dotnet test` are installed.
+- **1. Local Directory Server (`./local-server`):**
+  - Run unit tests with `npm test --prefix /home/tony/Dev/Go.Script.Build/local-server`.
+  - To live-test endpoints, start `node /home/tony/Dev/Go.Script.Build/local-server/index.js > /home/tony/Dev/Go.Script.Build/LAST_SERVER_LOG.txt 2>&1 &` (`SRV_PID=$!`), probe HTTP routes with `curl -sf http://127.0.0.1:<port>/...`, verify listening sockets with `ss -tulnp`, and kill `$SRV_PID` when finished.
+- **2. C# Networking & LAN Discovery Unit Tests:**
+  - Run `dotnet test /home/tony/Dev/Go.Script.Build/GoScriptBuild.Tests/GoScriptBuild.Tests.csproj -c ExportRelease` to verify `LanServerDiscoveryTest`, `PTSignalTest`, and datamodel replication.
+- **3. Live Multi-Instance Host + Client Loopback Test:**
+  - To test multiplayer replication, RPCs, voice/chat sync, or EOS/LAN joins without external servers:
+    1. Launch a headless host/server instance redirecting output to `/home/tony/Dev/Go.Script.Build/LAST_SERVER_LOG.txt` (`HOST_PID=$!`) and verify its UDP/TCP port binds via `ss -tulnp` or `nc -zuv 127.0.0.1 <port>`.
+    2. Launch a client/Creator join instance connecting to `127.0.0.1` redirecting output to `/home/tony/Dev/Go.Script.Build/LAST_CLIENT_LOG.txt` (`CLIENT_PID=$!`).
+    3. Inspect both `LAST_SERVER_LOG.txt` and `LAST_CLIENT_LOG.txt` via `rg -i "error|exception|rpc|disconnect|timeout|connected"` to confirm clean handshake and zero RPC errors.
+    4. Always kill both `$CLIENT_PID` and `$HOST_PID` (`killall -9 GoScriptBuildCreator node 2>/dev/null || true`) before finishing so zero background processes linger.
+
+## Strict `/tmp` & Disk Space Rules
+- `/tmp` is a small RAM-backed `tmpfs` on this system: NEVER copy repositories, export `.pck` files, or stage builds inside `/tmp`!
+- Use a folder on the real disk (e.g., `/home/tony/Dev/.gsb_stage`—deleted immediately after pushing) for any temporary staging.
+- NEVER export or publish into `/home/tony/Dev/Go.Script.Build/GoScriptBuild/builds/`—ONLY use `/home/tony/Dev/Go.Script.Build/builds/linux/`.
+
+# Free-Tier Speed & Offloading Rules
+- Batch Shell Commands: Combine related file checks, installs, and builds into a single `execute_command` call.
+- Local CLI Over LLM Loops: Use `rg`, `fdfind`, `sed`, or short `bun -e` / `python3 -c` commands for searching and find-and-replace instead of reading whole files into context.
+- Keep Output Short: Pipe long logs through `| tail -n 30` and never read lockfiles, `dist/`, or `node_modules/`.
+
+# Credit & Token Preservation Rules
+- Minimal Diffs & Concise Replies: Apply targeted edits instead of rewriting whole files unnecessarily, and keep explanations brief (1-3 bullet points) to save output tokens.
+- Verify Before Finishing: Run a single build/typecheck command (`bun run build` or `dotnet build`) before finishing so bugs are caught in one pass.
+
+# Kilo Pass Credit-Preservation Protocol
+- Surgical Context: Never read lockfiles, `node_modules/`, `dist/`, or binaries. Use `rg` and targeted line reads instead of full-file reads.
+- Minimal Diffs: Prefer small, targeted edits (`apply_diff`) over rewriting entire files.
+- Batch & Truncate: Combine related shell commands into one `execute_command` and truncate noisy outputs (`| tail -n 35`).
+- Model-Switch Handoff: When complex logic is complete and only builds, git pushes, or simple cleanup remain, tell the user to switch to `kilo-auto/free` before running them.
+- Ultra-Concise Replies: Keep responses to 1-3 short bullet points to minimize output tokens.
+
+# Auto-Efficient & Frontier Escalation Rule
+- Stop & Escalate on Hard Blockers: If a complex C# Godot networking, Luau sandbox, or D1 transaction bug fails twice under `kilo-auto/efficient`, stop retrying immediately and tell the user to switch the model dropdown to `kilo-auto/frontier` (or `Debug` mode) before continuing.
+
+# Structure & Path Maps (CHECK FIRST)
+- Before running ANY build/deploy/path-dependent command, read `STRUCTURE_MAP.md` and `PATH_RENAME_MAP.md` at the repo root.
+- After any change that moves/renames files, adds a build flag, or changes the site<->engine contract, update both maps and append to DEV_CHANGELOG.md, then refresh LAST_BUILD_LOG.txt / LAST_GIT_DIFF.txt / LAST_RUNTIME_LOG.txt / PROJECT_TREE.txt.
+- Build one app at a time under `timeout -k 5 150s`; each app exports to its own folder `builds/linux/<App>/` (override of the old Creator-only rule, user-approved 2026-12-10 for Linux Creator/Client/Server).

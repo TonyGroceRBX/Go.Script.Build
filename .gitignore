@@ -1,0 +1,31 @@
+# Build / cache
+.godot/
+builds/
+bin/
+obj/
+*.user
+*.suo
+*.DotSettings.user
+*.uid
+
+# Release artifacts (attached to GitHub Releases, not committed)
+release/
+release installer/
+
+# Nested external repos (separate projects, not part of this source)
+website/
+docs-local/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vs/
+.idea/
+.vscode/
+*.swp
+
+# AI tool config (not part of the project)
+.kilo/
+
+# EOSG credentials (paste your Epic Developer Portal keys here)
+eos_config.cfg

@@ -1,0 +1,30 @@
+{
+  "template": "gsb_pants_template",
+  "description": "1024x1024 UV template for Pants (Torso hip/waistband + LeftLeg + RightLeg nets). Apply as clothing texture overlay; transparent areas preserve base skin/limb color.",
+  "image_size": [1024, 1024],
+  "surfaces": ["Surface_2 (Pants/Torso hip)", "Surface_3 (Torso)", "Surface_5 (LeftLeg)", "Surface_8 (RightLeg)"],
+  "guides": {
+    "hip_bend": {
+      "color": "red",
+      "style": "dashed",
+      "description": "Horizontal bend guide across torso hip/waistband at leg connection"
+    },
+    "knee_crease": {
+      "color": "gold",
+      "style": "dashed",
+      "description": "Bend guide at knee crease on LeftLeg and RightLeg pants"
+    },
+    "ankle_cuff": {
+      "color": "green",
+      "style": "solid",
+      "description": "Cuff guide at ankle end of LeftLeg and RightLeg pants"
+    },
+    "bevel_margin": {
+      "color": "gray",
+      "style": "dotted",
+      "description": "10% bevel margin around all UV net edges to prevent texture bleeding"
+    }
+  },
+  "zero_forced_clothing": true,
+  "notes": "Character spawns with clean default colors. Pants template is only applied when a Pants PNG is assigned in Creator/Appearance."
+}

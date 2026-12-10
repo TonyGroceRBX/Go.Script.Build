@@ -1,0 +1,6 @@
+<svg width="64" height="64" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+  <!-- Pants icon: two-legged trousers silhouette -->
+  <path d="M18 14 Q18 10 22 10 H42 Q46 10 46 14 V50 Q46 54 42 54 H22 Q18 54 18 50 Z" fill="#e67e22"/>
+  <path d="M26 32 L26 50" stroke="#d35400" stroke-width="3" fill="none"/>
+  <path d="M38 32 L38 50" stroke="#d35400" stroke-width="3" fill="none"/>
+</svg>
