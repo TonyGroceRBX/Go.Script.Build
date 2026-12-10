@@ -13,7 +13,8 @@ namespace GoScriptBuild.Client.WebAPI;
 public static class GoScriptBuildServerAPI
 {
 	internal static string AuthToken = "";
-	internal static IServerInterface? ServerInterface { get; set; }
+	// Defaults to the website-backed implementation so dedicated servers can validate site tokens out of the box.
+	internal static IServerInterface? ServerInterface { get; set; } = new GSBSiteServerInterface();
 
 	public static void SetAuthToken(string userToken)
 	{

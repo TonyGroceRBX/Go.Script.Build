@@ -138,6 +138,17 @@
 	<!-- Remove android temporary .cs files -->
 	<ItemGroup>
 		<Compile Remove="addons/**/*.cs" />
+		<Compile Include="addons/DeeplinkPlugin/Deeplink.cs" />
+		<Compile Include="addons/DeeplinkPlugin/model/DeeplinkURL.cs" />
+	</ItemGroup>
+
+	<!-- Creator web docks (WebAccount/WebToolbox/WebPublish) were written against engine APIs that do not exist yet.
+	     They are kept in the repo but only compiled when -p:GSB_WEB_DOCKS=TRUE. -->
+	<PropertyGroup Condition="'$(GSB_WEB_DOCKS)' == 'TRUE'">
+		<DefineConstants>$(DefineConstants);GSB_WEB_DOCKS</DefineConstants>
+	</PropertyGroup>
+	<ItemGroup Condition="'$(GSB_WEB_DOCKS)' != 'TRUE'">
+		<Compile Remove="scripts/creator/ui/docks/Web*Dock.cs" />
 	</ItemGroup>
 
 	<!-- CREATOR Constant -->

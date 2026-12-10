@@ -10,6 +10,7 @@ using GoScriptBuild.Shared;
 using GoScriptBuild.Shared.AssetLoaders;
 using GoScriptBuild.Datamodel;
 using System;
+using System.IO;
 using System.Text.Json.Serialization;
 using System.Threading.Tasks;
 using GodotMesh = Godot.Mesh;
@@ -51,10 +52,22 @@ public class GSBAssetProvider : IAssetProvider
 			_client.DefaultRequestHeaders["Authorization"] = GoScriptBuildCreatorAPI.Token;
 #endif
 
-			string url = GetAssetServeURL(item.ID, item.Type);
-			ServeResponse response = await _client.GetFromJsonAsync(url, ServeResponseGenerationContext.Default.ServeResponse);
-			buffer = await _client.GetByteArrayAsync(response.Url);
-			item.DirectURL = response.Url;
+			// Local-first: a downloaded copy on disk is used if present; the site is only contacted once per asset.
+			string cachePath = CachePathFor(item);
+			if (File.Exists(cachePath))
+			{
+				buffer = await File.ReadAllBytesAsync(cachePath);
+				item.DirectURL = "cache://" + Path.GetFileName(cachePath);
+			}
+			else
+			{
+				string url = GetAssetServeURL(item.ID, item.Type);
+				ServeResponse response = await _client.GetFromJsonAsync(url, ServeResponseGenerationContext.Default.ServeResponse);
+				buffer = await _client.GetByteArrayAsync(response.Url);
+				item.DirectURL = response.Url;
+				buffer = MaybeGunzip(buffer);
+				TryWriteCache(cachePath, buffer);
+			}
 		}
 
 		item.SizeBytes = buffer.LongLength;
@@ -67,7 +80,7 @@ public class GSBAssetProvider : IAssetProvider
 				break;
 			case ResourceType.Audio:
 				{
-					string extension = item.LocalFilePath.GetExtension().ToLowerInvariant();
+					string extension = !string.IsNullOrWhiteSpace(item.LocalFilePath) ? item.LocalFilePath.GetExtension().ToLowerInvariant() : SniffAudio(buffer);
 					item.Resource = extension switch
 					{
 						"ogg" => AudioStreamOggVorbis.LoadFromBuffer(buffer),
@@ -97,6 +110,49 @@ public class GSBAssetProvider : IAssetProvider
 		}
 
 		return result;
+	}
+
+	// ---- on-disk asset cache: user://asset_cache/<type>_<id> (clients, dedicated servers and the Creator all share the same rule) ----
+	private static string CachePathFor(CacheItem item)
+	{
+		string dir = ProjectSettings.GlobalizePath("user://asset_cache");
+		return Path.Combine(dir, $"{item.Type}_{item.ID}");
+	}
+
+	private static void TryWriteCache(string path, byte[] data)
+	{
+		try
+		{
+			Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+			string tmp = path + ".tmp";
+			File.WriteAllBytes(tmp, data);
+			File.Move(tmp, path, true);
+		}
+		catch (Exception e) { GD.PushWarning("Asset cache write failed: " + e.Message); }
+	}
+
+	/// <summary>
+	/// The site stores assets gzip-compressed and serves them with Content-Encoding: gzip. Depending on the HTTP stack the
+	/// body may arrive already decoded, still gzipped, or (behind some proxies) gzipped twice. Unwrap until the magic is gone.
+	/// </summary>
+	private static byte[] MaybeGunzip(byte[] data)
+	{
+		for (int layer = 0; layer < 3 && data.Length >= 2 && data[0] == 0x1f && data[1] == 0x8b; layer++)
+		{
+			using var input = new MemoryStream(data);
+			using var gz = new System.IO.Compression.GZipStream(input, System.IO.Compression.CompressionMode.Decompress);
+			using var output = new MemoryStream();
+			gz.CopyTo(output);
+			data = output.ToArray();
+		}
+		return data;
+	}
+
+	private static string SniffAudio(byte[] b)
+	{
+		if (b.Length >= 4 && b[0] == 'O' && b[1] == 'g' && b[2] == 'g' && b[3] == 'S') return "ogg";
+		if (b.Length >= 4 && b[0] == 'R' && b[1] == 'I' && b[2] == 'F' && b[3] == 'F') return "wav";
+		return "mp3";
 	}
 
 	public string GetAssetServeURL(uint id, ResourceType itemType)
@@ -169,7 +225,15 @@ public class GSBAssetProvider : IAssetProvider
 	private static Image DecodeImage(byte[] buffer, Vector2I? resize, string localPath = "")
 	{
 		Image image = new();
-		Error error = localPath.GetExtension().ToLowerInvariant() switch
+		string ext = localPath.GetExtension().ToLowerInvariant();
+		if (ext.Length == 0 || ext.Length > 5)
+		{
+			// Remote assets have no filename: sniff the magic bytes.
+			if (buffer.Length > 3 && buffer[0] == 0xFF && buffer[1] == 0xD8) ext = "jpg";
+			else if (buffer.Length > 11 && buffer[8] == 'W' && buffer[9] == 'E' && buffer[10] == 'B' && buffer[11] == 'P') ext = "webp";
+			else ext = "png";
+		}
+		Error error = ext switch
 		{
 			"jpg" or "jpeg" => image.LoadJpgFromBuffer(buffer),
 			"webp" => image.LoadWebpFromBuffer(buffer),

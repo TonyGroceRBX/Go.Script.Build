@@ -365,28 +365,21 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 			var surfaces = FindNodesOfType<MeshInstance3D>(AvatarGLB);
 			surfaceCount = surfaces.Count;
 
-			// Map glb surfaces to body parts by bounding box
+			// Map glb surfaces to body parts by explicit surface name (gsb_rigged_avatar.glb layout).
+			// Bounding-box guessing mis-assigned the hand surfaces (Surface_7/_10, center Y~1.4) to the
+			// Torso slot and the forearms (Surface_6/_9) to the Arm slots, so shirts/pants never reached
+			// the real torso/upper-arm/leg meshes. Surface_6/_7/_9/_10 are forearm+hand "claw" surfaces
+			// and are intentionally skin-only.
 			foreach (var m3d in surfaces)
 			{
-				var aabb = m3d.GetAabb();
-				var center = aabb.Position + aabb.Size / 2f;
-				if (center.Y < 0.8f)
+				switch (m3d.Name.ToString())
 				{
-					if (center.X < 0) LeftLegMeshInstance = m3d;
-					else RightLegMeshInstance = m3d;
-				}
-				else if (center.Y < 1.5f)
-				{
-					TorsoMeshInstance = m3d;
-				}
-				else if (center.Y < 2.1f && center.Y > 1.5f && Math.Abs(center.X) < 0.3f)
-				{
-					HeadMeshInstance = m3d;
-				}
-				else if (center.Y > 1.3f)
-				{
-					if (center.X < -0.3f) LeftArmMeshInstance = m3d;
-					else if (center.X > 0.3f) RightArmMeshInstance = m3d;
+					case "Surface_1": LeftLegMeshInstance = m3d; break;
+					case "Surface_2": RightLegMeshInstance = m3d; break;
+					case "Surface_3": TorsoMeshInstance = m3d; break;
+					case "Surface_4": HeadMeshInstance = m3d; break;
+					case "Surface_5": LeftArmMeshInstance = m3d; break;
+					case "Surface_8": RightArmMeshInstance = m3d; break;
 				}
 			}
 
@@ -1118,33 +1111,46 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 		_chatCooldown = 2.5f;
 	}
 
-	// Remap clothing UVs on Shirt/Pants surfaces to match bespoke 1024x1024 templates via MeshDataTool.
-	// Preserves 100% of ARRAY_BONES, ARRAY_WEIGHTS, vertices, and normals (only ARRAY_TEX_UV is modified).
+	// Clothing template layout (1024x1024, see docs/templates). Every body part's UVs span 0..1, so a
+	// single shared texture would paint the same image on the torso and both arms (and both legs).
+	// Each part instead samples its own panel of the template (pixel rects measured from the PNGs):
+	//   Shirt: torso (343,81)-(681,479), left arm (183,141)-(321,439), right arm (703,141)-(841,439)
+	//   Pants: waistband (343,81)-(681,279), left leg (183,301)-(321,699), right leg (703,301)-(841,699)
+	private static Rect2 Panel(float x0, float y0, float x1, float y1) =>
+		new(x0 / 1024f, y0 / 1024f, (x1 - x0) / 1024f, (y1 - y0) / 1024f);
+
+	private static readonly Dictionary<string, Rect2> _shirtPanels = new()
+	{
+		["Torso"] = Panel(343, 81, 681, 479),
+		["LeftArm"] = Panel(183, 141, 321, 439),
+		["RightArm"] = Panel(703, 141, 841, 439),
+	};
+	private static readonly Dictionary<string, Rect2> _pantsPanels = new()
+	{
+		["Waist"] = Panel(343, 81, 681, 279),
+		["LeftLeg"] = Panel(183, 301, 321, 699),
+		["RightLeg"] = Panel(703, 301, 841, 699),
+	};
+
+	// Remap is done per-material in the limb shader (uv_offset / uv_scale uniforms) instead of
+	// rewriting the shared ArrayMesh: this keeps skin bone/weight data intact, cannot compound if
+	// called twice, and never mutates a mesh resource shared by other avatars.
+	private static readonly StringName _uvOffsetParam = "uv_offset";
+	private static readonly StringName _uvScaleParam = "uv_scale";
+
+	private static void SetPanel(ShaderMaterial mat, Rect2 panel)
+	{
+		mat.SetShaderParameter(_uvOffsetParam, panel.Position);
+		mat.SetShaderParameter(_uvScaleParam, panel.Size);
+	}
+
 	private void RemapClothingUVs()
 	{
-		var shirtSurfaces = new MeshInstance3D?[] { TorsoMeshInstance, LeftArmMeshInstance, RightArmMeshInstance };
-		var pantsSurfaces = new MeshInstance3D?[] { LeftLegMeshInstance, RightLegMeshInstance };
-
-		foreach (var m3d in shirtSurfaces.Concat(pantsSurfaces))
-		{
-			if (m3d == null || m3d.Mesh == null) continue;
-			var arrayMesh = m3d.Mesh as ArrayMesh;
-			if (arrayMesh == null) continue;
-
-			var mdt = new MeshDataTool();
-			mdt.CreateFromSurface(arrayMesh, 0);
-
-			int vertexCount = mdt.GetVertexCount();
-			for (int v = 0; v < vertexCount; v++)
-			{
-				Vector2 uv = mdt.GetVertexUV(v);
-				// Remap UV to template coordinates (placeholder mapping - adjust per-mesh panel layout)
-				// Identity remap keeps existing UVs; replace with panel-specific mapping when template UVs are known.
-				mdt.SetVertexUV(v, uv);
-			}
-
-			mdt.CommitToSurface(arrayMesh);
-		}
+		SetPanel(_torsoMat, _shirtPanels["Torso"]);
+		SetPanel(_leftArmMat, _shirtPanels["LeftArm"]);
+		SetPanel(_rightArmMat, _shirtPanels["RightArm"]);
+		SetPanel(_leftLegMat, _pantsPanels["LeftLeg"]);
+		SetPanel(_rightLegMat, _pantsPanels["RightLeg"]);
 	}
 
 	// Applies warm skin material to all claw surfaces (Surface_6, Surface_7, Surface_9, Surface_10)
@@ -1167,6 +1173,14 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 		if (LeftHandClawGripper != null) LeftHandClawGripper.MaterialOverride = _clawSkinMat;
 		if (RightHandClawThumb != null) RightHandClawThumb.MaterialOverride = _clawSkinMat;
 		if (RightHandClawGripper != null) RightHandClawGripper.MaterialOverride = _clawSkinMat;
+	}
+
+	private static void BindLimbMaterial(MeshInstance3D? mi, ShaderMaterial mat)
+	{
+		if (mi == null || mi.Mesh == null) return;
+		mi.MaterialOverride = mat;
+		for (int i = 0; i < mi.Mesh.GetSurfaceCount(); i++)
+			mi.SetSurfaceOverrideMaterial(i, mat);
 	}
 
 	private void UpdateClothMaterials()
@@ -1216,46 +1230,14 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 			_rightLegMat.SetShaderParameter(_albedoTexParam, (Texture2D?)null);
 		}
 
-		// Explicitly bind torso/arm/leg materials to surface 0 so the Shirt/Pants composite
-		// renders cleanly on the body parts every time clothing changes.
-		if (TorsoMeshInstance != null && TorsoMeshInstance.Mesh != null)
-		{
-			TorsoMeshInstance.MaterialOverride = _torsoMat;
-			TorsoMeshInstance.SetSurfaceOverrideMaterial(0, _torsoMat);
-			// Torso shirt surface (Surface_3) explicitly receives torso material
-			if (TorsoMeshInstance.Mesh.GetSurfaceCount() > 3)
-				TorsoMeshInstance.SetSurfaceOverrideMaterial(3, _torsoMat);
-		}
-		if (LeftArmMeshInstance != null && LeftArmMeshInstance.Mesh != null)
-		{
-			LeftArmMeshInstance.MaterialOverride = _leftArmMat;
-			LeftArmMeshInstance.SetSurfaceOverrideMaterial(0, _leftArmMat);
-			// Left arm shirt surface (Surface_5) explicitly receives arm material
-			if (LeftArmMeshInstance.Mesh.GetSurfaceCount() > 5)
-				LeftArmMeshInstance.SetSurfaceOverrideMaterial(5, _leftArmMat);
-		}
-		if (RightArmMeshInstance != null && RightArmMeshInstance.Mesh != null)
-		{
-			RightArmMeshInstance.MaterialOverride = _rightArmMat;
-			RightArmMeshInstance.SetSurfaceOverrideMaterial(0, _rightArmMat);
-			// Right arm shirt surface (Surface_8) explicitly receives arm material
-			if (RightArmMeshInstance.Mesh.GetSurfaceCount() > 8)
-				RightArmMeshInstance.SetSurfaceOverrideMaterial(8, _rightArmMat);
-		}
-		if (LeftLegMeshInstance != null && LeftLegMeshInstance.Mesh != null)
-		{
-			LeftLegMeshInstance.MaterialOverride = _leftLegMat;
-			LeftLegMeshInstance.SetSurfaceOverrideMaterial(0, _leftLegMat);
-			if (LeftLegMeshInstance.Mesh.GetSurfaceCount() > 1)
-				LeftLegMeshInstance.SetSurfaceOverrideMaterial(1, _leftLegMat);
-		}
-		if (RightLegMeshInstance != null && RightLegMeshInstance.Mesh != null)
-		{
-			RightLegMeshInstance.MaterialOverride = _rightLegMat;
-			RightLegMeshInstance.SetSurfaceOverrideMaterial(0, _rightLegMat);
-			if (RightLegMeshInstance.Mesh.GetSurfaceCount() > 2)
-				RightLegMeshInstance.SetSurfaceOverrideMaterial(2, _rightLegMat);
-		}
+		// Each GLB body part is a single-surface MeshInstance3D, so bind the limb material to
+		// surface 0 and the whole-instance override. (The old code only bound extra surfaces when
+		// GetSurfaceCount() > N, which is never true for this model.)
+		BindLimbMaterial(TorsoMeshInstance, _torsoMat);
+		BindLimbMaterial(LeftArmMeshInstance, _leftArmMat);
+		BindLimbMaterial(RightArmMeshInstance, _rightArmMat);
+		BindLimbMaterial(LeftLegMeshInstance, _leftLegMat);
+		BindLimbMaterial(RightLegMeshInstance, _rightLegMat);
 
 		// Final safety: claw surfaces never receive arm/torso/clothing textures
 		ApplyClawSkinMaterials();

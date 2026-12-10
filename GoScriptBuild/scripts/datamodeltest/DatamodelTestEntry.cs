@@ -79,7 +79,13 @@ public partial class DatamodelTestEntry : Node3D
 
 		IsTesting = true;
 
+#if CREATOR
 		await PackedFormat.PackProjectToFile(cmdargs["proj"], placeFilePath);
+#else
+		GD.PushError("DatamodelTestEntry needs a CREATOR build to pack a project (-proj).");
+		await System.Threading.Tasks.Task.CompletedTask;
+		return;
+#endif
 
 		PackedFormat.LoadPackedWorldFile(Root, placeFilePath);
 		File.Delete(placeFilePath);

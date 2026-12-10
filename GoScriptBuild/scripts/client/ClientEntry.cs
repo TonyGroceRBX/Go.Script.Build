@@ -96,6 +96,35 @@ public sealed partial class ClientEntry : Node3D
 		cmdargs.TryGetValue("network", out string? networkMode);
 		cmdargs.TryGetValue("entry", out string? pathEntry);
 		cmdargs.TryGetValue("token", out string? token);
+
+		// Handle goscriptbuild:// deeplink (join/edit)
+		cmdargs.TryGetValue("deeplink", out string? deeplinkUri);
+		uint? deeplinkPlaceId = null;
+		string? deeplinkToken = null;
+		string? deeplinkAddress = null;
+		int deeplinkPort = 24221;
+		if (!string.IsNullOrWhiteSpace(deeplinkUri))
+		{
+			var parsed = Globals.ParseDeeplink(deeplinkUri);
+			if (parsed != null)
+			{
+				deeplinkPlaceId = parsed.Value.PlaceId;
+				deeplinkToken = parsed.Value.Token;
+				if (parsed.Value.Action == "join")
+				{
+					// Join flow: the website only advertises the world; the creator runs the server. Connect straight to it.
+					token ??= deeplinkToken;
+					deeplinkAddress = parsed.Value.Address;
+					deeplinkPort = parsed.Value.Port;
+				}
+				else if (parsed.Value.Action == "edit")
+				{
+					// Edit flow: would need Creator build, ignore in Client
+					GD.Print($"Deeplink 'edit' received in Client build; opening place #{deeplinkPlaceId} in play mode");
+					token ??= deeplinkToken;
+				}
+			}
+		}
 		cmdargs.TryGetValue("debug", out string? debugAddress);
 		cmdargs.TryGetValue("debug-id", out string? debugID);
 #if ALLOW_SELFHOST
@@ -123,6 +152,12 @@ public sealed partial class ClientEntry : Node3D
 
 		connectAddress ??= "127.0.0.1";
 		portStr ??= "24221";
+		if (deeplinkAddress != null)
+		{
+			connectAddress = deeplinkAddress;
+			portStr = deeplinkPort.ToString();
+			lanJoinAddress = deeplinkAddress; // reuse the direct-connect path (no site-hosted world)
+		}
 		nPlrStr ??= "1";
 
 #if GSB_DOCKER
@@ -541,6 +576,8 @@ public sealed partial class ClientEntry : Node3D
 #if ALLOW_SELFHOST
 			else if (IsLanSession)
 			{
+				// Present the website token (if any) so the creator's server can load this player's real avatar.
+				if (!string.IsNullOrWhiteSpace(token)) GoScriptBuildAuthAPI.SetAuthToken(token);
 				networkService.CreateClient(connectAddress, port);
 			}
 			else

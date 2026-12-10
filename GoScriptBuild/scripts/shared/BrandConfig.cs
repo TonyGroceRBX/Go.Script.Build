@@ -14,7 +14,7 @@ public static class BrandConfig
 {
 	// ---- EDIT THIS ONE LINE to point at a real domain later ----
 	// Examples: "localhost:8080" (local stub), "goscriptbuild.com" (prod)
-	public const string Domain = "goscriptbuild.grocedigitalwebdesign.dev";
+	public const string Domain = "www.goscriptbuild.com";
 
 	// Scheme for the main site. Use "http" locally, "https" in production.
 	public const string Scheme = "https";
@@ -26,6 +26,7 @@ public static class BrandConfig
 	public const string UserDirName = "GoScriptBuildClient";
 
 	public static string MainEndpoint => $"{Scheme}://{Domain}/";
-	public static string ApiEndpoint => $"{Scheme}://api.{Domain}/";
+	// The site serves the engine's /v1/... compatibility routes from the same origin (no separate api. subdomain).
+	public static string ApiEndpoint => $"{Scheme}://{Domain}/";
 	public static string DocsEndpoint => "file:///home/tony/Documents/Go.Script.Build()/docs-local/docs/index.md";
 }

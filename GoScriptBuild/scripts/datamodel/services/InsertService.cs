@@ -232,6 +232,113 @@ public sealed partial class InsertService : Instance
 		return tool;
 	}
 
+	/// <summary>
+	/// Loads an asset from a local .gsb file (downloaded from website) and spawns it in the workspace.
+	/// Used by WebToolboxDock for catalog/my-creations items.
+	/// </summary>
+#if CREATOR && GSB_WEB_DOCKS
+	public async Task<Instance?> InsertAssetFromFileAsync(uint assetId, string assetType, string filePath)
+	{
+		byte[] gzipped = await File.ReadAllBytesAsync(filePath);
+		if (gzipped == null || gzipped.Length == 0) return null;
+
+		// Decompress Zstd if needed (first byte check: 0x7B = JSON, else Zstd)
+		byte[] decompressed = Globals.IsZstdCompressed(gzipped) ? GoScriptBuild.Utils.CompressionUtils.ZstdDecompress(gzipped) : gzipped;
+
+		return assetType switch
+		{
+			"model" or "mesh" => await DatamodelLoader.LoadModelBytes(Root, decompressed, Root.TemporaryContainer, $"Asset_{assetId}"),
+			"shirt" or "pants" => await InsertClothingFromBytesAsync(decompressed, assetId, assetType),
+			"hat" or "backAccessory" or "frontAccessory" or "neckAccessory" or "shoulderAccessory" or "waistAccessory" =>
+				await InsertAccessoryFromBytesAsync(decompressed, assetId, assetType),
+			"face" => await InsertFaceFromBytesAsync(decompressed, assetId),
+			"audio" => await InsertAudioFromBytesAsync(decompressed, assetId),
+			"gsbanim" => await InsertGsbAnimFromBytesAsync(decompressed, assetId),
+			_ => null
+		};
+	}
+
+	private async Task<Clothing?> InsertClothingFromBytesAsync(byte[] modelBytes, uint assetId, string assetType)
+	{
+		// Clothing assets are stored as Image assets (texture), but website may store as model bytes
+		// For now, treat as image asset via GSBImageAsset
+		var imageAsset = New<GSBImageAsset>();
+		imageAsset.ImageID = assetId;
+		imageAsset.ImageType = ImageTypeEnum.Asset;
+
+		var clothing = New<Clothing>();
+		clothing.Name = $"Asset_{assetId}";
+		clothing.Image = imageAsset;
+
+		// Determine ClothingType by assetType
+		if (assetType == "pants")
+			clothing.ClothingType = ClothingType.Pants;
+		else
+			clothing.ClothingType = ClothingType.Shirt;
+
+		// Add to workspace
+		clothing.Parent = Root.Workspace;
+		return clothing;
+	}
+
+	private async Task<Accessory?> InsertAccessoryFromBytesAsync(byte[] modelBytes, uint assetId, string accessoryType)
+	{
+		var meshAsset = New<GSBMeshAsset>();
+		meshAsset.AssetID = assetId;
+
+		return CreateAccessory((int)assetId, $"Asset_{assetId}", accessoryType);
+	}
+
+	private async Task<Instance?> InsertFaceFromBytesAsync(byte[] modelBytes, uint assetId)
+	{
+		// Faces are applied via GSBImageAsset to a character's FaceImage property.
+		// Create the image asset and add to workspace for easy assignment.
+		var imageAsset = New<GSBImageAsset>();
+		imageAsset.ImageID = assetId;
+		imageAsset.ImageType = ImageTypeEnum.Asset;
+
+		// Wrap in a helper node for the Creator workspace
+		var faceAsset = New<FaceAsset>();
+		faceAsset.Name = $"Face_{assetId}";
+		faceAsset.Image = imageAsset;
+		faceAsset.Parent = Root.Workspace;
+		return faceAsset;
+	}
+
+	private async Task<Sound?> InsertAudioFromBytesAsync(byte[] modelBytes, uint assetId)
+	{
+		var audioAsset = New<GSBAudioAsset>();
+		audioAsset.AudioID = assetId;
+
+		var sound = New<Sound>();
+		sound.Name = $"Audio_{assetId}";
+		sound.Audio = audioAsset;
+		sound.Parent = Root.Workspace;
+		return sound;
+	}
+
+	private async Task<Instance?> InsertGsbAnimFromBytesAsync(byte[] modelBytes, uint assetId)
+	{
+		// .gsbanim files are plain JSON, not Zstd compressed
+		string json = System.Text.Encoding.UTF8.GetString(modelBytes);
+		var animData = System.Text.Json.JsonSerializer.Deserialize(json, GoScriptBuild.Datamodel.GsbAnimFileJsonContext.Default.GsbAnimFile);
+		if (animData == null) return null;
+
+		// Import via Animator.ImportCustomAnimation
+		var animator = Root.PlayerDefaults.CharacterTemplate?.GetNodeOrNull<Animator>("Animator");
+		if (animator != null)
+		{
+			animator.ImportCustomAnimation(animData);
+		}
+		// Add as a resource node for easy access
+		var animRes = New<GsbAnimResource>();
+		animRes.Name = $"GsbAnim_{assetId}";
+		animRes.AnimData = animData;
+		animRes.Parent = Root.Workspace;
+		return animRes;
+	}
+#endif
+
 	private static async Task<APIStoreItem> GetStoreItemCachedAsync(int id)
 	{
 		if (_storeItemCache.TryGetValue(id, out var cached))

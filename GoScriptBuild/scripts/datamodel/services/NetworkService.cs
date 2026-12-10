@@ -885,6 +885,13 @@ public sealed partial class NetworkService : Instance
 				validateRes.UserID = identity.Value.UserID;
 				userData = new() { Username = identity.Value.Username, Id = identity.Value.UserID, IsStaff = false };
 			}
+			else if (Root.Entry?.IsLanSession == true && await TryValidateSiteToken(userToken) is APIValidateResponse siteIdentity)
+			{
+				// Creator-run server + a player carrying a valid GoScriptBuild.com token: use their real account so their
+				// avatar (shirt, pants, hat, face) and name load exactly as they do on the website.
+				validateRes = siteIdentity;
+				userData = await GoScriptBuildAPI.GetUserFromID(siteIdentity.UserID);
+			}
 			else if (Root.Entry?.IsLanSession == true)
 			{
 				int lanUserID = 1_000_000_000 + peerID;
@@ -1186,6 +1193,14 @@ public sealed partial class NetworkService : Instance
 	private static void OnSessionStarted()
 	{
 		GSB.Print("GoScriptBuild Network session started");
+	}
+
+	/// <summary>Returns the website identity for a token, or null if there is no token / the website rejects it (guests still join).</summary>
+	private static async Task<APIValidateResponse?> TryValidateSiteToken(string token)
+	{
+		if (string.IsNullOrWhiteSpace(token)) return null;
+		try { return await GoScriptBuildServerAPI.ValidatePlayer(token); }
+		catch (Exception ex) { GSB.PrintErr("Site token validation failed, joining as guest: " + ex.Message); return null; }
 	}
 
 	public static async Task<APIValidateResponse> AuthenticatePlayer(string token)

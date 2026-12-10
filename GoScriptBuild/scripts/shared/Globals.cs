@@ -19,6 +19,7 @@ using System.Runtime.InteropServices;
 using System.Text.Json.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Web;
 using Mesh = Godot.Mesh;
 using System.Diagnostics.CodeAnalysis;
 using System.Reflection.Metadata;
@@ -41,18 +42,14 @@ public sealed partial class Globals : Node
 	public static readonly string[] ScriptFileExtensions = ["lua", "luau"];
 	public static readonly List<System.Diagnostics.Process> _creatorChildProcesses = [];
 	public static readonly List<int> _creatorChildProcessPids = [];
-	public static void RegisterChildProcess(System.Diagnostics.Process process)
-	{
-#if CREATOR
-		_creatorChildProcesses.Add(process);
-#endif
-	}
+	public static void RegisterChildProcess(System.Diagnostics.Process process) => _creatorChildProcesses.Add(process);
 	public static void RegisterChildProcessPid(int pid)
 	{
-#if CREATOR
 		if (pid > 0) _creatorChildProcessPids.Add(pid);
-#endif
 	}
+#endif
+
+	/// <summary>Kills every child process the Creator spawned. Safe to call from any build (no-op outside the Creator).</summary>
 	public static void KillAllChildProcesses()
 	{
 #if CREATOR
@@ -76,7 +73,6 @@ public sealed partial class Globals : Node
 		_creatorChildProcessPids.Clear();
 #endif
 	}
-#endif
 
 	public static Globals Singleton { get; private set; } = null!;
 	private const string DatamodelScenesPath = "res://scenes/datamodel/";
@@ -534,9 +530,51 @@ public sealed partial class Globals : Node
 
 				result[key] = value;
 			}
+			else if (arg.StartsWith("goscriptbuild://", StringComparison.OrdinalIgnoreCase))
+			{
+				// Positional deeplink URI: goscriptbuild://join/123?token=... or goscriptbuild://edit/123?token=...
+				result["deeplink"] = arg;
+			}
 		}
 
 		return result;
+	}
+
+	/// <summary>
+	/// Parses a goscriptbuild:// deeplink URI into action (join/edit), placeId, token and the creator's server address/port.
+	/// Returns null if URI is not a valid deeplink.
+	/// </summary>
+	public static (string Action, uint PlaceId, string? Token, string? Address, int Port)? ParseDeeplink(string uri)
+	{
+		if (!uri.StartsWith("goscriptbuild://", StringComparison.OrdinalIgnoreCase)) return null;
+
+		try
+		{
+			var u = new Uri(uri);
+			string path = u.AbsolutePath.Trim('/'); // "join/1234" or "edit/1234"
+			string[] parts = path.Split('/', 2);
+			if (parts.Length != 2) return null;
+
+			string action = parts[0].ToLowerInvariant(); // "join" or "edit"
+			if (!uint.TryParse(parts[1], out uint placeId)) return null;
+
+			// Parse query string for token
+			string? token = null;
+			string? address = null;
+			int port = 24221;
+			if (!string.IsNullOrEmpty(u.Query))
+			{
+				var query = System.Web.HttpUtility.ParseQueryString(u.Query);
+				token = query["token"];
+				address = query["address"];
+				if (int.TryParse(query["port"], out int p) && p is > 0 and <= 65535) port = p;
+				// Only plain hostnames / IPs are accepted: never a path, scheme, credentials or whitespace.
+				if (address != null && !System.Text.RegularExpressions.Regex.IsMatch(address, @"^[A-Za-z0-9]([A-Za-z0-9.\-]{0,251}[A-Za-z0-9])?$")) address = null;
+			}
+
+			return (action, placeId, token, address, port);
+		}
+		catch { return null; }
 	}
 
 	public override void _Notification(int what)
@@ -847,6 +885,15 @@ public sealed partial class Globals : Node
 			CachedScenes[path] = ResourceLoader.Load<PackedScene>(path, null, ResourceLoader.CacheMode.IgnoreDeep);
 		}
 		return CachedScenes[path].Instantiate<T>();
+	}
+
+	/// <summary>
+	/// Checks if a byte array appears to be Zstd-compressed (vs plain JSON).
+	/// Delegates to ZstdCompressionUtils.IsZstdCompressed.
+	/// </summary>
+	public static bool IsZstdCompressed(byte[] data)
+	{
+		return GoScriptBuild.Utils.Compression.ZstdCompressionUtils.IsZstdCompressed(data);
 	}
 
 	[JsonSerializable(typeof(string))]
