@@ -1111,46 +1111,86 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 		_chatCooldown = 2.5f;
 	}
 
-	// Clothing template layout (1024x1024, see docs/templates). Every body part's UVs span 0..1, so a
-	// single shared texture would paint the same image on the torso and both arms (and both legs).
-	// Each part instead samples its own panel of the template (pixel rects measured from the PNGs):
-	//   Shirt: torso (343,81)-(681,479), left arm (183,141)-(321,439), right arm (703,141)-(841,439)
-	//   Pants: waistband (343,81)-(681,279), left leg (183,301)-(321,699), right leg (703,301)-(841,699)
+	// Clothing template layout (1024x1024, see docs/templates). Each body part has 6 per-direction
+	// panels (FRONT, BACK, LEFT, RIGHT, TOP, BOTTOM) so artists can paint each side independently.
+	// The limb.gdshader selects the sub-panel based on the fragment's face-normal direction.
+	// Pixel rects measured from new-branding/templates/shirt_template.png / pants_template.png.
 	private static Rect2 Panel(float x0, float y0, float x1, float y1) =>
 		new(x0 / 1024f, y0 / 1024f, (x1 - x0) / 1024f, (y1 - y0) / 1024f);
 
+	// Shirt panels: part.Direction -> Rect2 on the 1024x1024 template
 	private static readonly Dictionary<string, Rect2> _shirtPanels = new()
 	{
-		["Torso"] = Panel(343, 81, 681, 479),
-		["LeftArm"] = Panel(183, 141, 321, 439),
-		["RightArm"] = Panel(703, 141, 841, 439),
+		// Torso
+		["Torso.Front"] = Panel(24, 24, 164, 254),
+		["Torso.Top"]   = Panel(164, 24, 304, 254),
+		["Torso.Back"]  = Panel(304, 24, 444, 254),
+		["Torso.Left"]  = Panel(24, 254, 164, 484),
+		["Torso.Right"] = Panel(164, 254, 304, 484),
+		["Torso.Bottom"]= Panel(304, 254, 444, 484),
+		// Left Arm
+		["LeftArm.Front"] = Panel(456, 24, 516, 254),
+		["LeftArm.Top"]   = Panel(516, 24, 576, 254),
+		["LeftArm.Back"]  = Panel(576, 24, 636, 254),
+		["LeftArm.Left"]  = Panel(456, 254, 516, 484),
+		["LeftArm.Right"] = Panel(516, 254, 576, 484),
+		["LeftArm.Bottom"]= Panel(576, 254, 636, 484),
+		// Right Arm
+		["RightArm.Front"] = Panel(648, 24, 721, 254),
+		["RightArm.Top"]   = Panel(721, 24, 794, 254),
+		["RightArm.Back"]  = Panel(794, 24, 868, 254),
+		["RightArm.Left"]  = Panel(648, 254, 721, 484),
+		["RightArm.Right"] = Panel(721, 254, 794, 484),
+		["RightArm.Bottom"]= Panel(794, 254, 868, 484),
 	};
+	// Pants panels: part.Direction -> Rect2 on the 1024x1024 template
 	private static readonly Dictionary<string, Rect2> _pantsPanels = new()
 	{
-		["Waist"] = Panel(343, 81, 681, 279),
-		["LeftLeg"] = Panel(183, 301, 321, 699),
-		["RightLeg"] = Panel(703, 301, 841, 699),
+		// Left Leg
+		["LeftLeg.Front"] = Panel(24, 24, 124, 254),
+		["LeftLeg.Top"]   = Panel(124, 24, 224, 254),
+		["LeftLeg.Back"]  = Panel(224, 24, 324, 254),
+		["LeftLeg.Left"]  = Panel(24, 254, 124, 484),
+		["LeftLeg.Right"] = Panel(124, 254, 224, 484),
+		["LeftLeg.Bottom"]= Panel(224, 254, 324, 484),
+		// Right Leg
+		["RightLeg.Front"] = Panel(336, 24, 436, 254),
+		["RightLeg.Top"]   = Panel(436, 24, 536, 254),
+		["RightLeg.Back"]  = Panel(536, 24, 636, 254),
+		["RightLeg.Left"]  = Panel(336, 254, 436, 484),
+		["RightLeg.Right"] = Panel(436, 254, 536, 484),
+		["RightLeg.Bottom"]= Panel(536, 254, 636, 484),
 	};
 
-	// Remap is done per-material in the limb shader (uv_offset / uv_scale uniforms) instead of
-	// rewriting the shared ArrayMesh: this keeps skin bone/weight data intact, cannot compound if
-	// called twice, and never mutates a mesh resource shared by other avatars.
-	private static readonly StringName _uvOffsetParam = "uv_offset";
-	private static readonly StringName _uvScaleParam = "uv_scale";
+	// Per-direction shader uniforms (offset_x, offset_y, scale_x, scale_y)
+	private static readonly StringName _panelFront = "panel_front";
+	private static readonly StringName _panelBack  = "panel_back";
+	private static readonly StringName _panelLeft  = "panel_left";
+	private static readonly StringName _panelRight = "panel_right";
+	private static readonly StringName _panelTop   = "panel_top";
+	private static readonly StringName _panelBottom= "panel_bottom";
 
-	private static void SetPanel(ShaderMaterial mat, Rect2 panel)
+	private static void SetPartPanels(ShaderMaterial mat, string partPrefix)
 	{
-		mat.SetShaderParameter(_uvOffsetParam, panel.Position);
-		mat.SetShaderParameter(_uvScaleParam, panel.Size);
+		var dirs = new[] { "Front", "Back", "Left", "Right", "Top", "Bottom" };
+		var panels = new StringName[] { _panelFront, _panelBack, _panelLeft, _panelRight, _panelTop, _panelBottom };
+		for (int i = 0; i < dirs.Length; i++)
+		{
+			var key = $"{partPrefix}.{dirs[i]}";
+			if (_shirtPanels.TryGetValue(key, out var p) || _pantsPanels.TryGetValue(key, out p))
+			{
+				mat.SetShaderParameter(panels[i], new Vector4(p.Position.X, p.Position.Y, p.Size.X, p.Size.Y));
+			}
+		}
 	}
 
 	private void RemapClothingUVs()
 	{
-		SetPanel(_torsoMat, _shirtPanels["Torso"]);
-		SetPanel(_leftArmMat, _shirtPanels["LeftArm"]);
-		SetPanel(_rightArmMat, _shirtPanels["RightArm"]);
-		SetPanel(_leftLegMat, _pantsPanels["LeftLeg"]);
-		SetPanel(_rightLegMat, _pantsPanels["RightLeg"]);
+		SetPartPanels(_torsoMat, "Torso");
+		SetPartPanels(_leftArmMat, "LeftArm");
+		SetPartPanels(_rightArmMat, "RightArm");
+		SetPartPanels(_leftLegMat, "LeftLeg");
+		SetPartPanels(_rightLegMat, "RightLeg");
 	}
 
 	// Applies warm skin material to all claw surfaces (Surface_6, Surface_7, Surface_9, Surface_10)
