@@ -1,5 +1,5 @@
-# Kilo coding rules — GoScriptBuild Creator-only build scope
-# NEVER build CLIENT, SERVER, or installers. Only build GoScriptBuildCreator.
+# Kilo coding rules — GoScriptBuild Linux build scope
+# Build targets: CREATOR, CLIENT, SERVER (all Linux, one app per builds/linux/<App>/). Installers forbidden.
 
 # ============================================================================
 # 1. ENVIRONMENT & PATHS (verified against actual system layout)
@@ -17,16 +17,12 @@ CREATOR_PCK=$BUILD_DIR/GoScriptBuildCreator.pck
 CREATOR_EXE=$BUILD_DIR/GoScriptBuildCreator
 
 # ============================================================================
-# 2. BUILD TARGET (locked to Creator-only)
+# 2. BUILD TARGET (Linux: CREATOR, CLIENT, SERVER — one app per builds/linux/<App>/)
 # ============================================================================
-PT_BUILD_TARGET=CREATOR
-GODOT_EXPORT_PRESET="Creator Linux"
-DOTNET_CONFIGURATION=ExportRelease
-DOTNET_RUNTIME_IDENTIFIER=linux-x64
-CREATOR_BUILD_DIR=builds/linux
-
-# Forbidden targets — must never be built
-FORBIDDEN_TARGETS=(CLIENT SERVER INSTALLER)
+# PT_BUILD_TARGET is set per-app via .gsb_build_one.sh (<CREATOR|CLIENT|SERVER>).
+# DOTNET_CONFIGURATION=ExportRelease, DOTNET_RUNTIME_IDENTIFIER=linux-x64.
+# Installers are forbidden; Windows/macOS not yet built.
+FORBIDDEN_TARGETS=(INSTALLER)
 
 # Validation message
 BUILD_SCOPE_MESSAGE="Building GoScriptBuild Creator ONLY (PT_BUILD_TARGET=CREATOR). CLIENT, SERVER, and installers are forbidden by .kilocoderules."
