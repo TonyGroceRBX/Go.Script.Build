@@ -2,13 +2,48 @@ shader_type spatial;
 render_mode blend_mix, depth_prepass_alpha, cull_disabled, diffuse_burley, specular_schlick_ggx;
 
 uniform vec4 albedo : source_color = vec4(1.0);
-uniform sampler2D albedo_texture : source_color, filter_linear_mipmap, hint_default_transparent;
+uniform sampler2D albedo_texture : source_color, filter_linear_mipmap, hint_default_transparent, repeat_disable;
 
-uniform vec2 uv_offset = vec2(0.0);
-uniform vec2 uv_scale = vec2(1.0);
+// Per-direction panel of the shared 1024x1024 clothing template (offset_x, offset_y, scale_x, scale_y).
+// Kept consistent with limb.gdshader so alpha limbs render clothing on the same panels.
+uniform vec4 panel_front = vec4(0.0, 0.0, 1.0, 1.0);
+uniform vec4 panel_back  = vec4(0.0, 0.0, 1.0, 1.0);
+uniform vec4 panel_left  = vec4(0.0, 0.0, 1.0, 1.0);
+uniform vec4 panel_right = vec4(0.0, 0.0, 1.0, 1.0);
+uniform vec4 panel_top   = vec4(0.0, 0.0, 1.0, 1.0);
+uniform vec4 panel_bottom= vec4(0.0, 0.0, 1.0, 1.0);
+
+// Half-texel inset (1024px template) so mip/bilinear sampling never bleeds into
+// an adjacent panel at panel boundaries.
+const float PANEL_INSET = 0.0005;
+
+// Model-space normal passed from vertex shader. Using view-space NORMAL in fragment caused
+// panel selection to rotate with the camera (flicker + UV misalignment).
+varying vec3 local_normal;
+
+void vertex() {
+	local_normal = NORMAL;
+}
+
+// Select a panel from the dominant axis of the model-space normal. A small epsilon deadzone
+// keeps panel selection stable at dominant-axis boundaries (grazing normals on curved surfaces)
+vec4 select_panel(vec3 n) {
+	n = normalize(n);
+	vec3 an = abs(n);
+	if (an.z > an.x + PANEL_INSET && an.z > an.y + PANEL_INSET) {
+		return n.z > 0.0 ? panel_front : panel_back;
+	} else if (an.x > an.y + PANEL_INSET) {
+		return n.x > 0.0 ? panel_right : panel_left;
+	} else {
+		return n.y > 0.0 ? panel_top : panel_bottom;
+	}
+}
 
 void fragment() {
-	vec4 sample = texture(albedo_texture, uv_offset + UV * uv_scale);
+	vec4 panel = select_panel(local_normal);
+	vec2 panelUV = UV * panel.zw + panel.xy;
+	panelUV = clamp(panelUV, panel.xy + PANEL_INSET, panel.xy + panel.zw - PANEL_INSET);
+	vec4 sample = texture(albedo_texture, panelUV);
 	ALBEDO = mix(albedo.rgb, sample.rgb, sample.a);
 	ALPHA = albedo.a;
 }

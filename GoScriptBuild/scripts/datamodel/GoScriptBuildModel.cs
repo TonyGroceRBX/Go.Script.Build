@@ -623,8 +623,12 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 		// surfaces 1+ are claws. SetSurfaceOverrideMaterial takes precedence over MaterialOverride.
 		ApplyClawSkinMaterials();
 
-		// Remap clothing UVs on Shirt/Pants surfaces to match bespoke 1024x1024 templates via MeshDataTool.
-		// Preserves 100% of ARRAY_BONES, ARRAY_WEIGHTS, vertices, and normals (only ARRAY_TEX_UV is modified).
+		// Harden skinned-mesh culling so animated limb parts don't pop/disappear at camera angles.
+		HardenedAvatarMeshes();
+
+		// Remap clothing UVs on Shirt/Pants surfaces. Sets per-direction panel uniforms (offset/scale)
+		// on each limb's material so the shader samples the correct sub-panel of the 1024x1024 template.
+		// Does NOT rewrite mesh UV arrays; relies on the GLB's per-limb UV convention matching the panel rects.
 		RemapClothingUVs();
 
 		AnimTree = GDNode.GetNode<AnimationTree>("AnimationTree");
@@ -1193,6 +1197,30 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 		SetPartPanels(_rightLegMat, "RightLeg");
 	}
 
+	// Sets ExtraCullMargin on all avatar limb/head meshes so skinned/animated surfaces don't
+	// get culled (and disappear) when the camera is at certain angles. Called after GLB mesh
+	// binding and after any runtime mesh creation (head/neck/claw fallback meshes).
+	private void HardenedAvatarMeshes()
+	{
+		float margin = 1.0f;
+		void SetMargin(MeshInstance3D? mi)
+		{
+			if (mi != null && mi.Mesh != null)
+				mi.ExtraCullMargin = margin;
+		}
+		SetMargin(HeadMeshInstance);
+		SetMargin(TorsoMeshInstance);
+		SetMargin(LeftArmMeshInstance);
+		SetMargin(RightArmMeshInstance);
+		SetMargin(LeftLegMeshInstance);
+		SetMargin(RightLegMeshInstance);
+		if (AvatarGLB != null)
+		{
+			foreach (MeshInstance3D mi in AvatarGLB.FindChildren("*", "MeshInstance3D", true, false))
+				SetMargin(mi);
+		}
+	}
+
 	// Applies warm skin material to all claw surfaces (Surface_6, Surface_7, Surface_9, Surface_10)
 	// across every MeshInstance3D inside AvatarGLB, so Pants/Shirt never touch them.
 	// Called at end of Init(), UpdateClothMaterials(), ApplyBodyPart(), and ClearAppearance().
@@ -1279,6 +1307,9 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 		BindLimbMaterial(LeftLegMeshInstance, _leftLegMat);
 		BindLimbMaterial(RightLegMeshInstance, _rightLegMat);
 
+		// Re-harden culling in case materials were rebound above.
+		HardenedAvatarMeshes();
+
 		// Final safety: claw surfaces never receive arm/torso/clothing textures
 		ApplyClawSkinMaterials();
 	}
@@ -1305,6 +1336,9 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 				result.BlendRect(image, _clothingRect, Vector2I.Zero);
 			}
 		}
+		// Generate mipmaps so filter_linear_mipmap sampling (set in the shader) uses
+		// the correct mip level instead of aliasing/bleeding between atlas panels.
+		result.GenerateMipmaps();
 		return ImageTexture.CreateFromImage(result);
 	}
 
@@ -1643,7 +1677,10 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 
 	private static void MatSetAlbedo(ShaderMaterial mat, Color albedo)
 	{
-		mat.Shader = (albedo.A == 1) ? _limbShader : _transparentLimbShader;
+		// Always use _limbShader (which now supports alpha via ALPHA = albedo.a).
+		// Never swap to _transparentLimbShader: that would discard the panel_* uniforms
+		// set by RemapClothingUVs()/SetPartPanels(), causing clothing UV misalignment.
+		mat.Shader = _limbShader;
 		mat.SetShaderParameter(_albedoParam, albedo);
 	}
 
