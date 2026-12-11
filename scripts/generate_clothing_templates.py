@@ -15,7 +15,13 @@ into a 3x2 grid of direction sub-panels:
 
 This lets artists paint each side of each body part independently.
 The engine limb.gdshader samples the correct sub-panel based on the
-fragment's face normal direction.
+fragment's face-normal direction.
+
+NOTE: The pixel rects actually used by the engine shader are defined in
+GoScriptBuildModel.cs (_shirtPanels / _pantsPanels) and mirrored in the
+web preview (CharacterPreview.tsx). Those rects are the source of truth
+for engine panel mapping; this script generates a general labelled layout
+for artist reference.
 """
 
 import os

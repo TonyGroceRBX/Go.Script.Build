@@ -163,3 +163,11 @@ Before declaring ANY task complete, you MUST execute this self-inspection cycle 
 - Before running ANY build/deploy/path-dependent command, read `STRUCTURE_MAP.md` and `PATH_RENAME_MAP.md` at the repo root.
 - After any change that moves/renames files, adds a build flag, or changes the site<->engine contract, update both maps and append to DEV_CHANGELOG.md, then refresh LAST_BUILD_LOG.txt / LAST_GIT_DIFF.txt / LAST_RUNTIME_LOG.txt / PROJECT_TREE.txt.
 - Build one app at a time under `timeout -k 5 150s`; each app exports to its own folder `builds/linux/<App>/` (override of the old Creator-only rule, user-approved 2026-12-10 for Linux Creator/Client/Server).
+
+## Agent Handoff Files (file-based coordination, no copy/paste needed)
+- Before starting a new task, check for `/tmp/opencode/KILO_HANDOFF.md`. If it exists, read it fully and treat it as the active task prompt.
+- Write progress to `/tmp/opencode/KILO_STATUS.md` (create/update). Include: status, timestamp, files changed, commands run, verification results, blockers, next step.
+- If blocked or a decision is needed, write the blocker clearly in `KILO_STATUS.md` and stop; do not guess destructive actions.
+- Keep using one heavy process at a time (no parallel dotnet/godot/npm builds/dev servers). Stop background processes after verification.
+- When clothing/templates/UV mapping changes, update both repos + docs/templates/previews in the same pass (game-changing rule).
+- Installed tools available: `gltf-transform` 4.5.1 (`gltf-transform inspect ...`), Blender 5.0.1, Python 3 + Pillow/numpy, venv `~/.venvs/gltf/bin/python` (pygltflib). Prefer `sha256sum` for template sync checks.

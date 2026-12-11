@@ -1173,6 +1173,10 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 	private static readonly StringName _panelRight = "panel_right";
 	private static readonly StringName _panelTop   = "panel_top";
 	private static readonly StringName _panelBottom= "panel_bottom";
+	// When true, shader samples albedo_texture at mesh UV directly (baked UV-space clothing).
+	// When false, uses legacy per-direction panel remap. Default false for backward compat.
+	private static bool _useUVClothing = false;
+	private static readonly StringName _useUVClothingParam = "use_uv_clothing";
 
 	private static void SetPartPanels(ShaderMaterial mat, string partPrefix)
 	{
@@ -1186,6 +1190,7 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 				mat.SetShaderParameter(panels[i], new Vector4(p.Position.X, p.Position.Y, p.Size.X, p.Size.Y));
 			}
 		}
+		mat.SetShaderParameter(_useUVClothingParam, _useUVClothing);
 	}
 
 	private void RemapClothingUVs()

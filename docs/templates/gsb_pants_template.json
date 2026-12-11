@@ -1,8 +1,8 @@
 {
   "template": "gsb_pants_template",
-  "description": "1024x1024 UV template for Pants (Torso hip/waistband + LeftLeg + RightLeg nets). Apply as clothing texture overlay; transparent areas preserve base skin/limb color.",
+  "description": "1024x1024 UV template for Pants (LeftLeg + RightLeg nets). Apply as clothing texture overlay; transparent areas preserve base skin/limb color. Pants clothe legs only — never torso/hip.",
   "image_size": [1024, 1024],
-  "surfaces": ["Surface_2 (Pants/Torso hip)", "Surface_3 (Torso)", "Surface_5 (LeftLeg)", "Surface_8 (RightLeg)"],
+  "surfaces": ["Surface_1 (LeftLeg)", "Surface_2 (RightLeg)"],
   "guides": {
     "hip_bend": {
       "color": "red",

@@ -4,9 +4,13 @@ render_mode cull_disabled, diffuse_burley, specular_schlick_ggx, blend_mix, dept
 uniform vec4 albedo : source_color = vec4(1.0);
 uniform sampler2D albedo_texture : source_color, filter_linear_mipmap, hint_default_transparent, repeat_disable;
 
+// When true, sample albedo_texture directly at mesh UV (baked UV-space clothing texture).
+// When false, use per-direction panel remap (legacy 1024x1024 panel template workflow).
+uniform bool use_uv_clothing = false;
+
 // Per-direction panel of the shared 1024x1024 clothing template (offset_x, offset_y, scale_x, scale_y).
 // Each body part samples the sub-panel matching its fragment's face-normal direction so artists can
-// paint front/back/left/right/top/bottom independently.
+// paint front/back/left/right/top/bottom independently. Only used when use_uv_clothing = false.
 uniform vec4 panel_front = vec4(0.0, 0.0, 1.0, 1.0);
 uniform vec4 panel_back  = vec4(0.0, 0.0, 1.0, 1.0);
 uniform vec4 panel_left  = vec4(0.0, 0.0, 1.0, 1.0);
@@ -44,12 +48,19 @@ vec4 select_panel(vec3 n) {
 }
 
 void fragment() {
-	vec4 panel = select_panel(local_normal);
-	// Clamp the mapped UV inside the panel by a half-texel inset so filtering can't
-	// sample the neighboring panel at edges.
-	vec2 panelUV = UV * panel.zw + panel.xy;
-	panelUV = clamp(panelUV, panel.xy + PANEL_INSET, panel.xy + panel.zw - PANEL_INSET);
-	vec4 sample = texture(albedo_texture, panelUV);
+	vec4 sample;
+	if (use_uv_clothing) {
+		// Baked UV-space clothing texture: sample directly at mesh UV.
+		sample = texture(albedo_texture, UV);
+	} else {
+		// Legacy panel-template workflow: select panel by face normal, then remap UV.
+		vec4 panel = select_panel(local_normal);
+		// Clamp the mapped UV inside the panel by a half-texel inset so filtering can't
+		// sample the neighboring panel at edges.
+		vec2 panelUV = UV * panel.zw + panel.xy;
+		panelUV = clamp(panelUV, panel.xy + PANEL_INSET, panel.xy + panel.zw - PANEL_INSET);
+		sample = texture(albedo_texture, panelUV);
+	}
 	ALBEDO = mix(albedo.rgb, sample.rgb, sample.a);
 	ALPHA = albedo.a;
 }

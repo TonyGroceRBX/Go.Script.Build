@@ -2,7 +2,7 @@
   "template": "gsb_shirt_template",
   "description": "1024x1024 UV template for Shirt (Torso + LeftArm + RightArm nets). Apply as clothing texture overlay; transparent areas preserve base skin/limb color.",
   "image_size": [1024, 1024],
-  "surfaces": ["Surface_1 (Torso)", "Surface_5 (LeftArm)", "Surface_8 (RightArm)"],
+  "surfaces": ["Surface_3 (Torso)", "Surface_5 (LeftArm)", "Surface_8 (RightArm)"],
   "guides": {
     "spine2_chest_bend": {
       "color": "red",
