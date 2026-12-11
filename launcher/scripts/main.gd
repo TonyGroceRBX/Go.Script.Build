@@ -1,11 +1,12 @@
 extends Control
 
-const CREATOR_PATH := ProjectSettings.globalize_path("res://../builds/GoScriptBuildCreator")
+var CREATOR_PATH: String = ""
 
 @onready var status: Label = $VBox/Status
 @onready var server_list: ItemList = $VBox/ServerList
 
 func _ready():
+    CREATOR_PATH = ProjectSettings.globalize_path("res://../builds/GoScriptBuildCreator")
     $VBox/Create.pressed.connect(_on_create)
     $VBox/Refresh.pressed.connect(_on_refresh)
     server_list.item_activated.connect(_on_join)
