@@ -73,7 +73,7 @@ data_dir()   { echo "data_GoScriptBuild_${1}_x86_64"; }   # linuxbsd -> linux
 build_linux() {
   local app="$1"
   local src="$(platform_dir linux)/$app"
-  local exe="$(exe_name $app)"
+  local exe="$(exe_name $app).exe"
   local pck="$(pck_name $app)"
 
   [ -d "$src" ] || { echo "[linux/$app] skip: $src not found"; return 0; }
@@ -137,7 +137,7 @@ DESKTOP
 build_windows() {
   local app="$1"
   local src="$(platform_dir windows)/$app"
-  local exe="$(exe_name $app)"
+  local exe="$(exe_name $app).exe"
 
   [ -d "$src" ] || { echo "[windows/$app] skip: $src not found"; return 0; }
   [ -f "$src/$exe" ] || { echo "[windows/$app] skip: $exe not found"; return 0; }
@@ -168,7 +168,7 @@ build_windows() {
 
 build_windows_zip() {
   local app="$1" src="$2"
-  local exe="$(exe_name $app)"
+  local exe="$(exe_name $app).exe"
   local out="$RELEASES_DIR/GSB-${app}-windows-x64.zip"
   rm -f "$out"
   ( cd "$src" && zip -r "$out" "$exe" "$exe.pck" "$(ls -d data_* 2>/dev/null | head -1)" >/dev/null 2>&1 )
@@ -182,7 +182,7 @@ build_windows_zip() {
 build_macos() {
   local app="$1"
   local src="$(platform_dir macos)/$app"
-  local exe="$(exe_name $app)"
+  local exe="$(exe_name $app).exe"
 
   [ -d "$src" ] || { echo "[macos/$app] skip: $src not found"; return 0; }
   [ -f "$src/$exe" ] || { echo "[macos/$app] skip: $exe not found"; return 0; }
