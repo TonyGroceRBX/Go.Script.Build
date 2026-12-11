@@ -135,6 +135,9 @@ public sealed partial class NetworkService : Instance
 	public bool IsProd = false;
 	public NetworkModeEnum NetworkMode { get; set; } = NetworkModeEnum.Client;
 
+	/// <summary>Place/world ID this server is hosting (set when server starts via SendServerListen). Null for LAN-only servers.</summary>
+	public int? PlaceId { get; private set; }
+
 	private ulong placeReplicationStartTime = 0;
 	private readonly Dictionary<string, List<NetReplicateData>> _pendingReplications = [];
 	private Godot.Timer _heartbeatTimer = null!;
@@ -425,6 +428,8 @@ public sealed partial class NetworkService : Instance
 		InitNodes();
 		Root.ListenToNetworkService();
 
+		if (Root != null && Root.WorldID > 0) PlaceId = Root.WorldID;
+
 		if (Globals.IsInGDEditor)
 		{
 			GD.PushWarning("Server");
@@ -505,44 +510,68 @@ public sealed partial class NetworkService : Instance
 		OnSessionStarted();
 	}
 
-	private async void ServerSendHeartbeat()
-	{
-		if (IsShuttingDown) return;
-		_heartbeatCount++;
-
-		try
+		private async void ServerSendHeartbeat()
 		{
-			APIHeartbeatResponse res = await GoScriptBuildServerAPI.SendHeartbeat(Root.Players.GetPlayerIDArray());
-			if (IsShuttingDown || IsDeleted) return;
+			if (IsShuttingDown) return;
+			_heartbeatCount++;
 
-			foreach (int r in res.Remove ?? [])
+			try
 			{
-				Player? player = Root.Players.GetPlayerByID(r);
-				if (player != null)
+				APIHeartbeatResponse res = await GoScriptBuildServerAPI.SendHeartbeat(Root.Players.GetPlayerIDArray());
+				if (IsShuttingDown || IsDeleted) return;
+
+				foreach (int r in res.Remove ?? [])
 				{
-					DisconnectPeer(player.PeerID, TerminationMessage, DisconnectionCodeEnum.UserTerminated);
+					Player? player = Root.Players.GetPlayerByID(r);
+					if (player != null)
+					{
+						DisconnectPeer(player.PeerID, TerminationMessage, DisconnectionCodeEnum.UserTerminated);
+					}
+				}
+
+				// Also heartbeat to the website places endpoint so the place shows as live/offline
+				if (PlaceId.HasValue && PlaceId.Value > 0)
+				{
+					try
+					{
+						var playerIds = Root.Players.GetPlayerIDArray();
+						await GoScriptBuildAPI.SendPlaceHeartbeat(PlaceId.Value, new APIPlaceHeartbeatRequest
+						{
+							ActivePlayers = playerIds.Length,
+							MaxPlayers = MaxPlayers,
+							ServerName = ServerName,
+							MapName = ServerName,
+							GameMode = ServerGenre,
+							ServerVersion = Globals.AppVersion,
+							PlayersPeak = Math.Max(0, (int)_heartbeatCount),
+							StartedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+						});
+					}
+					catch (Exception placeHbEx)
+					{
+						GSB.PrintErr("Place heartbeat failure: ", placeHbEx);
+					}
 				}
 			}
-		}
-		catch (Exception ex)
-		{
-			GSB.PrintErr("Server heartbeat failure: ", ex);
-		}
-		finally
-		{
-			if (!IsShuttingDown && GodotObject.IsInstanceValid(_heartbeatTimer))
+			catch (Exception ex)
 			{
-				_heartbeatTimer.Start(HeartbeatIntervalSec);
+				GSB.PrintErr("Server heartbeat failure: ", ex);
+			}
+			finally
+			{
+				if (!IsShuttingDown && GodotObject.IsInstanceValid(_heartbeatTimer))
+				{
+					_heartbeatTimer.Start(HeartbeatIntervalSec);
+				}
+			}
+
+			// Check for players in the server
+			if (_heartbeatCount > HeartbeatBeforeCheckPlayers && Root.Players.AbsolutePlayersCount <= 0)
+			{
+				GSB.Print("No players, shutting down");
+				ShutdownServer();
 			}
 		}
-
-		// Check for players in the server
-		if (_heartbeatCount > HeartbeatBeforeCheckPlayers && Root.Players.AbsolutePlayersCount <= 0)
-		{
-			GSB.Print("No players, shutting down");
-			ShutdownServer();
-		}
-	}
 
 	private void OnPlayerAdded(Player player)
 	{

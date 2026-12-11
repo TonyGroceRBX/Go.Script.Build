@@ -83,6 +83,118 @@ public static class GoScriptBuildAPI
 		);
 	}
 
+	public static Task<APIGuildCreateResponse> CreateGuild(APIGuildCreateRequest req)
+	{
+		return _client.PostAsJsonAsync(
+			Globals.MainEndpoint.PathJoin("/api/guilds"),
+			req,
+			APIGenerationContext.Default.APIGuildCreateRequest
+		).ContinueWith(async t =>
+		{
+			var resp = await t;
+			resp.EnsureSuccessStatusCode();
+			return await resp.Content.ReadFromJsonAsync(APIGenerationContext.Default.APIGuildCreateResponse);
+		}).Unwrap();
+	}
+
+	public static Task<APIGuildMemberActionResponse> GuildMemberAction(int guildID, APIGuildMemberActionRequest req)
+	{
+		return _client.PostAsJsonAsync(
+			Globals.MainEndpoint.PathJoin($"/api/guilds/{guildID}/members"),
+			req,
+			APIGenerationContext.Default.APIGuildMemberActionRequest
+		).ContinueWith(async t =>
+		{
+			var resp = await t;
+			resp.EnsureSuccessStatusCode();
+			return await resp.Content.ReadFromJsonAsync(APIGenerationContext.Default.APIGuildMemberActionResponse);
+		}).Unwrap();
+	}
+
+	public static Task<APIGuildRole[]?> GetGuildRoles(int guildID)
+	{
+		return _client.GetFromJsonAsync(
+			Globals.MainEndpoint.PathJoin($"/api/guilds/{guildID}/roles"),
+			APIGenerationContext.Default.APIGuildRoleArray
+		);
+	}
+
+	public static Task<APIGuildRoleResponse> CreateOrUpdateGuildRole(int guildID, APIGuildRoleRequest req)
+	{
+		return _client.PostAsJsonAsync(
+			Globals.MainEndpoint.PathJoin($"/api/guilds/{guildID}/roles"),
+			req,
+			APIGenerationContext.Default.APIGuildRoleRequest
+		).ContinueWith(async t =>
+		{
+			var resp = await t;
+			resp.EnsureSuccessStatusCode();
+			return await resp.Content.ReadFromJsonAsync(APIGenerationContext.Default.APIGuildRoleResponse);
+		}).Unwrap();
+	}
+
+	public static async Task<APIGuildRoleResponse> DeleteGuildRole(int guildID, int roleID)
+	{
+		string url = Globals.MainEndpoint.PathJoin($"/api/guilds/{guildID}/roles?role_id={roleID}");
+		using var msg = new HttpRequestMessage(HttpMethod.Delete, url);
+		var resp = await _client.SendAsync(msg);
+		resp.EnsureSuccessStatusCode();
+		return await resp.Content.ReadFromJsonAsync(APIGenerationContext.Default.APIGuildRoleResponse);
+	}
+
+	public static Task<APIGuildWallPost[]?> GetGuildWallPosts(int guildID)
+	{
+		return _client.GetFromJsonAsync(
+			Globals.MainEndpoint.PathJoin($"/api/guilds/{guildID}/wall"),
+			APIGenerationContext.Default.APIGuildWallPostArray
+		);
+	}
+
+	public static Task<APIGuildWallPostResponse> CreateGuildWallPost(int guildID, APIGuildWallPostRequest req)
+	{
+		return _client.PostAsJsonAsync(
+			Globals.MainEndpoint.PathJoin($"/api/guilds/{guildID}/wall"),
+			req,
+			APIGenerationContext.Default.APIGuildWallPostRequest
+		).ContinueWith(async t =>
+		{
+			var resp = await t;
+			resp.EnsureSuccessStatusCode();
+			return await resp.Content.ReadFromJsonAsync(APIGenerationContext.Default.APIGuildWallPostResponse);
+		}).Unwrap();
+	}
+
+	public static async Task<APIGuildWallPostResponse> DeleteGuildWallPost(int guildID, int postID)
+	{
+		string url = Globals.MainEndpoint.PathJoin($"/api/guilds/{guildID}/wall?post_id={postID}");
+		using var msg = new HttpRequestMessage(HttpMethod.Delete, url);
+		var resp = await _client.SendAsync(msg);
+		resp.EnsureSuccessStatusCode();
+		return await resp.Content.ReadFromJsonAsync(APIGenerationContext.Default.APIGuildWallPostResponse);
+	}
+
+	public static Task<APIPlaceHeartbeatResponse> SendPlaceHeartbeat(int placeID, APIPlaceHeartbeatRequest req)
+	{
+		return _client.PostAsJsonAsync(
+			Globals.MainEndpoint.PathJoin($"/api/places/{placeID}/heartbeat"),
+			req,
+			APIGenerationContext.Default.APIPlaceHeartbeatRequest
+		).ContinueWith(async t =>
+		{
+			var resp = await t;
+			resp.EnsureSuccessStatusCode();
+			return await resp.Content.ReadFromJsonAsync(APIGenerationContext.Default.APIPlaceHeartbeatResponse);
+		}).Unwrap();
+	}
+
+	public static Task<APIPlaceStatusResponse> GetPlaceStatus(int placeID)
+	{
+		return _client.GetFromJsonAsync(
+			Globals.MainEndpoint.PathJoin($"/api/places/{placeID}/heartbeat"),
+			APIGenerationContext.Default.APIPlaceStatusResponse
+		);
+	}
+
 	public static Task<APIPlaceMedia[]?> GetWorldMedia(int placeID)
 	{
 		return _client.GetFromJsonAsync(

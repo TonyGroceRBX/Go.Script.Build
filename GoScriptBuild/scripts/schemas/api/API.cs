@@ -324,6 +324,246 @@ public struct APIGuildInfo
 	public DateTime CreatedAt { get; set; }
 }
 
+public struct APIGuildMember
+{
+	[JsonPropertyName("user_id")]
+	public int UserId { get; set; }
+	[JsonPropertyName("username")]
+	public string Username { get; set; }
+	[JsonPropertyName("role")]
+	public string Role { get; set; }
+	[JsonPropertyName("role_name")]
+	public string RoleName { get; set; }
+	[JsonPropertyName("status")]
+	public string Status { get; set; }
+	[JsonPropertyName("joined_at")]
+	public long JoinedAt { get; set; }
+	[JsonPropertyName("invited_by")]
+	public int? InvitedBy { get; set; }
+	[JsonPropertyName("note")]
+	public string? Note { get; set; }
+	[JsonPropertyName("rank_order")]
+	public int? RankOrder { get; set; }
+	[JsonPropertyName("color")]
+	public string? Color { get; set; }
+}
+
+public struct APIGuildRole
+{
+	[JsonPropertyName("id")]
+	public int Id { get; set; }
+	[JsonPropertyName("name")]
+	public string Name { get; set; }
+	[JsonPropertyName("rank_order")]
+	public int RankOrder { get; set; }
+	[JsonPropertyName("color")]
+	public string Color { get; set; }
+	[JsonPropertyName("permissions_json")]
+	public string PermissionsJson { get; set; }
+	[JsonPropertyName("is_default")]
+	public bool IsDefault { get; set; }
+	[JsonPropertyName("created_at")]
+	public long CreatedAt { get; set; }
+}
+
+public struct APIGuildRelation
+{
+	[JsonPropertyName("id")]
+	public int Id { get; set; }
+	[JsonPropertyName("name")]
+	public string Name { get; set; }
+}
+
+public struct APIGuildWallPost
+{
+	[JsonPropertyName("id")]
+	public int Id { get; set; }
+	[JsonPropertyName("author_id")]
+	public int AuthorId { get; set; }
+	[JsonPropertyName("author")]
+	public string Author { get; set; }
+	[JsonPropertyName("body")]
+	public string Body { get; set; }
+	[JsonPropertyName("created_at")]
+	public long CreatedAt { get; set; }
+	[JsonPropertyName("updated_at")]
+	public long? UpdatedAt { get; set; }
+	[JsonPropertyName("is_deleted")]
+	public bool IsDeleted { get; set; }
+}
+
+public struct APIGuildCreateRequest
+{
+	[JsonPropertyName("name")]
+	public string Name { get; set; }
+	[JsonPropertyName("description")]
+	public string? Description { get; set; }
+	[JsonPropertyName("visibility")]
+	public string? Visibility { get; set; }
+	[JsonPropertyName("join_mode")]
+	public string? JoinMode { get; set; }
+}
+
+public struct APIGuildCreateResponse
+{
+	[JsonPropertyName("success")]
+	public bool Success { get; set; }
+	[JsonPropertyName("id")]
+	public int Id { get; set; }
+}
+
+public struct APIGuildUpdateRequest
+{
+	[JsonPropertyName("name")]
+	public string? Name { get; set; }
+	[JsonPropertyName("description")]
+	public string? Description { get; set; }
+	[JsonPropertyName("visibility")]
+	public string? Visibility { get; set; }
+	[JsonPropertyName("join_mode")]
+	public string? JoinMode { get; set; }
+	[JsonPropertyName("shout")]
+	public string? Shout { get; set; }
+	[JsonPropertyName("is_verified")]
+	public bool? IsVerified { get; set; }
+	[JsonPropertyName("is_featured")]
+	public bool? IsFeatured { get; set; }
+}
+
+public struct APIGuildMemberActionRequest
+{
+	[JsonPropertyName("action")]
+	public string Action { get; set; }
+	[JsonPropertyName("user_id")]
+	public int? UserId { get; set; }
+	[JsonPropertyName("message")]
+	public string? Message { get; set; }
+	[JsonPropertyName("role_id")]
+	public int? RoleId { get; set; }
+	[JsonPropertyName("reason")]
+	public string? Reason { get; set; }
+	[JsonPropertyName("expires_in_days")]
+	public int? ExpiresInDays { get; set; }
+}
+
+public struct APIGuildMemberActionResponse
+{
+	[JsonPropertyName("success")]
+	public bool Success { get; set; }
+	[JsonPropertyName("status")]
+	public string? Status { get; set; }
+	[JsonPropertyName("code")]
+	public string? Code { get; set; }
+	[JsonPropertyName("invitee")]
+	public string? Invitee { get; set; }
+}
+
+public struct APIGuildRoleRequest
+{
+	[JsonPropertyName("id")]
+	public int? Id { get; set; }
+	[JsonPropertyName("name")]
+	public string? Name { get; set; }
+	[JsonPropertyName("rank_order")]
+	public int? RankOrder { get; set; }
+	[JsonPropertyName("color")]
+	public string? Color { get; set; }
+	[JsonPropertyName("permissions_json")]
+	public object? PermissionsJson { get; set; }
+	[JsonPropertyName("is_default")]
+	public bool? IsDefault { get; set; }
+}
+
+public struct APIGuildRoleResponse
+{
+	[JsonPropertyName("success")]
+	public bool Success { get; set; }
+}
+
+public struct APIGuildWallPostRequest
+{
+	[JsonPropertyName("body")]
+	public string Body { get; set; }
+}
+
+public struct APIGuildWallPostResponse
+{
+	[JsonPropertyName("success")]
+	public bool Success { get; set; }
+}
+
+public struct APIPlaceHeartbeatRequest
+{
+	[JsonPropertyName("active_players")]
+	public int ActivePlayers { get; set; }
+	[JsonPropertyName("max_players")]
+	public int MaxPlayers { get; set; }
+	[JsonPropertyName("server_name")]
+	public string? ServerName { get; set; }
+	[JsonPropertyName("map_name")]
+	public string? MapName { get; set; }
+	[JsonPropertyName("game_mode")]
+	public string? GameMode { get; set; }
+	[JsonPropertyName("server_version")]
+	public string? ServerVersion { get; set; }
+	[JsonPropertyName("region")]
+	public string? Region { get; set; }
+	[JsonPropertyName("players_peak")]
+	public int PlayersPeak { get; set; }
+	[JsonPropertyName("started_at")]
+	public long? StartedAt { get; set; }
+	[JsonPropertyName("server_ip")]
+	public string? ServerIp { get; set; }
+	[JsonPropertyName("server_port")]
+	public int? ServerPort { get; set; }
+}
+
+public struct APIPlaceHeartbeatResponse
+{
+	[JsonPropertyName("success")]
+	public bool Success { get; set; }
+	[JsonPropertyName("active_players")]
+	public int ActivePlayers { get; set; }
+	[JsonPropertyName("max_players")]
+	public int MaxPlayers { get; set; }
+	[JsonPropertyName("last_heartbeat_at")]
+	public long LastHeartbeatAt { get; set; }
+}
+
+public struct APIPlaceStatusResponse
+{
+	[JsonPropertyName("id")]
+	public int Id { get; set; }
+	[JsonPropertyName("online")]
+	public bool Online { get; set; }
+	[JsonPropertyName("active_players")]
+	public int ActivePlayers { get; set; }
+	[JsonPropertyName("max_players")]
+	public int MaxPlayers { get; set; }
+	[JsonPropertyName("players_peak")]
+	public int PlayersPeak { get; set; }
+	[JsonPropertyName("server_name")]
+	public string? ServerName { get; set; }
+	[JsonPropertyName("map_name")]
+	public string? MapName { get; set; }
+	[JsonPropertyName("game_mode")]
+	public string? GameMode { get; set; }
+	[JsonPropertyName("server_version")]
+	public string? ServerVersion { get; set; }
+	[JsonPropertyName("region")]
+	public string? Region { get; set; }
+	[JsonPropertyName("started_at")]
+	public long? StartedAt { get; set; }
+	[JsonPropertyName("last_heartbeat_at")]
+	public long? LastHeartbeatAt { get; set; }
+	[JsonPropertyName("updated_at")]
+	public long? UpdatedAt { get; set; }
+	[JsonPropertyName("server_ip")]
+	public string? ServerIp { get; set; }
+	[JsonPropertyName("server_port")]
+	public int? ServerPort { get; set; }
+}
+
 public struct APIMeResponse
 {
 	[JsonPropertyName("id")]
@@ -684,6 +924,22 @@ public enum LibraryQueryTypeEnum
 [JsonSerializable(typeof(APIPlaceMedia))]
 [JsonSerializable(typeof(APIGuildCreator))]
 [JsonSerializable(typeof(APIGuildInfo))]
+[JsonSerializable(typeof(APIGuildMember))]
+[JsonSerializable(typeof(APIGuildRole))]
+[JsonSerializable(typeof(APIGuildRelation))]
+[JsonSerializable(typeof(APIGuildWallPost))]
+[JsonSerializable(typeof(APIGuildCreateRequest))]
+[JsonSerializable(typeof(APIGuildCreateResponse))]
+[JsonSerializable(typeof(APIGuildUpdateRequest))]
+[JsonSerializable(typeof(APIGuildMemberActionRequest))]
+[JsonSerializable(typeof(APIGuildMemberActionResponse))]
+[JsonSerializable(typeof(APIGuildRoleRequest))]
+[JsonSerializable(typeof(APIGuildRoleResponse))]
+[JsonSerializable(typeof(APIGuildWallPostRequest))]
+[JsonSerializable(typeof(APIGuildWallPostResponse))]
+[JsonSerializable(typeof(APIPlaceHeartbeatRequest))]
+[JsonSerializable(typeof(APIPlaceHeartbeatResponse))]
+[JsonSerializable(typeof(APIPlaceStatusResponse))]
 [JsonSerializable(typeof(APIWorldOfTheWeekResponse))]
 [JsonSerializable(typeof(APIWorldOfTheWeek))]
 
@@ -698,6 +954,8 @@ public enum LibraryQueryTypeEnum
 [JsonSerializable(typeof(APIFeedPostData[]))]
 [JsonSerializable(typeof(APIFeedPostComment[]))]
 
+[JsonSerializable(typeof(APIGuildRole[]))]
+[JsonSerializable(typeof(APIGuildWallPost[]))]
 [JsonSerializable(typeof(APIAvatarAsset[]))]
 [JsonSerializable(typeof(APILibraryItem[]))]
 [JsonSerializable(typeof(APIFontData[]))]
