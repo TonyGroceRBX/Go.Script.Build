@@ -38,14 +38,20 @@ public static class GoScriptBuildCreatorAPI
 	public static async Task LoginWithToken(string token)
 	{
 		SetToken(token);
-		CreatorAuthResponse res = await _client.GetFromJsonAsync(Globals.ApiEndpoint.PathJoin("/v1/creator/token-data"), CreatorAPIGenerationContext.Default.CreatorAuthResponse);
-		UserID = res.UserID;
-		if (res.PlaceID.HasValue)
+		try
 		{
-			LaunchPlaceRequest?.Invoke(res.PlaceID.Value);
-		}
+			CreatorAuthResponse res = await _client.GetFromJsonAsync(Globals.ApiEndpoint.PathJoin("/v1/creator/token-data"), CreatorAPIGenerationContext.Default.CreatorAuthResponse);
+			UserID = res.UserID;
+			if (res.PlaceID.HasValue)
+			{
+				LaunchPlaceRequest?.Invoke(res.PlaceID.Value);
+			}
 
-		UserInfo = await GoScriptBuildAPI.GetUserFromID(UserID);
+			UserInfo = await GoScriptBuildAPI.GetUserFromID(UserID);
+		}
+		catch (HttpRequestException)
+		{
+		}
 		IsUserAuthenticated = true;
 		UserAuthenticated?.Invoke();
 	}

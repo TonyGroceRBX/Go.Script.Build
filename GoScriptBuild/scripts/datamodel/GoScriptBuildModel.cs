@@ -113,7 +113,7 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 
 	private ImageAsset? _faceImage;
 	private MeshAsset? _bodyMesh;
-	private readonly ShaderMaterial _headMat = new() { Shader = _limbShader };
+	private readonly ShaderMaterial _headMat = CreateHeadMaterial();
 	private readonly ShaderMaterial _torsoMat = new() { Shader = _limbShader };
 	private readonly ShaderMaterial _leftArmMat = new() { Shader = _limbShader };
 	private readonly ShaderMaterial _rightArmMat = new() { Shader = _limbShader };
@@ -1690,6 +1690,16 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 	}
 
 	private static Color MatGetAlbedo(ShaderMaterial mat) => (Color)mat.GetShaderParameter(_albedoParam);
+
+	private static ShaderMaterial CreateHeadMaterial()
+	{
+		ShaderMaterial mat = new() { Shader = _limbShader };
+		if (_defaultFace != null)
+		{
+			mat.SetShaderParameter(_albedoTexParam, _defaultFace);
+		}
+		return mat;
+	}
 
 	internal async Task<AvatarLoadResponse> InternalLoadAppearance(int userID, bool loadTool = false, bool loadToolNpc = false)
 	{

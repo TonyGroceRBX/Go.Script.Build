@@ -2,37 +2,44 @@
 
 Cross-platform release packaging for GoScriptBuild Godot 4.7 .NET builds.
 
-## One-time Xubuntu prerequisites
+## One-time Xubuntu prerequisites (Linux AppImage packaging only)
 
 Install these once on the build machine:
 
 ```bash
 sudo apt-get update
-sudo apt-get install -y wine genisoimage xorriso p7zip-full
-# Inno Setup 6 (Windows installers):
-# Download is-6.x.exe from https://jrsoftware.org/isinfo.php and install under Wine:
-#   wine is-6.exe /silent
-# This places ISCC.exe at $HOME/.wine/drive_c/Program Files (x86)/Inno Setup 6/ISCC.exe
+sudo apt-get install -y p7zip-full
 # appimagetool (Linux AppImages):
 #   curl -L https://github.com/AppImage/AppImageKit/releases/download/continuous/appimagetool-x86_64.AppImage \
 #     -o /usr/local/bin/appimagetool && chmod +x /usr/local/bin/appimagetool
 ```
+
+Windows (`Setup.exe` via Wine + Inno Setup 6) and macOS (`.dmg` via genisoimage/xorriso) installers are not built on this machine; they must be built natively on Windows and macOS.
 
 ## How to run
 
 Exports must already exist under `builds/<platform>/<App>` (e.g. `builds/linux/Client`), produced by `.gsb_build_one.sh`:
 
 ```bash
-./scripts/package-installers.sh --all
+./scripts/package-installers.sh
+# or explicitly:
+./scripts/package-installers.sh --linux
 ```
 
-Flags:
-- `--linux` — AppImage (`.tar.gz` fallback if `appimagetool` missing)
-- `--windows` — `Setup.exe` via Wine + Inno Setup 6 (`.zip` fallback if missing)
-- `--macos` — `.dmg` via `genisoimage`/`xorriso` (`.tar.gz` fallback if missing)
-- `--all` — all three platforms
+On this Linux build machine only Linux AppImage packaging runs. `--windows` and
+`--macos` are accepted but print a skip notice: Windows (`Setup.exe` via
+Wine + Inno Setup 6) and macOS (`.dmg` via genisoimage/xorriso) installers
+must be built natively on Windows and macOS respectively.
 
 Any target whose `builds/<platform>/<App>` folder does not exist is skipped without failing.
+
+## Native per-OS installers
+
+Windows and macOS installers are produced by running the packaging script on
+the respective native OS once the raw exports exist under `builds/windows/<App>`
+and `builds/macos/<App>`. Old cross-built Windows/macOS artifacts (produced on
+Linux via Wine/Inno Setup and genisoimage/xorriso) are not valid and will be
+deleted from the GitHub release; replace them with the native builds.
 
 ## Output
 

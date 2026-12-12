@@ -1,15 +1,14 @@
 #!/usr/bin/env bash
-# package-installers.sh — Cross-platform release packaging for GoScriptBuild
+# package-installers.sh — Release packaging for GoScriptBuild
 # Packages exported Godot 4.7 .NET builds (Client, Creator, Server) from builds/
-# into native installers: .AppImage (.tar.gz fallback) on Linux, Setup.exe (.zip fallback) on Windows via Wine/Inno Setup 6, .dmg (.tar.gz fallback) on macOS.
-# Outputs all finished release files into builds/releases/ and prints a summary table.
+# into Linux AppImages (.tar.gz fallback). Windows (Setup.exe via Wine/Inno
+# Setup 6) and macOS (.dmg via genisoimage/xorriso) installers must be built
+# natively on Windows and macOS respectively. Outputs all finished release
+# files into builds/releases/ and prints a summary table.
 #
 # Usage:
 #   ./scripts/package-installers.sh --linux
-#   ./scripts/package-installers.sh --windows
-#   ./scripts/package-installers.sh --macos
-#   ./scripts/package-installers.sh --all
-#
+#   (default: Linux only)
 # Skips any target whose raw export folder in builds/<platform>/<App> does not exist (no failure).
 set -uo pipefail
 
@@ -246,15 +245,18 @@ main() {
   mkdir -p "$RELEASES_DIR"
   local do_linux=0 do_windows=0 do_macos=0
   if [ "$#" -eq 0 ]; then
-    echo "Usage: $0 --linux | --windows | --macos | --all"
-    exit 1
+    do_linux=1
   fi
   for arg in "$@"; do
     case "$arg" in
       --linux)   do_linux=1 ;;
-      --windows) do_windows=1 ;;
-      --macos)   do_macos=1 ;;
-      --all)     do_linux=1; do_windows=1; do_macos=1 ;;
+      --windows)
+        echo "skip: Windows installers must be built on Windows (native)."
+        continue ;;
+      --macos)
+        echo "skip: macOS installers must be built on macOS (native)."
+        continue ;;
+      --all)     do_linux=1 ;;
       *) echo "Unknown flag: $arg"; exit 1 ;;
     esac
   done
