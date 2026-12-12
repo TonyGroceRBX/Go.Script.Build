@@ -1,0 +1,16 @@
+Go.Script.Build — macOS / Windows build requirements
+
+Both platforms need:
+- .NET SDK (8.0 or later)
+- Godot 4.7.2 Mono editor + export templates (4.7.2.stable.mono)
+- zip (for packaging)
+
+macOS additionally:
+- (nothing beyond the above; Linux AppImage tooling not needed)
+
+Windows additionally:
+- Inno Setup 6 (ISCC.exe) for Setup.exe builds
+- zip
+
+Build kit (scripts, manifests, csproj files) is staged in /run/media/tony/SHARED/
+(GoScriptBuild.sln, .gsb_build_one.sh, build-all.sh, scripts/, tools/, GoScriptBuild/, GoScriptBuild.SourceGen/, GoScriptBuild.Tests/, new-branding/, plus the Windows/macOS zips).

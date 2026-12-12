@@ -142,13 +142,13 @@ def main():
 
     # Shirt template: torso + arms
     img = render_template(SHIRT_PARTS, CANVAS, "GSB Shirt Template (Per-Direction Wrap)")
-    img.save("new-branding/templates/shirt_template.png")
-    print("Saved new-branding/templates/shirt_template.png")
+    img.save("new-branding/templates/gsb_shirt_template.png")
+    print("Saved new-branding/templates/gsb_shirt_template.png")
 
     # Pants template: legs
     img = render_template(PANTS_PARTS, CANVAS, "GSB Pants Template (Per-Direction Wrap)")
-    img.save("new-branding/templates/pants_template.png")
-    print("Saved new-branding/templates/pants_template.png")
+    img.save("new-branding/templates/gsb_pants_template.png")
+    print("Saved new-branding/templates/gsb_pants_template.png")
 
     # Print panel map for engine integration
     print("\n=== Engine panel map (copy into GoScriptBuildModel.cs) ===")
