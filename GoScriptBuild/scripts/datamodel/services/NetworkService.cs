@@ -137,6 +137,8 @@ public sealed partial class NetworkService : Instance
 
 	/// <summary>Place/world ID this server is hosting (set when server starts via SendServerListen). Null for LAN-only servers.</summary>
 	public int? PlaceId { get; private set; }
+	private long _siteStartedAt;
+	private int _sitePlayersPeak;
 
 	private ulong placeReplicationStartTime = 0;
 	private readonly Dictionary<string, List<NetReplicateData>> _pendingReplications = [];
@@ -429,6 +431,8 @@ public sealed partial class NetworkService : Instance
 		Root.ListenToNetworkService();
 
 		if (Root != null && Root.WorldID > 0) PlaceId = Root.WorldID;
+		_siteStartedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+		_sitePlayersPeak = 0;
 
 		if (Globals.IsInGDEditor)
 		{
@@ -535,6 +539,7 @@ public sealed partial class NetworkService : Instance
 					try
 					{
 						var playerIds = Root.Players.GetPlayerIDArray();
+						_sitePlayersPeak = Math.Max(_sitePlayersPeak, playerIds.Length);
 						await GoScriptBuildAPI.SendPlaceHeartbeat(PlaceId.Value, new APIPlaceHeartbeatRequest
 						{
 							ActivePlayers = playerIds.Length,
@@ -543,8 +548,8 @@ public sealed partial class NetworkService : Instance
 							MapName = ServerName,
 							GameMode = ServerGenre,
 							ServerVersion = Globals.AppVersion,
-							PlayersPeak = Math.Max(0, (int)_heartbeatCount),
-							StartedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+							PlayersPeak = _sitePlayersPeak,
+							StartedAt = _siteStartedAt,
 						});
 					}
 					catch (Exception placeHbEx)
@@ -946,7 +951,7 @@ public sealed partial class NetworkService : Instance
 			}
 			else if (IsProd)
 			{
-				validateRes = await AuthenticatePlayer(userToken);
+				validateRes = await GoScriptBuildServerAPI.ValidatePlayer(userToken, PlaceId);
 				userData = await GoScriptBuildAPI.GetUserFromID(validateRes.UserID);
 			}
 			else
@@ -1226,10 +1231,10 @@ public sealed partial class NetworkService : Instance
 	}
 
 	/// <summary>Returns the website identity for a token, or null if there is no token / the website rejects it (guests still join).</summary>
-	private static async Task<APIValidateResponse?> TryValidateSiteToken(string token)
+	private async Task<APIValidateResponse?> TryValidateSiteToken(string token)
 	{
 		if (string.IsNullOrWhiteSpace(token)) return null;
-		try { return await GoScriptBuildServerAPI.ValidatePlayer(token); }
+		try { return await GoScriptBuildServerAPI.ValidatePlayer(token, PlaceId); }
 		catch (Exception ex) { GSB.PrintErr("Site token validation failed, joining as guest: " + ex.Message); return null; }
 	}
 

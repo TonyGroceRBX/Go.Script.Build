@@ -322,12 +322,18 @@ public struct APIGuildInfo
 
 	[JsonPropertyName("createdAt")]
 	public DateTime CreatedAt { get; set; }
+
+	[JsonPropertyName("allies")]
+	public APIGuildRelation[]? Allies { get; set; }
+
+	[JsonPropertyName("enemies")]
+	public APIGuildRelation[]? Enemies { get; set; }
 }
 
 public struct APIGuildMember
 {
 	[JsonPropertyName("user_id")]
-	public int UserId { get; set; }
+	public string UserId { get; set; }
 	[JsonPropertyName("username")]
 	public string Username { get; set; }
 	[JsonPropertyName("role")]
@@ -339,7 +345,7 @@ public struct APIGuildMember
 	[JsonPropertyName("joined_at")]
 	public long JoinedAt { get; set; }
 	[JsonPropertyName("invited_by")]
-	public int? InvitedBy { get; set; }
+	public string? InvitedBy { get; set; }
 	[JsonPropertyName("note")]
 	public string? Note { get; set; }
 	[JsonPropertyName("rank_order")]
@@ -361,7 +367,7 @@ public struct APIGuildRole
 	[JsonPropertyName("permissions_json")]
 	public string PermissionsJson { get; set; }
 	[JsonPropertyName("is_default")]
-	public bool IsDefault { get; set; }
+	public int IsDefault { get; set; }
 	[JsonPropertyName("created_at")]
 	public long CreatedAt { get; set; }
 }
@@ -379,7 +385,7 @@ public struct APIGuildWallPost
 	[JsonPropertyName("id")]
 	public int Id { get; set; }
 	[JsonPropertyName("author_id")]
-	public int AuthorId { get; set; }
+	public string AuthorId { get; set; }
 	[JsonPropertyName("author")]
 	public string Author { get; set; }
 	[JsonPropertyName("body")]
@@ -389,7 +395,29 @@ public struct APIGuildWallPost
 	[JsonPropertyName("updated_at")]
 	public long? UpdatedAt { get; set; }
 	[JsonPropertyName("is_deleted")]
-	public bool IsDeleted { get; set; }
+	public int IsDeleted { get; set; }
+}
+
+public struct APIGuildRolesResponse
+{
+	[JsonPropertyName("roles")]
+	public APIGuildRole[]? Roles { get; set; }
+}
+
+public struct APIGuildWallResponse
+{
+	[JsonPropertyName("posts")]
+	public APIGuildWallPost[]? Posts { get; set; }
+}
+
+public struct APIGuildMembershipLookup
+{
+	[JsonPropertyName("role_name")]
+	public string? RoleName { get; set; }
+	[JsonPropertyName("role")]
+	public string? Role { get; set; }
+	[JsonPropertyName("rank_order")]
+	public int? RankOrder { get; set; }
 }
 
 public struct APIGuildCreateRequest
@@ -435,7 +463,7 @@ public struct APIGuildMemberActionRequest
 	[JsonPropertyName("action")]
 	public string Action { get; set; }
 	[JsonPropertyName("user_id")]
-	public int? UserId { get; set; }
+	public string? UserId { get; set; }
 	[JsonPropertyName("message")]
 	public string? Message { get; set; }
 	[JsonPropertyName("role_id")]
@@ -925,6 +953,9 @@ public enum LibraryQueryTypeEnum
 [JsonSerializable(typeof(APIGuildCreator))]
 [JsonSerializable(typeof(APIGuildInfo))]
 [JsonSerializable(typeof(APIGuildMember))]
+[JsonSerializable(typeof(APIGuildMembershipLookup))]
+[JsonSerializable(typeof(APIGuildRolesResponse))]
+[JsonSerializable(typeof(APIGuildWallResponse))]
 [JsonSerializable(typeof(APIGuildRole))]
 [JsonSerializable(typeof(APIGuildRelation))]
 [JsonSerializable(typeof(APIGuildWallPost))]

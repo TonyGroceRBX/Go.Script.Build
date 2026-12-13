@@ -5,11 +5,14 @@
 using Godot;
 using GoScriptBuild.Shared;
 using GoScriptBuild.Creator.Utils;
+using GoScriptBuild.Client.WebAPI;
 using System;
+using System.IO;
 using System.Net.Http;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading.Tasks;
+using HttpClient = System.Net.Http.HttpClient;
 
 namespace GoScriptBuild.Creator.UI.Docks;
 
@@ -25,7 +28,10 @@ public partial class WebAccountDock : Control
 
     private LineEdit _emailEdit = null!;
     private LineEdit _passwordEdit = null!;
+    private LineEdit _totpEdit = null!;
     private Button _loginBtn = null!;
+    private Button _browserLoginBtn = null!;
+    private int _deviceFlowGeneration;
     private Button _logoutBtn = null!;
     private Label _statusLabel = null!;
     private PanelContainer _loggedInPanel = null!;
@@ -35,17 +41,39 @@ public partial class WebAccountDock : Control
 
     public override void _Ready()
     {
-        _emailEdit = GetNode<LineEdit>("%EmailEdit");
-        _passwordEdit = GetNode<LineEdit>("%PasswordEdit");
-        _loginBtn = GetNode<Button>("%LoginBtn");
-        _logoutBtn = GetNode<Button>("%LogoutBtn");
-        _statusLabel = GetNode<Label>("%StatusLabel");
-        _loggedInPanel = GetNode<PanelContainer>("%LoggedInPanel");
-        _usernameLabel = GetNode<Label>("%UsernameLabel");
-        _coinsLabel = GetNode<Label>("%CoinsLabel");
-        _bucksLabel = GetNode<Label>("%BucksLabel");
+        var scroll = new ScrollContainer();
+        scroll.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        AddChild(scroll);
+        var column = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        scroll.AddChild(column);
+        column.AddChild(new Label { Text = "Website Account" });
+        _emailEdit = new LineEdit { PlaceholderText = "Username or email" };
+        _passwordEdit = new LineEdit { PlaceholderText = "Password", Secret = true };
+        _totpEdit = new LineEdit { PlaceholderText = "Authenticator code (if enabled)", MaxLength = 6 };
+        _loginBtn = new Button { Text = "Sign In" };
+        _browserLoginBtn = new Button { Text = "Sign in with browser…", TooltipText = "Approve this app in your browser using your existing website session" };
+        _logoutBtn = new Button { Text = "Sign Out" };
+        _statusLabel = new Label { Text = "Local editing is available without signing in.", AutowrapMode = TextServer.AutowrapMode.WordSmart };
+        _loggedInPanel = new PanelContainer { Visible = false };
+        var account = new VBoxContainer();
+        _loggedInPanel.AddChild(account);
+        _usernameLabel = new Label();
+        _coinsLabel = new Label();
+        _bucksLabel = new Label();
+        account.AddChild(_usernameLabel);
+        account.AddChild(_coinsLabel);
+        account.AddChild(_bucksLabel);
+        account.AddChild(_logoutBtn);
+        column.AddChild(_emailEdit);
+        column.AddChild(_passwordEdit);
+        column.AddChild(_totpEdit);
+        column.AddChild(_loginBtn);
+        column.AddChild(_browserLoginBtn);
+        column.AddChild(_loggedInPanel);
+        column.AddChild(_statusLabel);
 
         _loginBtn.Pressed += OnLoginPressed;
+        _browserLoginBtn.Pressed += OnBrowserLoginPressed;
         _logoutBtn.Pressed += OnLogoutPressed;
 
         LoadSavedToken();
@@ -55,6 +83,12 @@ public partial class WebAccountDock : Control
     {
         try
         {
+            if (SiteAccount.Load())
+            {
+                GoScriptBuildCreatorAPI.SetToken(SiteAccount.Token);
+                _ = RefreshUserInfoAsync(SiteAccount.Token);
+                return;
+            }
             string path = ProjectSettings.GlobalizePath(AuthFile);
             if (File.Exists(path))
             {
@@ -75,6 +109,7 @@ public partial class WebAccountDock : Control
 
     private async void OnLoginPressed()
     {
+        int generation = ++_deviceFlowGeneration;
         string email = _emailEdit.Text.Trim();
         string password = _passwordEdit.Text;
 
@@ -94,18 +129,19 @@ public partial class WebAccountDock : Control
             using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
             client.DefaultRequestHeaders.Add("User-Agent", $"GoScriptBuild Creator {Globals.AppVersion}");
 
-            var payload = new { username = email, password };
+            var payload = new { username = email, password, totp = _totpEdit.Text.Trim() };
             string json = JsonSerializer.Serialize(payload);
             var content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
 
             string url = BrandConfig.ApiEndpoint + "api/auth/login";
             using var response = await client.PostAsync(url, content);
             string respJson = await response.Content.ReadAsStringAsync();
+            if (!IsInstanceValid(this) || generation != _deviceFlowGeneration) return;
 
             if (!response.IsSuccessStatusCode)
             {
                 var err = JsonSerializer.Deserialize(respJson, WebAuthJsonContext.Default.ApiError);
-                _statusLabel.Text = err?.Error ?? $"Login failed ({response.StatusCode})";
+                _statusLabel.Text = err?.TotpRequired == true ? "Enter your authenticator code and sign in again." : err?.Error ?? $"Login failed ({response.StatusCode})";
                 _statusLabel.AddThemeColorOverride("font_color", Colors.Red);
                 return;
             }
@@ -118,34 +154,103 @@ public partial class WebAccountDock : Control
                 return;
             }
 
-            SaveToken(data.Token);
+            SiteAccount.SetToken(data.Token, data.User?.Username ?? email);
+            ClearToken();
             GoScriptBuildCreatorAPI.SetToken(data.Token);
             await RefreshUserInfoAsync(data.Token);
-
-            _statusLabel.Text = "Logged in!";
-            _statusLabel.AddThemeColorOverride("font_color", Colors.Green);
+            if (IsInstanceValid(this)) { _passwordEdit.Text = ""; _totpEdit.Text = ""; }
         }
         catch (Exception ex)
         {
-            _statusLabel.Text = $"Error: {ex.Message}";
-            _statusLabel.AddThemeColorOverride("font_color", Colors.Red);
+            if (IsInstanceValid(this))
+            {
+                _statusLabel.Text = $"Error: {ex.Message}";
+                _statusLabel.AddThemeColorOverride("font_color", Colors.Red);
+            }
         }
         finally
         {
-            _loginBtn.Disabled = false;
+            if (IsInstanceValid(this)) _loginBtn.Disabled = false;
         }
     }
 
     private void OnLogoutPressed()
     {
+        _deviceFlowGeneration++;
         ClearToken();
+        SiteAccount.SignOut();
         GoScriptBuildCreatorAPI.SetToken(null);
         _loggedInPanel.Visible = false;
         _emailEdit.Visible = true;
         _passwordEdit.Visible = true;
+        _totpEdit.Visible = true;
         _loginBtn.Visible = true;
+        _browserLoginBtn.Visible = true;
         _statusLabel.Text = "Logged out";
         _statusLabel.AddThemeColorOverride("font_color", Colors.Gray);
+    }
+
+
+    private async void OnBrowserLoginPressed()
+    {
+        int generation = ++_deviceFlowGeneration;
+        bool stale() => !IsInstanceValid(this) || generation != _deviceFlowGeneration;
+        _browserLoginBtn.Disabled = true;
+        _loginBtn.Disabled = true;
+        _statusLabel.Text = "Contacting goscriptbuild.com...";
+        _statusLabel.AddThemeColorOverride("font_color", Colors.Yellow);
+        try
+        {
+            SiteAccount.DeviceAuthInfo? info = await SiteAccount.BeginDeviceSignInAsync();
+            if (stale()) return;
+            if (info == null)
+            {
+                _statusLabel.Text = "Could not start browser sign-in. Check your connection and try again.";
+                _statusLabel.AddThemeColorOverride("font_color", Colors.Red);
+                return;
+            }
+            string url = string.IsNullOrEmpty(info.VerificationUriComplete) ? info.VerificationUri : info.VerificationUriComplete;
+            _statusLabel.Text = $"Approve code {info.UserCode} in your browser to finish signing in.";
+            OS.ShellOpen(url);
+            DateTime deadline = DateTime.UtcNow.AddSeconds(info.ExpiresIn);
+            while (DateTime.UtcNow < deadline)
+            {
+                await Task.Delay(info.Interval * 1000);
+                if (stale()) return;
+                SiteAccount.DevicePollResult result = await SiteAccount.PollDeviceSignInAsync(info);
+                if (stale()) return;
+                switch (result.Status)
+                {
+                    case SiteAccount.DevicePollStatus.Approved:
+                        SiteAccount.SetToken(result.Token!, result.Username ?? "");
+                        ClearToken();
+                        GoScriptBuildCreatorAPI.SetToken(SiteAccount.Token);
+                        await RefreshUserInfoAsync(SiteAccount.Token);
+                        return;
+                    case SiteAccount.DevicePollStatus.Denied:
+                        _statusLabel.Text = "Sign-in request was denied in the browser.";
+                        _statusLabel.AddThemeColorOverride("font_color", Colors.Red);
+                        return;
+                    case SiteAccount.DevicePollStatus.Expired:
+                        _statusLabel.Text = "That code expired. Click \"Sign in with browser\" to try again.";
+                        _statusLabel.AddThemeColorOverride("font_color", Colors.Red);
+                        return;
+                    case SiteAccount.DevicePollStatus.Error:
+                        _statusLabel.Text = "Sign-in failed: " + (result.Error ?? "unknown error");
+                        _statusLabel.AddThemeColorOverride("font_color", Colors.Red);
+                        return;
+                    case SiteAccount.DevicePollStatus.SlowDown:
+                        await Task.Delay(1000);
+                        break;
+                }
+            }
+            _statusLabel.Text = "That code expired. Click \"Sign in with browser\" to try again.";
+            _statusLabel.AddThemeColorOverride("font_color", Colors.Red);
+        }
+        finally
+        {
+            if (!stale()) { _browserLoginBtn.Disabled = false; _loginBtn.Disabled = false; }
+        }
     }
 
     private async Task RefreshUserInfoAsync(string token)
@@ -158,11 +263,25 @@ public partial class WebAccountDock : Control
 
             string url = BrandConfig.ApiEndpoint + "api/auth/me";
             using var response = await client.GetAsync(url);
-            if (!response.IsSuccessStatusCode) return;
+            if (!response.IsSuccessStatusCode)
+            {
+                _statusLabel.Text = $"Account verification failed ({response.StatusCode}).";
+                return;
+            }
 
             string json = await response.Content.ReadAsStringAsync();
             var data = JsonSerializer.Deserialize(json, WebAuthJsonContext.Default.MeResponse);
-            if (data?.User == null) return;
+            if (GoScriptBuildCreatorAPI.Token != token) return;
+            if (data?.User == null)
+            {
+                OnLogoutPressed();
+                _statusLabel.Text = "Session expired. Sign in again.";
+                return;
+            }
+            SiteAccount.SetToken(token, data.User.Username);
+            ClearToken();
+            await GoScriptBuildCreatorAPI.LoginWithToken(token);
+            if (!IsInstanceValid(this) || GoScriptBuildCreatorAPI.Token != token) return;
 
             _usernameLabel.Text = $"@{data.User.Username}";
             _coinsLabel.Text = $"Coins: {data.User.GsbCoins:N0}";
@@ -170,9 +289,12 @@ public partial class WebAccountDock : Control
             _loggedInPanel.Visible = true;
             _emailEdit.Visible = false;
             _passwordEdit.Visible = false;
+            _totpEdit.Visible = false;
             _loginBtn.Visible = false;
+            _browserLoginBtn.Visible = false;
+            _statusLabel.Text = GoScriptBuildCreatorAPI.IsUserAuthenticated ? "Signed in and verified." : "Account loaded; verification unavailable. Local editing remains available.";
         }
-        catch { }
+        catch { if (IsInstanceValid(this)) _statusLabel.Text = "Website unavailable. Saved sign-in is retained for retry; local editing remains available."; }
     }
 
     private static void SaveToken(string token)
@@ -238,6 +360,8 @@ internal sealed partial class ApiError
 {
     [JsonPropertyName("error")]
     public string? Error { get; set; }
+    [JsonPropertyName("totp_required")]
+    public bool TotpRequired { get; set; }
 }
 
 [JsonSerializable(typeof(AuthResponse))]

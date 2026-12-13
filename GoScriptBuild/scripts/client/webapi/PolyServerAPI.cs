@@ -34,10 +34,10 @@ public static class GoScriptBuildServerAPI
 		return ServerInterface.Heartbeat(playerIDs);
 	}
 
-	public static Task<APIValidateResponse> ValidatePlayer(string token)
+	public static Task<APIValidateResponse> ValidatePlayer(string token, int? placeID = null)
 	{
 		if (ServerInterface == null) throw new MissingComponentException("Missing server interface component");
-		return ServerInterface.ValidatePlayer(token);
+		return ServerInterface.ValidatePlayer(token, placeID);
 	}
 
 	public static Task LogServerEvent(ServerEventType eventType, Dictionary<string, string>? data = null)

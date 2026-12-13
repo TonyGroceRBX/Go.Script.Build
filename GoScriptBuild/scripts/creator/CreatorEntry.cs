@@ -6,9 +6,7 @@ using Godot;
 using GoScriptBuild.Client.Settings.Appliers;
 using GoScriptBuild.Creator.Managers;
 using GoScriptBuild.Creator.Settings;
-#if GSB_WEB_DOCKS
 using GoScriptBuild.Creator.UI.Docks;
-#endif
 using GoScriptBuild.Creator.UI.Docking;
 using GoScriptBuild.Creator.Utils;
 using GoScriptBuild.Datamodel.Creator;
@@ -84,7 +82,7 @@ public partial class CreatorEntry : Node
 		}
 
 		// Login creator with token
-		if (launchToken != null && !GoScriptBuildCreatorAPI.IsLocalMode)
+		if (launchToken != null)
 		{
 			await GoScriptBuildCreatorAPI.LoginWithToken(launchToken);
 		}
@@ -104,7 +102,7 @@ public partial class CreatorEntry : Node
 		base._Ready();
 	}
 
-	/// <summary>Registers the .gsbanim Animation Editor as a Creator panel (right dock, next to Properties).</summary>
+	/// <summary>Preserves the saved animation panel identifier while adding isolated clip browsing.</summary>
 	private async Task AddAnimationEditorDockAsync()
 	{
 		await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
@@ -112,16 +110,13 @@ public partial class CreatorEntry : Node
 		var gui = GetNodeOrNull<Control>("GUI");
 		var host = gui?.GetNodeOrNull<GoScriptBuild.Creator.UI.Docking.DockHost>("Splitter/Right/DockRegion/Single");
 		if (host == null) { GD.PushWarning("Animation Editor: right dock host not found"); return; }
-		var dock = new GoScriptBuild.Creator.UI.AnimationEditorDock { Name = "AnimationEditorDock" };
+		var dock = new GoScriptBuild.Creator.UI.AnimationBrowserDock { Name = "AnimationEditorDock" };
 		host.AddPanel(new GoScriptBuild.Creator.UI.Docking.DockPanel("AnimationEditorDock", "Animations", dock, Globals.LoadUIIcon("play")));
 	}
 
 	private async Task AddWebDocksAsync()
 	{
 		await AddAnimationEditorDockAsync();
-#if !GSB_WEB_DOCKS
-		return;
-#else
 		// Wait for GUI to be ready
 		await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
 		await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
@@ -135,17 +130,14 @@ public partial class CreatorEntry : Node
 		if (leftSingleHost != null)
 		{
 			var accountDock = new WebAccountDock { Name = "WebAccountDock" };
-			var toolboxDock = new WebToolboxDock { Name = "WebToolboxDock" };
-			leftSingleHost.AddPanel(new DockPanel("WebAccountDock", "Account", accountDock, Globals.LoadIcon("User")));
-			leftSingleHost.AddPanel(new DockPanel("WebToolboxDock", "Toolbox", toolboxDock, Globals.LoadIcon("Package")));
+			leftSingleHost.AddPanel(new DockPanel("WebAccountDock", "Account", accountDock, Globals.LoadUIIcon("user")));
 		}
 
 		var rightSingleHost = gui.GetNodeOrNull<DockHost>("Splitter/Right/DockRegion/Single");
 		if (rightSingleHost != null)
 		{
 			var publishDock = new WebPublishDock { Name = "WebPublishDock" };
-			rightSingleHost.AddPanel(new DockPanel("WebPublishDock", "Publish", publishDock, Globals.LoadIcon("Upload")));
+			rightSingleHost.AddPanel(new DockPanel("WebPublishDock", "Publish", publishDock, Globals.LoadUIIcon("upload")));
 		}
-#endif
 	}
 }

@@ -856,7 +856,7 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 		}
 
 		// Drive glb AnimationPlayer from movement state with crossfade
-		if (_glbAnimPlayer != null && _glbAnimPlayer.IsInsideTree())
+		if (_glbAnimPlayer != null && _glbAnimPlayer.IsInsideTree() && Animator?.IsDirectAnimationPlaying != true)
 		{
 			string? targetClip = null;
 
@@ -1018,7 +1018,7 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 
 			// Sync animation playback speed (SpeedScale) to real player ground speed via config.
 			// Walk/Sprint scale proportionally to horizSpeed so footstep stride matches actual movement (no foot sliding).
-			if (_glbAnimPlayer != null && _glbAnimPlayer.IsInsideTree() && !string.IsNullOrEmpty(_glbCurrentClip))
+			if (_glbAnimPlayer != null && _glbAnimPlayer.IsInsideTree() && !string.IsNullOrEmpty(_glbCurrentClip) && Animator?.IsDirectAnimationPlaying != true)
 			{
 				string current = _glbCurrentClip;
 				if (current == _glbWalkClip)
@@ -1174,8 +1174,8 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 	private static readonly StringName _panelTop   = "panel_top";
 	private static readonly StringName _panelBottom= "panel_bottom";
 	// When true, shader samples albedo_texture at mesh UV directly (baked UV-space clothing).
-	// When false, uses legacy per-direction panel remap. Default false for backward compat.
-	private static bool _useUVClothing = false;
+	// The bundled avatar and current 1024px templates share the packed UV atlas.
+	private static bool _useUVClothing = true;
 	private static readonly StringName _useUVClothingParam = "use_uv_clothing";
 
 	private static void SetPartPanels(ShaderMaterial mat, string partPrefix)
@@ -1749,19 +1749,12 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 				Clothing c = New<Clothing>();
 				c.Name = asset.Name;
 				c.Image = txt;
-				// Explicitly set Shirt vs Pants type based on asset name so the
-				// texture renders on the correct body parts (torso/arms vs legs).
-				// Check for explicit "shirt" or "pants" in name first; default to Shirt.
+				// Prefer the saved slot; legacy API responses only carried a name hint.
 				string lowerName = asset.Name.ToLowerInvariant();
-				if (lowerName.Contains("pants"))
+				if (asset.AccessoryType == "pants" || (asset.AccessoryType != "shirt" && lowerName.Contains("pants")))
 				{
 					c.Type = Clothing.ClothingType.Pants;
 					hasPants = true;
-				}
-				else if (lowerName.Contains("shirt"))
-				{
-					c.Type = Clothing.ClothingType.Shirt;
-					hasShirt = true;
 				}
 				else
 				{

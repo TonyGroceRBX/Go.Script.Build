@@ -11,7 +11,10 @@ using GoScriptBuild.Shared;
 using GoScriptBuild.Utils;
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using System.Text;
 using System.Text.Json;
+using System.Threading.Tasks;
 
 namespace GoScriptBuild.Datamodel;
 
@@ -45,6 +48,124 @@ public partial class Animator : Instance
 	private int _customAnimCounter = 0;
 
 	public Dictionary<string, GsbAnimFile> CustomAnimations = [];
+	private bool _animationInitialized;
+	private AnimationPlayer? _directPlayer;
+	private bool _directAnimationActive;
+	internal bool IsDirectAnimationPlaying => _directAnimationActive;
+	private string _customAnimationData = "[]";
+	private readonly HashSet<string> _embeddedAnimationNames = new(StringComparer.Ordinal);
+	internal static event Action<Animator>? AnimationReady;
+	private readonly Dictionary<string, string> _directAnimationKeys = new(StringComparer.Ordinal);
+	private readonly Dictionary<string, string> _directOneShotKeys = new(StringComparer.Ordinal);
+	private DirectAnimationOverlay? _directOverlay;
+	private string? _pendingDirectOneShot;
+	private readonly Dictionary<string, (string LibraryKey, AnimationLibrary Library, MeshAnimationAsset.MeshAnimationTypeEnum Type)> _meshLibraries = [];
+	private readonly List<(MeshAnimationAsset Asset, Action<Resource> Handler)> _meshHandlers = [];
+	private string _meshAnimationBindings = "{}";
+	private Dictionary<string, string> _meshAssetIDs = [];
+	private readonly HashSet<string> _resolvingMeshAssets = [];
+
+	// Network IDs are transient; portable authored clips use CustomAnimationData instead.
+	[SyncVar]
+	public string MeshAnimationBindings
+	{
+		get => _meshAnimationBindings;
+		set
+		{
+			if (Encoding.UTF8.GetByteCount(value) > 32768) throw new ArgumentException("Animation bindings exceed 32 KB.");
+			Dictionary<string, string> bindings = JsonSerializer.Deserialize<Dictionary<string, string>>(value)
+				?? throw new ArgumentException("Animation bindings must be an object.");
+			if (bindings.Count > 64 || bindings.Any(pair => string.IsNullOrWhiteSpace(pair.Key) || pair.Key.Length > 128 ||
+				pair.Key.Any(char.IsControl) || string.IsNullOrWhiteSpace(pair.Value) || pair.Value.Length > 128))
+				throw new ArgumentException("Invalid animation binding key or asset ID.");
+			_meshAssetIDs = bindings;
+			_meshAnimationBindings = value;
+			ResolveMeshAnimationBindings();
+			OnPropertyChanged();
+		}
+	}
+
+	private void ResolveMeshAnimationBindings()
+	{
+		if (!_animationInitialized || Root == null) return;
+		foreach (var (key, id) in _meshAssetIDs)
+			if (!AnimationAssetList.ContainsKey(key) && _resolvingMeshAssets.Add(key)) _ = ResolveMeshAnimationBinding(key, id);
+	}
+
+	private async Task ResolveMeshAnimationBinding(string key, string id)
+	{
+		World world = Root;
+		try
+		{
+			NetworkedObject? value = await world.WaitForNetObjectAsync(id);
+			if (Root == world && _animationInitialized && value is MeshAnimationAsset asset &&
+				_meshAssetIDs.GetValueOrDefault(key) == id && !AnimationAssetList.ContainsKey(key)) InternalImportMeshAnimation(key, asset);
+		}
+		catch (Exception exception) { GSB.PrintWarn($"[Animator] Animation binding failed: {exception.Message}"); }
+		finally { _resolvingMeshAssets.Remove(key); }
+	}
+
+	// Embedded skeletal data travels with the world, clones, and initial authoritative state.
+	[SaveInclude, CloneInclude, SyncVar]
+	public string CustomAnimationData
+	{
+		get => _customAnimationData;
+		set
+		{
+			if (Encoding.UTF8.GetByteCount(value) > 2 * 1024 * 1024)
+				throw new ArgumentException("Embedded animation data exceeds 2 MB.");
+			GsbAnimFile[] clips = JsonSerializer.Deserialize<GsbAnimFile[]>(value)
+				?? throw new ArgumentException("Embedded animations must be an array.");
+			if (clips.Length > 64) throw new ArgumentException("At most 64 custom clips are supported.");
+			HashSet<string> names = new(StringComparer.OrdinalIgnoreCase);
+			foreach (GsbAnimFile clip in clips)
+			{
+				if (clip == null) throw new ArgumentException("Null animation clip.");
+				if (!clip.TryValidate(null, out string error)) throw new ArgumentException(error);
+				if (!names.Add(clip.AnimationName)) throw new ArgumentException("Duplicate animation name.");
+				if (JsonSerializer.SerializeToUtf8Bytes(clip).Length > GsbAnimFile.MaxFileSizeBytes)
+					throw new ArgumentException("A custom clip exceeds 256 KB.");
+			}
+			foreach (string oldName in _embeddedAnimationNames)
+			{
+				if (clips.Any(clip => clip.AnimationName == oldName)) continue;
+				CustomAnimations.Remove(oldName);
+				AnimationList.Remove(oldName);
+				if (!_animationInitialized) continue;
+				if (_currentAnimation == oldName) InternalStopAnimation();
+				string key = CustomKey(oldName);
+				AnimationPlayer player = _directPlayer ?? AnimPlay;
+				if (player.HasAnimationLibrary("custom_lib_" + key)) player.RemoveAnimationLibrary("custom_lib_" + key);
+				if (_directPlayer == null)
+				{
+					if (AnimationTree.HasAnimationLibrary("custom_lib_" + key)) AnimationTree.RemoveAnimationLibrary("custom_lib_" + key);
+					if (_dynTrack.HasNode(key)) _dynTrack.RemoveNode(key);
+				}
+			}
+			_embeddedAnimationNames.Clear();
+			_customAnimationData = value;
+			foreach (GsbAnimFile clip in clips)
+			{
+				_embeddedAnimationNames.Add(clip.AnimationName);
+				CustomAnimations[clip.AnimationName] = clip;
+				if (_animationInitialized) ImportCustomAnimation(clip);
+			}
+			if (_animationInitialized && _currentAnimation.Length != 0) InternalPlayAnimation(_currentAnimation);
+			OnPropertyChanged();
+		}
+	}
+
+	internal void StoreCustomAnimations(GsbAnimFile[] clips)
+	{
+		Dictionary<string, GsbAnimFile> merged = new(CustomAnimations, StringComparer.OrdinalIgnoreCase);
+		foreach (GsbAnimFile clip in clips)
+		{
+			if (_animationInitialized && FindAnimationSkeleton((_directPlayer ?? AnimPlay).GetNode((_directPlayer ?? AnimPlay).RootNode), clip.Tracks.Select(track => track.BoneName).ToArray()) == null)
+				throw new ArgumentException($"Clip {clip.AnimationName} does not match the selected Animator's skeleton.");
+			merged[clip.AnimationName] = clip;
+		}
+		CustomAnimationData = JsonSerializer.Serialize(merged.Values.ToArray());
+	}
 
 	public float BlendSpeed = 10f;
 
@@ -118,6 +239,13 @@ public partial class Animator : Instance
 
 	public override void PreDelete()
 	{
+		foreach (var (asset, handler) in _meshHandlers) asset.ResourceLoaded -= handler;
+		_meshHandlers.Clear();
+		if (GodotObject.IsInstanceValid(_directOverlay)) _directOverlay!.QueueFree();
+		_directOverlay = null;
+		_animationInitialized = false;
+		_directAnimationActive = false;
+		_directPlayer = null;
 		// if (HasAuthority)
 		// {
 		// 	Root?.Network?.PeerPreInit -= OnPeerPreInit;
@@ -125,6 +253,12 @@ public partial class Animator : Instance
 
 		AnimationList.Clear();
 		base.PreDelete();
+	}
+
+	public override void EnterTree()
+	{
+		base.EnterTree();
+		if (_animationInitialized) AnimationReady?.Invoke(this);
 	}
 
 	[NetRpc(AuthorityMode.Authority, TransferMode = TransferMode.Reliable)]
@@ -139,6 +273,11 @@ public partial class Animator : Instance
 
 	internal void AnimatorInit()
 	{
+		if ((Parent as GoScriptBuildModel)?.AnimPlayer is AnimationPlayer directPlayer)
+		{
+			BindDirectAnimationPlayer(directPlayer);
+			return;
+		}
 		AnimationTree ??= GDNode.GetNode<AnimationTree>("AnimationTree");
 		// Get the TreeRoot
 		if (AnimationTree.TreeRoot is not AnimationNodeBlendTree tree)
@@ -195,8 +334,70 @@ public partial class Animator : Instance
 		}
 
 		_lastNodeNameInDynState = "DynState";
+		_animationInitialized = true;
+		foreach (GsbAnimFile clip in CustomAnimations.Values) ImportCustomAnimation(clip);
+		foreach (var (key, source) in _meshLibraries.ToArray()) ApplyMeshAnimationLibrary(key, source.LibraryKey, source.Library, source.Type);
 
 		QueuePostAnimationImport();
+		PostAnimationImport();
+		ResolveMeshAnimationBindings();
+		AnimationReady?.Invoke(this);
+	}
+
+	internal void BindDirectAnimationPlayer(AnimationPlayer player)
+	{
+		_directPlayer = player;
+		_animationInitialized = true;
+		foreach (GsbAnimFile clip in CustomAnimations.Values) ImportCustomAnimation(clip);
+		foreach (var (key, source) in _meshLibraries.ToArray()) ApplyMeshAnimationLibrary(key, source.LibraryKey, source.Library, source.Type);
+		PostAnimationImport();
+		ResolveMeshAnimationBindings();
+		AnimationReady?.Invoke(this);
+	}
+
+	internal bool SupportsCustomAnimation(GsbAnimFile clip) => !_animationInitialized ||
+		FindAnimationSkeleton((_directPlayer ?? AnimPlay).GetNode((_directPlayer ?? AnimPlay).RootNode), clip.Tracks.Select(track => track.BoneName).ToArray()) != null;
+
+	private void RegisterDirectAlias(string key, string source, bool oneShot, Animation.LoopModeEnum loop)
+	{
+		if (_directPlayer == null || !_directPlayer.HasAnimation(source)) return;
+		const string libraryKey = "runtime_aliases";
+		if (!_directPlayer.HasAnimationLibrary(libraryKey)) _directPlayer.AddAnimationLibrary(libraryKey, new AnimationLibrary());
+		AnimationLibrary library = _directPlayer.GetAnimationLibrary(libraryKey);
+		string name = (oneShot ? "shot_" : "play_") + Convert.ToHexString(Encoding.UTF8.GetBytes(key));
+		Animation animation = (Animation)_directPlayer.GetAnimation(source).DuplicateDeep();
+		animation.LoopMode = loop;
+		if (library.HasAnimation(name)) library.RemoveAnimation(name);
+		library.AddAnimation(name, animation);
+		(oneShot ? _directOneShotKeys : _directAnimationKeys)[key] = libraryKey + "/" + name;
+		AnimationList.Add(key);
+		if (!oneShot && _currentAnimation == key) InternalPlayAnimation(key);
+	}
+
+	internal bool TryPlayDirectOneShot(string key)
+	{
+		if (_directPlayer == null) return false;
+		string resource = _directOneShotKeys.GetValueOrDefault(key) ?? _directAnimationKeys.GetValueOrDefault(key) ?? key;
+		if (CustomAnimations.ContainsKey(key)) resource = "custom_lib_" + CustomKey(key) + "/" + CustomKey(key);
+		if (!_directPlayer.HasAnimation(resource)) return false;
+		Animation clip = (Animation)_directPlayer.GetAnimation(resource).DuplicateDeep();
+		clip.LoopMode = Animation.LoopModeEnum.None;
+		if (!double.IsFinite(clip.Length) || clip.Length <= 0 || clip.Length > 3600) return false;
+		string[] bones = Enumerable.Range(0, clip.GetTrackCount())
+			.Where(track => clip.TrackGetKeyCount(track) > 1)
+			.Select(track => clip.TrackGetPath(track).ToString().Split(':'))
+			.Select(path => path.Length == 2 ? path[1] : "").ToArray();
+		Skeleton3D? skeleton = FindAnimationSkeleton(_directPlayer.GetNode(_directPlayer.RootNode), bones);
+		if (skeleton == null) return false;
+		if (!GodotObject.IsInstanceValid(_directOverlay) || _directOverlay!.GetParent() != skeleton)
+		{
+			if (GodotObject.IsInstanceValid(_directOverlay)) _directOverlay!.QueueFree();
+			_directOverlay = new DirectAnimationOverlay { Name = "AnimatorOneShot", Active = false };
+			skeleton.AddChild(_directOverlay);
+		}
+		_directOverlay!.PlayClip(clip);
+		_pendingDirectOneShot = null;
+		return true;
 	}
 
 	public void QueuePostAnimationImport()
@@ -206,6 +407,7 @@ public partial class Animator : Instance
 
 	public void PostAnimationImport()
 	{
+		_queuePostAnimationImport = false;
 		if (CurrentAnimation != "")
 		{
 			InternalPlayAnimation(CurrentAnimation);
@@ -215,6 +417,7 @@ public partial class Animator : Instance
 	public override void Process(double delta)
 	{
 		base.Process(delta);
+		if (_directPlayer != null) return;
 		if (_dynBlend == null || AnimationTree == null)
 			return;
 		if (!Node.IsInstanceValid(AnimationTree)) return;
@@ -277,6 +480,9 @@ public partial class Animator : Instance
 		InternalImportMeshAnimation(key, asset);
 		if (HasAuthority)
 		{
+			if (!string.IsNullOrEmpty(asset.NetworkedObjectID))
+				MeshAnimationBindings = JsonSerializer.Serialize(AnimationAssetList.Where(pair => !string.IsNullOrEmpty(pair.Value.NetworkedObjectID))
+					.ToDictionary(pair => pair.Key, pair => pair.Value.NetworkedObjectID, StringComparer.Ordinal));
 			Rpc(nameof(NetImportAnimAsset), key, asset.NetworkedObjectID);
 		}
 	}
@@ -298,69 +504,87 @@ public partial class Animator : Instance
 
 	internal void InternalImportMeshAnimation(string key, MeshAnimationAsset asset)
 	{
+		if (string.IsNullOrWhiteSpace(key) || key.Length > 128)
+			throw new ArgumentException("Animation assets require a 1-128 character key and at most 64 bindings.");
+		if (AnimationAssetList.TryGetValue(key, out MeshAnimationAsset? existing))
+		{
+			if (existing == asset) return;
+			throw new ArgumentException($"Animation asset key already registered: {key}");
+		}
+		if (AnimationAssetList.Count >= 64) throw new ArgumentException("At most 64 animation assets are supported.");
 		_customAnimCounter++;
 		AnimationLibrary? prevLib = null;
 		string internalKey = "custom_" + _customAnimCounter;
 		AnimationAssetList.Add(key, asset);
 		asset.LinkTo(this);
 
-		// TODO: Untangle this so it allows for delete animation
-		asset.ResourceLoaded += (res) =>
+		void OnLoaded(Resource res)
 		{
 			if (res is AnimationLibrary animLib)
 			{
 				if (prevLib == animLib) return;
-
 				prevLib = animLib;
-				AnimPlay.AddAnimationLibrary(internalKey, animLib);
-				AnimationTree.AddAnimationLibrary(internalKey, animLib);
-
-				var animList = animLib.GetAnimationList();
-				List<string> importedAnim = [];
-				foreach (var item in animList)
-				{
-					Animation anim = animLib.GetAnimation(item);
-					PreprocessAnimation(anim);
-					string k = key + "/" + item;
-					string ik = internalKey + "/" + item;
-					importedAnim.Add(k);
-					if (asset.AnimationType == MeshAnimationAsset.MeshAnimationTypeEnum.OneShot)
-					{
-						ImportOneShotAnimationRaw(k, ik);
-					}
-					else if (asset.AnimationType == MeshAnimationAsset.MeshAnimationTypeEnum.OneShotImpluse)
-					{
-						ImportOneShotAnimationRaw(k, ik, true);
-					}
-					else if (asset.AnimationType == MeshAnimationAsset.MeshAnimationTypeEnum.Looped)
-					{
-						anim.LoopMode = Animation.LoopModeEnum.Linear;
-						ImportAnimationRaw(k, ik, Animation.LoopModeEnum.Linear);
-					}
-					else if (asset.AnimationType == MeshAnimationAsset.MeshAnimationTypeEnum.PingPong)
-					{
-						anim.LoopMode = Animation.LoopModeEnum.Pingpong;
-						ImportAnimationRaw(k, ik, Animation.LoopModeEnum.Pingpong);
-					}
-					else
-					{
-						anim.LoopMode = Animation.LoopModeEnum.None;
-						ImportAnimationRaw(k, ik, Animation.LoopModeEnum.None);
-					}
-				}
-
-				// Play animation if newly imported exists
-				if (importedAnim.Contains(CurrentAnimation))
-				{
-					PlayAnimation(CurrentAnimation);
-				}
+				_meshLibraries[key] = (internalKey, animLib, asset.AnimationType);
+				if (!_animationInitialized) return;
+				try { ApplyMeshAnimationLibrary(key, internalKey, animLib, asset.AnimationType); }
+				catch (Exception exception) { GSB.PrintWarn($"[Animator] Animation asset rejected: {exception.Message}"); }
 			}
+		}
+		asset.ResourceLoaded += OnLoaded;
+		_meshHandlers.Add((asset, OnLoaded));
+		if (asset.Resource != null) OnLoaded(asset.Resource);
+		else asset.LoadResource();
+	}
+
+	internal void ApplyMeshAnimationLibrary(string key, string internalKey, AnimationLibrary source, MeshAnimationAsset.MeshAnimationTypeEnum type)
+	{
+		AnimationLibrary library = new();
+		Animation.LoopModeEnum loop = type switch
+		{
+			MeshAnimationAsset.MeshAnimationTypeEnum.Looped => Animation.LoopModeEnum.Linear,
+			MeshAnimationAsset.MeshAnimationTypeEnum.PingPong => Animation.LoopModeEnum.Pingpong,
+			_ => Animation.LoopModeEnum.None
 		};
-		asset.LoadResource();
+		AnimationPlayer player = _directPlayer ?? AnimPlay;
+		if (source.GetAnimationList().Count() > 64) throw new ArgumentException("Animation library exceeds 64 clips.");
+		foreach (StringName item in source.GetAnimationList())
+		{
+			Animation animation = (Animation)source.GetAnimation(item).DuplicateDeep();
+			if (_directPlayer != null)
+			{
+				Node root = player.GetNode(player.RootNode);
+				Skeleton3D skeleton = FindAnimationSkeleton(root, []) ?? throw new ArgumentException("Rig skeleton is missing.");
+				animation.LoopMode = Animation.LoopModeEnum.None;
+				GsbAnimFile clip = GsbAnimFile.FromAnimation(key + "/" + item, animation,
+					Enumerable.Range(0, skeleton.GetBoneCount()).Select(index => skeleton.GetBoneName(index).ToString()));
+				animation = clip.CreateAnimation(root.GetPathTo(skeleton).ToString());
+			}
+			else PreprocessAnimation(animation);
+			animation.LoopMode = loop;
+			library.AddAnimation(item, animation);
+		}
+		if (player.HasAnimationLibrary(internalKey)) player.RemoveAnimationLibrary(internalKey);
+		player.AddAnimationLibrary(internalKey, library);
+		if (_directPlayer == null)
+		{
+			if (AnimationTree.HasAnimationLibrary(internalKey)) AnimationTree.RemoveAnimationLibrary(internalKey);
+			AnimationTree.AddAnimationLibrary(internalKey, library);
+		}
+		foreach (StringName item in library.GetAnimationList())
+		{
+			string publicKey = key + "/" + item;
+			string resourceKey = internalKey + "/" + item;
+			if (type == MeshAnimationAsset.MeshAnimationTypeEnum.OneShot || type == MeshAnimationAsset.MeshAnimationTypeEnum.OneShotImpluse)
+				ImportOneShotAnimationRaw(publicKey, resourceKey, type == MeshAnimationAsset.MeshAnimationTypeEnum.OneShotImpluse);
+			else ImportAnimationRaw(publicKey, resourceKey, loop);
+		}
+		if (_currentAnimation.StartsWith(key + "/", StringComparison.Ordinal)) InternalPlayAnimation(_currentAnimation);
+		if (_pendingDirectOneShot != null) TryPlayDirectOneShot(_pendingDirectOneShot);
 	}
 
 	internal void ImportAnimationRaw(string animationKey, string animationName, Godot.Animation.LoopModeEnum loopMode = Godot.Animation.LoopModeEnum.Linear)
 	{
+		if (_directPlayer != null) { RegisterDirectAlias(animationKey, animationName, false, loopMode); return; }
 		string filteredAnimKey = animationKey.Replace('/', '_');
 		if (_dynTrack.HasNode(filteredAnimKey))
 		{
@@ -392,6 +616,7 @@ public partial class Animator : Instance
 
 	internal void ImportOneShotAnimationRaw(string animationKey, string animationName, bool impluse = false)
 	{
+		if (_directPlayer != null) { RegisterDirectAlias(animationKey, animationName, true, Animation.LoopModeEnum.None); return; }
 		string oneshotKey = animationKey.Replace('/', '_') + "_oneshot";
 		string animKey = animationKey.Replace('/', '_') + "_anim";
 		if (_blendTree.HasNode(oneshotKey) || _blendTree.HasNode(animKey))
@@ -500,6 +725,12 @@ public partial class Animator : Instance
 	}
 
 	[ScriptMethod]
+	public string[] GetAnimationNames() => (_directPlayer?.GetAnimationList() ?? [])
+		.Where(name => !name.StartsWith("custom_lib_", StringComparison.Ordinal))
+		.Concat(AnimationList).Concat(CustomAnimations.Keys).Distinct(StringComparer.Ordinal)
+		.OrderBy(name => name, StringComparer.OrdinalIgnoreCase).ToArray();
+
+	[ScriptMethod]
 	public void PlayAnimation(string animationKey)
 	{
 		InternalPlayAnimation(animationKey);
@@ -518,7 +749,29 @@ public partial class Animator : Instance
 
 	private void InternalPlayAnimation(string animationKey)
 	{
-		CurrentAnimation = animationKey;
+		if (_currentAnimation != animationKey)
+		{
+			_currentAnimation = animationKey;
+			OnPropertyChanged(nameof(CurrentAnimation));
+		}
+		if (!_animationInitialized) return;
+		AbortCurrentOneShot();
+		if (CustomAnimations.TryGetValue(animationKey, out GsbAnimFile? custom))
+		{
+			InternalPlayCustomAnimation(custom);
+			return;
+		}
+		string directKey = _directAnimationKeys.GetValueOrDefault(animationKey) ?? animationKey;
+		if (_directPlayer != null && _directPlayer.HasAnimation(directKey))
+		{
+			_directAnimationActive = true;
+			_directPlayer.SpeedScale = 1;
+			_directPlayer.Play(directKey);
+			return;
+		}
+		if (_directAnimationActive) _directPlayer?.Stop();
+		_directAnimationActive = false;
+		if (_directPlayer != null) return; // Await clip/alias readiness; never drive the disabled legacy tree.
 		string filteredAnimKey = animationKey.Replace('/', '_');
 
 		AbortCurrentOneShot();
@@ -528,6 +781,7 @@ public partial class Animator : Instance
 		// Call on next frame, wait for stop to run properly
 		Callable.From(() =>
 		{
+			if (!_animationInitialized || _currentAnimation != animationKey) return;
 			if (_dynTrack.HasNode(filteredAnimKey))
 			{
 				_dynPlayback.Start(filteredAnimKey);
@@ -543,8 +797,14 @@ public partial class Animator : Instance
 	}
 
 	[NetRpc(AuthorityMode.Authority, CallLocal = true, TransferMode = TransferMode.Reliable)]
-	private async void NetPlayOneShotAnimation(string animationKey)
+	private void NetPlayOneShotAnimation(string animationKey)
 	{
+		if (_directPlayer != null)
+		{
+			if (!TryPlayDirectOneShot(animationKey)) _pendingDirectOneShot = animationKey;
+			return;
+		}
+		if (!_animationInitialized) return;
 		if (!AnimationList.Contains(animationKey)) { return; }
 		string filteredAnimKey = animationKey.Replace('/', '_');
 
@@ -567,8 +827,7 @@ public partial class Animator : Instance
 	[ScriptMethod]
 	public void StopAnimation()
 	{
-		// If dynblend value is already none, return
-		if (_targetDynBlendValue == 0) return;
+		if (_targetDynBlendValue == 0 && !_directAnimationActive && _currentAnimation.Length == 0) return;
 		InternalStopAnimation();
 
 		if (HasAuthority)
@@ -603,13 +862,25 @@ public partial class Animator : Instance
 
 	private void InternalStopAnimation()
 	{
-		CurrentAnimation = "";
+		if (_currentAnimation.Length != 0)
+		{
+			_currentAnimation = "";
+			OnPropertyChanged(nameof(CurrentAnimation));
+		}
+		if (_directAnimationActive) _directPlayer?.Stop();
+		_directAnimationActive = false;
 		// Stop Dyn playback & Reset blend value to zero
 		_targetDynBlendValue = 0;
 	}
 
 	private void AbortCurrentOneShot()
 	{
+		_directOverlay?.StopClip();
+		_pendingDirectOneShot = null;
+		if (_directPlayer != null) return;
+		if (_pendingOneShot != null && AnimationTree != null)
+			AnimationTree.Set(_pendingOneShot + "/request", (int)AnimationNodeOneShot.OneShotRequest.Abort);
+		_pendingOneShot = null;
 		if (_currentOneShot != null)
 		{
 			AnimationTree.Set(_currentOneShot + "/request", (int)AnimationNodeOneShot.OneShotRequest.Abort);
@@ -630,7 +901,7 @@ public partial class Animator : Instance
 			return;
 		}
 
-		InternalPlayCustomAnimation(anim);
+		InternalPlayAnimation(animName);
 
 		if (HasAuthority)
 		{
@@ -641,23 +912,23 @@ public partial class Animator : Instance
 	[NetRpc(AuthorityMode.Authority, TransferMode = TransferMode.Reliable)]
 	private void NetPlayCustomAnimation(string animName)
 	{
-		if (!CustomAnimations.TryGetValue(animName, out GsbAnimFile? anim)) return;
-		InternalPlayCustomAnimation(anim);
+		// Keep the requested state when reliable clip data is still being applied.
+		InternalPlayAnimation(animName);
 	}
 
 	[NetRpc(AuthorityMode.Authority, TransferMode = TransferMode.Reliable)]
 	internal void NetRecvCustomAnimations(byte[][] raws, string[] names)
 	{
-		CustomAnimations.Clear();
+		if (raws.Length != names.Length || names.Length > 64) return;
 		for (int i = 0; i < names.Length; i++)
 		{
 			try
 			{
-				GsbAnimFile? anim = JsonSerializer.Deserialize<GsbAnimFile>(System.Text.Encoding.UTF8.GetString(raws[i]));
-				if (anim != null)
+				if (raws[i].Length > GsbAnimFile.MaxFileSizeBytes) continue;
+				GsbAnimFile? anim = JsonSerializer.Deserialize<GsbAnimFile>(Encoding.UTF8.GetString(raws[i]));
+				if (anim != null && names[i] == anim.AnimationName && anim.TryValidate(null, out _))
 				{
-					CustomAnimations[names[i]] = anim;
-					ImportCustomAnimation(anim);
+					RegisterCustomAnimation(anim);
 				}
 			}
 			catch (Exception ex)
@@ -669,25 +940,42 @@ public partial class Animator : Instance
 
 	internal void RegisterCustomAnimation(GsbAnimFile anim)
 	{
+		if (!anim.TryValidate(null, out string error)) throw new ArgumentException(error);
 		CustomAnimations[anim.AnimationName] = anim;
-		ImportCustomAnimation(anim);
+		if (_animationInitialized)
+		{
+			ImportCustomAnimation(anim);
+			if (_currentAnimation == anim.AnimationName) InternalPlayAnimation(_currentAnimation);
+		}
 	}
 
 	private void InternalPlayCustomAnimation(GsbAnimFile anim)
 	{
-		string filteredKey = "custom_" + anim.AnimationName.Replace('/', '_');
+		string filteredKey = CustomKey(anim.AnimationName);
+		if (_directPlayer != null)
+		{
+			string key = "custom_lib_" + filteredKey + "/" + filteredKey;
+			if (!_directPlayer.HasAnimation(key)) ImportCustomAnimation(anim);
+			if (_directPlayer.HasAnimation(key))
+			{
+				_directAnimationActive = true;
+				_directPlayer.SpeedScale = 1;
+				_directPlayer.Play(key);
+			}
+			return;
+		}
 
 		if (!_dynTrack.HasNode(filteredKey))
 		{
 			ImportCustomAnimation(anim);
 		}
 
-		CurrentAnimation = anim.AnimationName;
 		AbortCurrentOneShot();
 		_dynPlayback.Stop();
 
 		Callable.From(() =>
 		{
+			if (!_animationInitialized || _currentAnimation != anim.AnimationName) return;
 			if (_dynTrack.HasNode(filteredKey))
 			{
 				_dynPlayback.Start(filteredKey);
@@ -698,25 +986,36 @@ public partial class Animator : Instance
 
 	private void ImportCustomAnimation(GsbAnimFile anim)
 	{
-		string filteredKey = "custom_" + anim.AnimationName.Replace('/', '_');
-		if (_dynTrack.HasNode(filteredKey)) return;
+		AnimationPlayer player = _directPlayer ?? AnimPlay;
+		Node root = player.GetNode(player.RootNode);
+		Skeleton3D? skeleton = FindAnimationSkeleton(root, anim.Tracks.Select(track => track.BoneName).ToArray());
+		if (skeleton == null || !anim.TryValidate(Enumerable.Range(0, skeleton.GetBoneCount()).Select(skeleton.GetBoneName).Select(name => name.ToString()), out _))
+		{
+			GSB.PrintWarn($"[Animator] Clip {anim.AnimationName} does not match this rig's bones.");
+			return;
+		}
+		string filteredKey = CustomKey(anim.AnimationName);
+		string internalKey = "custom_lib_" + filteredKey;
+		if (player.HasAnimationLibrary(internalKey)) player.RemoveAnimationLibrary(internalKey);
 
 		// Create a Godot.Animation from the bone track data
-		Godot.Animation godotAnim = CreateGodotAnimation(anim);
+		Godot.Animation godotAnim = anim.CreateAnimation(root.GetPathTo(skeleton).ToString());
 
 		// Create a temporary AnimationLibrary and register it
 		AnimationLibrary animLib = new();
 		animLib.AddAnimation(filteredKey, godotAnim);
 
-		string internalKey = "custom_lib_" + anim.AnimationName.Replace('/', '_');
-		AnimPlay.AddAnimationLibrary(internalKey, animLib);
+		player.AddAnimationLibrary(internalKey, animLib);
+		if (_directPlayer != null) { AnimationList.Add(anim.AnimationName); return; }
+		if (AnimationTree.HasAnimationLibrary(internalKey)) AnimationTree.RemoveAnimationLibrary(internalKey);
 		AnimationTree.AddAnimationLibrary(internalKey, animLib);
+		if (_dynTrack.HasNode(filteredKey)) return;
 
 		// Import into the state machine
 		AnimationList.Add(anim.AnimationName);
 		AnimationNodeAnimation animationNode = new()
 		{
-			Animation = filteredKey,
+			Animation = internalKey + "/" + filteredKey,
 			LoopMode = anim.Loop ? Animation.LoopModeEnum.Linear : Animation.LoopModeEnum.None
 		};
 		_dynTrack.AddNode(filteredKey, animationNode, new Vector2(0, 200));
@@ -731,33 +1030,17 @@ public partial class Animator : Instance
 		});
 	}
 
-	private static Godot.Animation CreateGodotAnimation(GsbAnimFile anim)
+	private static string CustomKey(string name) => "custom_" + Convert.ToHexString(Encoding.UTF8.GetBytes(name));
+
+	private static Skeleton3D? FindAnimationSkeleton(Node root, string[] bones)
 	{
-		Godot.Animation godotAnim = new()
+		if (root is Skeleton3D skeleton && bones.All(bone => skeleton.FindBone(bone) >= 0)) return skeleton;
+		foreach (Node child in root.GetChildren())
 		{
-			Length = anim.Duration,
-			LoopMode = anim.Loop ? Animation.LoopModeEnum.Linear : Animation.LoopModeEnum.None
-		};
-
-		foreach (BoneTrack track in anim.Tracks)
-		{
-			string trackPath = $"Poly/Skeleton3D:{track.BoneName}";
-			int trackIdx = godotAnim.AddTrack(Animation.TrackType.Rotation3D);
-			godotAnim.TrackSetPath(trackIdx, trackPath);
-
-			// Sort keyframes by time
-			BoneKeyframe[] sorted = [.. track.Keyframes];
-			Array.Sort(sorted, (a, b) => a.Time.CompareTo(b.Time));
-
-			for (int i = 0; i < sorted.Length; i++)
-			{
-				BoneKeyframe kf = sorted[i];
-				Quaternion q = kf.ToQuaternion();
-				godotAnim.TrackInsertKey(trackIdx, kf.Time, q);
-			}
+			Skeleton3D? found = FindAnimationSkeleton(child, bones);
+			if (found != null) return found;
 		}
-
-		return godotAnim;
+		return null;
 	}
 
 	// We need this for now since memory pack doesn't like dictionaries in release builds
