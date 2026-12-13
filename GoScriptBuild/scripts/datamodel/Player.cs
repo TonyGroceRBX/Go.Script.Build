@@ -977,6 +977,35 @@ public sealed partial class Player : NPC
 		ChatBubbleVisible = true;
 	}
 
+	[ScriptMethod]
+	public async Task<bool> IsInGuildAsync(int guildID)
+	{
+		return (await GoScriptBuildAPI.GetGuildMember(guildID, UserID)).HasValue;
+	}
+
+	[ScriptMethod]
+	public async Task<int> GetRankInGuildAsync(int guildID)
+	{
+		return (await GoScriptBuildAPI.GetGuildMember(guildID, UserID))?.RankOrder ?? 0;
+	}
+
+	[ScriptMethod]
+	public async Task<string> GetRoleInGuildAsync(int guildID)
+	{
+		var membership = await GoScriptBuildAPI.GetGuildMember(guildID, UserID);
+		return membership?.RoleName ?? membership?.Role ?? "Guest";
+	}
+
+	[ScriptMethod]
+	public async Task<string> GetGuildRelationAsync(int guildID, int targetGuildID)
+	{
+		if (guildID <= 0 || targetGuildID <= 0) throw new ArgumentOutOfRangeException(nameof(guildID));
+		var guild = await GoScriptBuildAPI.GetGuildFromID(guildID);
+		if (guild.Allies?.Any(relation => relation.Id == targetGuildID) == true) return "ally";
+		if (guild.Enemies?.Any(relation => relation.Id == targetGuildID) == true) return "enemy";
+		return "neutral";
+	}
+
 	public async Task WarpToSpawnPoint()
 	{
 		if (Root.Environment.SpawnPoints.Count > 0)

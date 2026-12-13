@@ -83,6 +83,15 @@ public static class GoScriptBuildAPI
 		);
 	}
 
+	public static async Task<APIGuildMembershipLookup?> GetGuildMember(int guildID, int userID)
+	{
+		if (guildID <= 0 || userID <= 0) return null;
+		using var response = await _client.GetAsync(Globals.ApiEndpoint.PathJoin($"/v1/guilds/{guildID}/member/{userID}"));
+		if (response.StatusCode == System.Net.HttpStatusCode.NotFound) return null;
+		response.EnsureSuccessStatusCode();
+		return await response.Content.ReadFromJsonAsync(APIGenerationContext.Default.APIGuildMembershipLookup);
+	}
+
 	public static Task<APIGuildCreateResponse> CreateGuild(APIGuildCreateRequest req)
 	{
 		return _client.PostAsJsonAsync(
@@ -111,12 +120,13 @@ public static class GoScriptBuildAPI
 		}).Unwrap();
 	}
 
-	public static Task<APIGuildRole[]?> GetGuildRoles(int guildID)
+	public static async Task<APIGuildRole[]?> GetGuildRoles(int guildID)
 	{
-		return _client.GetFromJsonAsync(
+		var result = await _client.GetFromJsonAsync(
 			Globals.MainEndpoint.PathJoin($"/api/guilds/{guildID}/roles"),
-			APIGenerationContext.Default.APIGuildRoleArray
+			APIGenerationContext.Default.APIGuildRolesResponse
 		);
+		return result.Roles;
 	}
 
 	public static Task<APIGuildRoleResponse> CreateOrUpdateGuildRole(int guildID, APIGuildRoleRequest req)
@@ -142,12 +152,13 @@ public static class GoScriptBuildAPI
 		return await resp.Content.ReadFromJsonAsync(APIGenerationContext.Default.APIGuildRoleResponse);
 	}
 
-	public static Task<APIGuildWallPost[]?> GetGuildWallPosts(int guildID)
+	public static async Task<APIGuildWallPost[]?> GetGuildWallPosts(int guildID)
 	{
-		return _client.GetFromJsonAsync(
+		var result = await _client.GetFromJsonAsync(
 			Globals.MainEndpoint.PathJoin($"/api/guilds/{guildID}/wall"),
-			APIGenerationContext.Default.APIGuildWallPostArray
+			APIGenerationContext.Default.APIGuildWallResponse
 		);
+		return result.Posts;
 	}
 
 	public static Task<APIGuildWallPostResponse> CreateGuildWallPost(int guildID, APIGuildWallPostRequest req)

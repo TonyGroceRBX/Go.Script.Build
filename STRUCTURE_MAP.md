@@ -2,8 +2,8 @@
 Where things live and how they connect. Update when structure changes.
 
 ## Repos
-- Engine: /home/tony/Dev/Go.Script.Build (this repo). Website: /home/tony/gsb-web (Cloudflare Pages + D1 + R2, project `goscriptbuild-web`).
-- Deploy web: `cd /home/tony/gsb-web && bun run build && npx wrangler pages deploy dist --project-name goscriptbuild-web --commit-dirty=true`.
+- Engine: /home/tony/Dev/Go.Script.Build (this repo). Website: /home/tony/Dev/gsb-web (Cloudflare Pages + D1 + R2, project `goscriptbuild-web`).
+- Deploy web: `cd /home/tony/Dev/gsb-web && bun run build && npx wrangler pages deploy dist --project-name goscriptbuild-web --commit-dirty=true`.
 
 ## Site <-> engine contract
 - Engine base URL: `BrandConfig.ApiEndpoint` = site origin. Engine calls `/v1/...` handled by `gsb-web/functions/v1/**` (users/:id, users/:id/avatar, assets/serve/:id/*, game/server/validate, guilds/:id, guilds/:id/member/:userId).

@@ -62,13 +62,20 @@ public static class SiteAccount
 			req.Headers.TryAddWithoutValidation("Authorization", "Bearer " + Token);
 			using HttpResponseMessage res = await _http.SendAsync(req);
 			if (res.StatusCode == System.Net.HttpStatusCode.Unauthorized) { SignOut(); return false; }
-			return res.IsSuccessStatusCode;
+			if (!res.IsSuccessStatusCode) return false;
+			using JsonDocument doc = await JsonDocument.ParseAsync(await res.Content.ReadAsStreamAsync());
+			if (!doc.RootElement.TryGetProperty("user", out JsonElement user) || user.ValueKind != JsonValueKind.Object)
+			{
+				SignOut();
+				return false;
+			}
+			return true;
 		}
-		catch { return true; }
+		catch { return false; }
 	}
 
 	/// <summary>Signs in with the website account. Returns null on success or a message to show the user.</summary>
-	public static async Task<string?> LoginAsync(string username, string password, string? totp = null)
+	public static async Task<string?> LoginAsync(string username, string password, string? totp = null, Func<bool>? accept = null)
 	{
 		try
 		{
@@ -80,6 +87,7 @@ public static class SiteAccount
 			if (res.IsSuccessStatusCode && root.TryGetProperty("token", out JsonElement t) && !string.IsNullOrEmpty(t.GetString()))
 			{
 				string name = root.TryGetProperty("user", out JsonElement u) && u.TryGetProperty("username", out JsonElement n) ? n.GetString() ?? username : username;
+				if (accept != null && !accept()) return "Sign-in cancelled.";
 				SetToken(t.GetString()!, name);
 				return null;
 			}
@@ -87,5 +95,76 @@ public static class SiteAccount
 			return root.TryGetProperty("error", out JsonElement e) ? e.GetString() ?? "Login failed." : "Login failed.";
 		}
 		catch (Exception ex) { return "Could not reach goscriptbuild.com: " + ex.Message; }
+	}
+
+	public sealed class DeviceAuthInfo
+	{
+		public string DeviceCode { get; set; } = "";
+		public string UserCode { get; set; } = "";
+		public string VerificationUri { get; set; } = "";
+		public string VerificationUriComplete { get; set; } = "";
+		public int ExpiresIn { get; set; } = 600;
+		public int Interval { get; set; } = 2;
+	}
+
+	public enum DevicePollStatus { Pending, SlowDown, Approved, Denied, Expired, Error }
+
+	public readonly struct DevicePollResult
+	{
+		public DevicePollStatus Status { get; init; }
+		public string? Error { get; init; }
+		public string? Token { get; init; }
+		public string? Username { get; init; }
+	}
+
+	/// <summary>Starts a browser-based sign-in. The returned code is shown to the user; the device code never leaves this process.</summary>
+	public static async Task<DeviceAuthInfo?> BeginDeviceSignInAsync()
+	{
+		try
+		{
+			using HttpResponseMessage res = await _http.PostAsync(BrandConfig.MainEndpoint + "api/auth/device/start", new StringContent("{}", Encoding.UTF8, "application/json"));
+			if (!res.IsSuccessStatusCode) return null;
+			using JsonDocument doc = await JsonDocument.ParseAsync(await res.Content.ReadAsStreamAsync());
+			JsonElement root = doc.RootElement;
+			if (!root.TryGetProperty("device_code", out JsonElement dc) || string.IsNullOrEmpty(dc.GetString())) return null;
+			return new DeviceAuthInfo
+			{
+				DeviceCode = dc.GetString()!,
+				UserCode = root.TryGetProperty("user_code", out JsonElement uc) ? uc.GetString() ?? "" : "",
+				VerificationUri = root.TryGetProperty("verification_uri", out JsonElement vu) ? vu.GetString() ?? "" : "",
+				VerificationUriComplete = root.TryGetProperty("verification_uri_complete", out JsonElement vc) ? vc.GetString() ?? "" : "",
+				ExpiresIn = root.TryGetProperty("expires_in", out JsonElement ei) && ei.TryGetInt32(out int e) ? e : 600,
+				Interval = root.TryGetProperty("interval", out JsonElement iv) && iv.TryGetInt32(out int i) ? Math.Max(1, i) : 2,
+			};
+		}
+		catch { return null; }
+	}
+
+	/// <summary>Polls once. The live caller must explicitly accept and store an approved session.</summary>
+	public static async Task<DevicePollResult> PollDeviceSignInAsync(DeviceAuthInfo info)
+	{
+		try
+		{
+			string body = JsonSerializer.Serialize(new { device_code = info.DeviceCode });
+			using StringContent content = new(body, Encoding.UTF8, "application/json");
+			using HttpResponseMessage res = await _http.PostAsync(BrandConfig.MainEndpoint + "api/auth/device/poll", content);
+			using JsonDocument doc = await JsonDocument.ParseAsync(await res.Content.ReadAsStreamAsync());
+			JsonElement root = doc.RootElement;
+			if (res.IsSuccessStatusCode && root.TryGetProperty("token", out JsonElement t) && !string.IsNullOrEmpty(t.GetString()))
+			{
+				string name = root.TryGetProperty("user", out JsonElement u) && u.TryGetProperty("username", out JsonElement n) ? n.GetString() ?? "" : "";
+				return new DevicePollResult { Status = DevicePollStatus.Approved, Token = t.GetString(), Username = name };
+			}
+			string? error = root.TryGetProperty("error", out JsonElement e) ? e.GetString() : null;
+			return error switch
+			{
+				"authorization_pending" => new DevicePollResult { Status = DevicePollStatus.Pending },
+				"slow_down" => new DevicePollResult { Status = DevicePollStatus.SlowDown },
+				"access_denied" => new DevicePollResult { Status = DevicePollStatus.Denied },
+				"expired_token" => new DevicePollResult { Status = DevicePollStatus.Expired },
+				_ => new DevicePollResult { Status = DevicePollStatus.Error, Error = error ?? $"HTTP {(int)res.StatusCode}" },
+			};
+		}
+		catch (Exception ex) { return new DevicePollResult { Status = DevicePollStatus.Error, Error = ex.Message }; }
 	}
 }

@@ -29,3 +29,23 @@ Thumbs.db
 
 # EOSG credentials (paste your Epic Developer Portal keys here)
 eos_config.cfg
+_wip_patches/
+
+# Secrets & local env
+.env
+.env.*
+.dev.vars
+*.pem
+*.key
+
+# Local WIP & build outputs
+node_modules/
+dist/
+.flatpak-builder/
+*.flatpak
+*.AppImage
+*.exe
+*.dmg
+*.pkg
+*.zip
+*.tar.gz

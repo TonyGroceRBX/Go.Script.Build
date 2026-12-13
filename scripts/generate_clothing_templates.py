@@ -1,179 +1,79 @@
 #!/usr/bin/env python3
-"""
-generate_clothing_templates.py
+"""Validate preserved clothing guides, or generate atlas guides into an explicit output directory."""
+import argparse
+from pathlib import Path
 
-Generates UV-accurate clothing templates (shirt + pants) for GoScriptBuild
-with per-direction panels (FRONT, BACK, LEFT, RIGHT, TOP, BOTTOM) for each
-body part. Each body part gets a rectangular region on the template, divided
-into a 3x2 grid of direction sub-panels:
-
-    +----------+----------+----------+
-    |  FRONT   |   TOP    |   BACK   |
-    +----------+----------+----------+
-    |   LEFT   |  RIGHT   |  BOTTOM  |
-    +----------+----------+----------+
-
-This lets artists paint each side of each body part independently.
-The engine limb.gdshader samples the correct sub-panel based on the
-fragment's face-normal direction.
-
-NOTE: The pixel rects actually used by the engine shader are defined in
-GoScriptBuildModel.cs (_shirtPanels / _pantsPanels) and mirrored in the
-web preview (CharacterPreview.tsx). Those rects are the source of truth
-for engine panel mapping; this script generates a general labelled layout
-for artist reference.
-"""
-
-import os
-from PIL import Image, ImageDraw, ImageFont
-
-CANVAS = 1024
-MARGIN = 24
-GAP = 12
-
-# Direction sub-panel layout within a body-part region (3 columns x 2 rows)
-DIRS = ["FRONT", "TOP", "BACK", "LEFT", "RIGHT", "BOTTOM"]
-DIR_COLORS = {
-    "FRONT": (0, 220, 0),
-    "BACK":  (220, 0, 0),
-    "LEFT":  (0, 0, 220),
-    "RIGHT": (220, 220, 0),
-    "TOP":   (220, 0, 220),
-    "BOTTOM":(0, 220, 220),
-}
-
-# Body part regions on the canvas: (x, y, w, h)
-# Shirt parts: torso, left arm, right arm
-SHIRT_PARTS = {
-    "Torso":   (MARGIN, MARGIN, 420, 460),
-    "LeftArm": (MARGIN + 420 + GAP, MARGIN, 180, 460),
-    "RightArm":(MARGIN + 420 + GAP + 180 + GAP, MARGIN, 220, 460),
-}
-
-# Pants parts: left leg, right leg
-PANTS_PARTS = {
-    "LeftLeg":  (MARGIN, MARGIN, 300, 460),
-    "RightLeg": (MARGIN + 300 + GAP, MARGIN, 300, 460),
-}
+import numpy as np
+import trimesh
+from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 
-def draw_part_region(draw, x, y, w, h, part_name, font_bold, font_small):
-    """Draw one body part region divided into 6 direction sub-panels."""
-    cols = 3
-    rows = 2
-    cw = w / cols
-    ch = h / rows
-
-    for i, d in enumerate(DIRS):
-        col = i % cols
-        row = i // cols
-        dx = x + col * cw
-        dy = y + row * ch
-        color = DIR_COLORS[d]
-
-        # Fill sub-panel
-        draw.rectangle([dx, dy, dx + cw, dy + ch], fill=color)
-
-        # Border
-        draw.rectangle([dx, dy, dx + cw, dy + ch], outline=(40, 40, 50), width=2)
-
-        # Label
-        label = f"{part_name} {d}"
-        bbox = draw.textbbox((0, 0), label, font=font_bold)
-        lw = bbox[2] - bbox[0]
-        lh = bbox[3] - bbox[1]
-        lx = dx + cw / 2 - lw / 2
-        ly = dy + ch / 2 - lh / 2
-        draw.rectangle([lx - 3, ly - 3, lx + lw + 3, ly + lh + 3], fill=(0, 0, 0))
-        draw.text((lx, ly), label, font=font_bold, fill=(255, 255, 255))
+SIZE = 1024
+PARTS = {'Surface_1': 'pants', 'Surface_2': 'pants', 'Surface_3': 'shirt',
+         'Surface_5': 'shirt', 'Surface_8': 'shirt'}
 
 
-def render_template(parts, canvas=CANVAS, title="GSB Clothing Template (UV-Accurate Wrap)"):
-    img = Image.new("RGB", (canvas, canvas), (15, 18, 26))
-    draw = ImageDraw.Draw(img)
-
-    try:
-        font_bold = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 16)
-        font_small = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 12)
-        font_title = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 24)
-    except Exception:
-        font_bold = ImageFont.load_default()
-        font_small = ImageFont.load_default()
-        font_title = ImageFont.load_default()
-
-    # Draw each body part region
-    for part_name, (x, y, w, h) in parts.items():
-        draw_part_region(draw, x, y, w, h, part_name, font_bold, font_small)
-
-    # Title
-    draw.text((canvas / 2, 26), title, font=font_title,
-              anchor="mm", fill=(255, 255, 255))
-
-    # Legend
-    ly = 58
-    draw.text((MARGIN, ly), "Face directions (paint each side independently):", font=font_small, fill=(200, 200, 200))
-    ly += 16
-    for d, c in DIR_COLORS.items():
-        draw.rectangle([MARGIN, ly, MARGIN + 16, ly + 16], fill=c)
-        draw.text((MARGIN + 22, ly - 1), d, font=font_small, fill=(255, 255, 255))
-        ly += 18
-
-    # Panel map for engine integration
-    ly = canvas - 120
-    draw.text((MARGIN, ly), "Engine panel map (px):", font=font_small, fill=(200, 200, 200))
-    ly += 16
-    for part_name, (x, y, w, h) in parts.items():
-        cw = w / 3
-        ch = h / 2
-        for i, d in enumerate(DIRS):
-            col = i % 3
-            row = i // 3
-            dx = x + col * cw
-            dy = y + row * ch
-            draw.text((MARGIN, ly), f"{part_name} {d}: ({int(dx)},{int(dy)})-({int(dx+cw)},{int(dy+ch)})",
-                      font=font_small, fill=(160, 160, 170))
-            ly += 14
-
-    return img
+def atlas_masks(model):
+    scene = trimesh.load(model, force='scene', process=False)
+    masks = {kind: Image.new('L', (SIZE, SIZE)) for kind in ('shirt', 'pants')}
+    for node, kind in PARTS.items():
+        _, geometry = scene.graph[node]
+        mesh = scene.geometry[geometry]
+        uv = np.column_stack((mesh.visual.uv[:, 0], 1 - mesh.visual.uv[:, 1]))
+        if not np.isfinite(uv).all() or uv.min() < 0 or uv.max() > 1:
+            raise ValueError(f'{node}: invalid UV coordinates')
+        draw = ImageDraw.Draw(masks[kind])
+        for face in mesh.faces:
+            draw.polygon([tuple(p) for p in uv[face] * SIZE], fill=255)
+    return masks, scene
 
 
-def main():
-    os.makedirs("new-branding/templates", exist_ok=True)
-
-    # Shirt template: torso + arms
-    img = render_template(SHIRT_PARTS, CANVAS, "GSB Shirt Template (Per-Direction Wrap)")
-    img.save("new-branding/templates/gsb_shirt_template.png")
-    print("Saved new-branding/templates/gsb_shirt_template.png")
-
-    # Pants template: legs
-    img = render_template(PANTS_PARTS, CANVAS, "GSB Pants Template (Per-Direction Wrap)")
-    img.save("new-branding/templates/gsb_pants_template.png")
-    print("Saved new-branding/templates/gsb_pants_template.png")
-
-    # Print panel map for engine integration
-    print("\n=== Engine panel map (copy into GoScriptBuildModel.cs) ===")
-    print("// Shirt panels: part.direction -> (x0, y0, x1, y1)")
-    for part_name, (x, y, w, h) in SHIRT_PARTS.items():
-        cw = w / 3
-        ch = h / 2
-        for i, d in enumerate(DIRS):
-            col = i % 3
-            row = i // 3
-            dx = x + col * cw
-            dy = y + row * ch
-            print(f'["{part_name}.{d}"] = Panel({int(dx)}, {int(dy)}, {int(dx + cw)}, {int(dy + ch)}),')
-    print()
-    print("// Pants panels: part.direction -> (x0, y0, x1, y1)")
-    for part_name, (x, y, w, h) in PANTS_PARTS.items():
-        cw = w / 3
-        ch = h / 2
-        for i, d in enumerate(DIRS):
-            col = i % 3
-            row = i // 3
-            dx = x + col * cw
-            dy = y + row * ch
-            print(f'["{part_name}.{d}"] = Panel({int(dx)}, {int(dy)}, {int(dx + cw)}, {int(dy + ch)}),')
+def verify(directory, scene):
+    for kind in ('shirt', 'pants'):
+        path = directory / f'gsb_{kind}_template.png'
+        with Image.open(path) as image:
+            if image.size != (SIZE, SIZE) or 'A' not in image.getbands():
+                raise ValueError(f'{path}: expected 1024x1024 with transparency')
+            alpha = np.array(image.getchannel('A'))
+            for node, expected in PARTS.items():
+                _, geometry = scene.graph[node]
+                mesh = scene.geometry[geometry]
+                centers = mesh.visual.uv[mesh.faces].mean(axis=1)
+                x = np.clip((centers[:, 0] * SIZE).astype(int), 0, SIZE - 1)
+                y = np.clip(((1 - centers[:, 1]) * SIZE).astype(int), 0, SIZE - 1)
+                coverage = float((alpha[y, x] > 0).mean())
+                if (expected == kind and coverage < 0.99) or (expected != kind and coverage > 0.01):
+                    raise ValueError(f'{path}: {node} atlas coverage {coverage:.2%} does not match {kind}')
+            print(f'Verified {path}: 1024x1024 RGBA atlas coverage')
 
 
-if __name__ == "__main__":
+def main(default_output=None):
+    root = Path(__file__).resolve().parents[1]
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--model', type=Path, default=root.parent / 'gsbPlayerModelWork/gsb_rigged_avatar_uv.glb')
+    parser.add_argument('--check-dir', type=Path, default=default_output or root / 'new-branding/templates')
+    parser.add_argument('--output-dir', type=Path, help='Generate new UV guides here; without this option only validate existing artwork')
+    parser.add_argument('--overwrite', action='store_true', help='Explicitly permit replacing generated guide files')
+    args = parser.parse_args()
+    masks, scene = atlas_masks(args.model)
+    if args.output_dir is None:
+        verify(args.check_dir, scene)
+        return
+    targets = [args.output_dir / f'gsb_{kind}_{suffix}.png' for kind in masks for suffix in ('template', 'outline_only')]
+    if not args.overwrite and any(path.exists() for path in targets):
+        parser.error('Output already exists; preserved artwork was not changed. Use a fresh directory or --overwrite.')
+    args.output_dir.mkdir(parents=True, exist_ok=True)
+    for kind, mask in masks.items():
+        outline = ImageChops.subtract(mask, mask.filter(ImageFilter.MinFilter(3)))
+        guide = Image.new('RGBA', (SIZE, SIZE), (79, 140, 255) if kind == 'shirt' else (79, 255, 140))
+        guide.putalpha(mask)
+        guide.save(args.output_dir / f'gsb_{kind}_template.png')
+        image = Image.new('RGBA', (SIZE, SIZE), (255, 255, 255))
+        image.putalpha(outline)
+        image.save(args.output_dir / f'gsb_{kind}_outline_only.png')
+    verify(args.output_dir, scene)
+    print('Generated UV guides only; existing guest branding/artwork is not regenerated.')
+
+
+if __name__ == '__main__':
     main()

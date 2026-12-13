@@ -13,6 +13,8 @@ using System.Net.Http.Json;
 using System.Security.Authentication;
 using System.Threading.Tasks;
 using System.IO;
+using System.Text.Json;
+using HttpClient = System.Net.Http.HttpClient;
 
 namespace GoScriptBuild.Creator.Utils;
 
@@ -21,18 +23,22 @@ public static class GoScriptBuildCreatorAPI
 	public const bool IsLocalMode = true;
 	private static readonly GSBHttpClient _client = new();
 
-	public static int UserID { get; private set; } = 1;
+	public static int UserID { get; private set; }
 	public static APIUserInfo UserInfo { get; private set; }
 	public static string Token { get; private set; } = "";
 
 	public static event Action<int>? LaunchPlaceRequest;
 	public static event Action? UserAuthenticated;
-	public static bool IsUserAuthenticated { get; private set; } = true;
+	public static bool IsUserAuthenticated { get; private set; }
 
-	public static void SetToken(string token)
+	public static void SetToken(string? token)
 	{
-		Token = token;
-		_client.DefaultRequestHeaders.Add("Authorization", token);
+		Token = token?.Trim() ?? "";
+		IsUserAuthenticated = false;
+		UserID = 0;
+		UserInfo = default;
+		if (Token.Length == 0) _client.DefaultRequestHeaders.Remove("Authorization");
+		else _client.DefaultRequestHeaders["Authorization"] = "Bearer " + Token;
 	}
 
 	public static async Task LoginWithToken(string token)
@@ -40,20 +46,25 @@ public static class GoScriptBuildCreatorAPI
 		SetToken(token);
 		try
 		{
-			CreatorAuthResponse res = await _client.GetFromJsonAsync(Globals.ApiEndpoint.PathJoin("/v1/creator/token-data"), CreatorAPIGenerationContext.Default.CreatorAuthResponse);
-			UserID = res.UserID;
-			if (res.PlaceID.HasValue)
-			{
-				LaunchPlaceRequest?.Invoke(res.PlaceID.Value);
-			}
-
-			UserInfo = await GoScriptBuildAPI.GetUserFromID(UserID);
+			using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+			using var request = new HttpRequestMessage(HttpMethod.Get, BrandConfig.ApiEndpoint + "api/auth/me");
+			request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", Token);
+			using var response = await http.SendAsync(request);
+			response.EnsureSuccessStatusCode();
+			using var doc = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync());
+			if (!doc.RootElement.TryGetProperty("user", out var user) || user.ValueKind != JsonValueKind.Object) return;
+			if (!user.TryGetProperty("uid", out var uid)) return;
+			if (!uid.TryGetInt32(out int userID) || userID <= 0) return;
+			if (Token != token) return;
+			UserID = userID;
+			UserInfo = new APIUserInfo { Id = userID, Username = user.GetProperty("username").GetString() ?? "" };
+			IsUserAuthenticated = true;
+			UserAuthenticated?.Invoke();
 		}
-		catch (HttpRequestException)
+		catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
 		{
+			// Keep local editing available without claiming a verified website identity.
 		}
-		IsUserAuthenticated = true;
-		UserAuthenticated?.Invoke();
 	}
 
 	public static async Task<CreatorPlaceItem[]> GetPublishedWorlds()

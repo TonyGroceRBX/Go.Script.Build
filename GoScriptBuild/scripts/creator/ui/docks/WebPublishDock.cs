@@ -3,228 +3,134 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 using Godot;
-using GoScriptBuild.Shared;
 using GoScriptBuild.Creator.Utils;
-using GoScriptBuild.Datamodel.Creator;
+using GoScriptBuild.Shared;
 using System;
-using System.IO;
-using System.IO.Compression;
+using System.Globalization;
 using System.Net.Http;
+using System.Net.Http.Headers;
 using System.Text.Json;
-using System.Text.Json.Serialization;
-using System.Threading.Tasks;
+using HttpClient = System.Net.Http.HttpClient;
 
 namespace GoScriptBuild.Creator.UI.Docks;
 
-/// <summary>
-/// Web Publish dock - publishes current place or selected asset to GoScriptBuild website.
-/// Compresses with Zstd (matching server), uploads via /api/creator/publish.
-/// </summary>
+/// <summary>Publishes listing metadata only. Worlds stay on the creator's own server.</summary>
 [Tool]
 public partial class WebPublishDock : Control
 {
-    private OptionButton _kindSelect = null!;
-    private LineEdit _titleEdit = null!;
-    private LineEdit _descriptionEdit = null!;
-    private OptionButton _assetTypeSelect = null!;
-    private LineEdit _priceCoinsEdit = null!;
-    private LineEdit _priceBucksEdit = null!;
-    private CheckBox _publicCheck = null!;
-    private Button _publishBtn = null!;
-    private Label _statusLabel = null!;
-    private ProgressBar _progressBar = null!;
+    private LineEdit _title = null!;
+    private TextEdit _description = null!;
+    private LineEdit _genre = null!;
+    private LineEdit _address = null!;
+    private SpinBox _port = null!;
+    private SpinBox _maxPlayers = null!;
+    private LineEdit _placeId = null!;
+    private LineEdit _thumbnail = null!;
+    private Button _publish = null!;
+    private Label _status = null!;
 
     public override void _Ready()
     {
-        _kindSelect = GetNode<OptionButton>("%KindSelect");
-        _titleEdit = GetNode<LineEdit>("%TitleEdit");
-        _descriptionEdit = GetNode<LineEdit>("%DescriptionEdit");
-        _assetTypeSelect = GetNode<OptionButton>("%AssetTypeSelect");
-        _priceCoinsEdit = GetNode<LineEdit>("%PriceCoinsEdit");
-        _priceBucksEdit = GetNode<LineEdit>("%PriceBucksEdit");
-        _publicCheck = GetNode<CheckBox>("%PublicCheck");
-        _publishBtn = GetNode<Button>("%PublishBtn");
-        _statusLabel = GetNode<Label>("%StatusLabel");
-        _progressBar = GetNode<ProgressBar>("%ProgressBar");
-
-        _kindSelect.ItemSelected += OnKindChanged;
-        _publishBtn.Pressed += OnPublishPressed;
-
-        UpdateVisibility();
+        var scroll = new ScrollContainer();
+        scroll.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        AddChild(scroll);
+        var column = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        scroll.AddChild(column);
+        column.AddChild(new Label { Text = "Publish Place Listing" });
+        column.AddChild(new Label
+        {
+            Text = "Only metadata and an optional thumbnail are sent. Host your world on your own game server.",
+            AutowrapMode = TextServer.AutowrapMode.WordSmart,
+        });
+        _title = new LineEdit { PlaceholderText = "Title", MaxLength = 80 };
+        _description = new TextEdit { PlaceholderText = "Description", CustomMinimumSize = new Vector2(0, 100) };
+        _genre = new LineEdit { PlaceholderText = "Genre", Text = "All", MaxLength = 40 };
+        _address = new LineEdit { PlaceholderText = "Public IP or hostname" };
+        _port = new SpinBox { MinValue = 1, MaxValue = 65535, Step = 1, Value = 24221, Prefix = "Port " };
+        _maxPlayers = new SpinBox { MinValue = 1, MaxValue = 500, Step = 1, Value = 50, Prefix = "Players " };
+        _placeId = new LineEdit { PlaceholderText = "Place ID to update (blank for new)" };
+        _thumbnail = new LineEdit { PlaceholderText = "Optional PNG/JPG/WebP thumbnail path" };
+        _publish = new Button { Text = "Publish Metadata" };
+        _status = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
+        column.AddChild(_title);
+        column.AddChild(_description);
+        column.AddChild(_genre);
+        column.AddChild(_address);
+        column.AddChild(_port);
+        column.AddChild(_maxPlayers);
+        column.AddChild(_placeId);
+        column.AddChild(_thumbnail);
+        column.AddChild(_publish);
+        column.AddChild(_status);
+        _publish.Pressed += PublishListing;
     }
 
-    private void OnKindChanged(long idx)
-    {
-        UpdateVisibility();
-    }
-
-    private void UpdateVisibility()
-    {
-        bool isAsset = _kindSelect.Selected == 1; // 0=Place, 1=Asset
-        _assetTypeSelect.Visible = isAsset;
-        _priceCoinsEdit.Visible = isAsset;
-        _priceBucksEdit.Visible = isAsset;
-        _publicCheck.Visible = isAsset;
-    }
-
-    private async void OnPublishPressed()
+    private async void PublishListing()
     {
         string token = GoScriptBuildCreatorAPI.Token;
         if (string.IsNullOrWhiteSpace(token))
         {
-            _statusLabel.Text = "Log in via Web Account dock first";
-            _statusLabel.AddThemeColorOverride("font_color", Colors.Red);
+            _status.Text = "Sign in using the Account panel first.";
             return;
         }
-
-        _publishBtn.Disabled = true;
-        _progressBar.Visible = true;
-        _progressBar.Value = 0;
-        _statusLabel.Text = "Preparing...";
-        _statusLabel.AddThemeColorOverride("font_color", Colors.Yellow);
-
+        if (string.IsNullOrWhiteSpace(_title.Text) || string.IsNullOrWhiteSpace(_address.Text))
+        {
+            _status.Text = "Title and public server address are required.";
+            return;
+        }
+        string existingId = _placeId.Text.Trim();
+        if (existingId.Length > 0 && (!long.TryParse(existingId, out long id) || id <= 0 || id > 9007199254740991L))
+        {
+            _status.Text = "Place ID must be a positive integer.";
+            return;
+        }
+        _publish.Disabled = true;
+        _status.Text = "Publishing listing metadata...";
         try
         {
-            bool isAsset = _kindSelect.Selected == 1;
-            string kind = isAsset ? "asset" : "place";
-            string title = _titleEdit.Text.Trim();
-
-            if (string.IsNullOrWhiteSpace(title))
+            using var form = new MultipartFormDataContent();
+            form.Add(new StringContent(_title.Text.Trim()), "title");
+            form.Add(new StringContent(_description.Text), "description");
+            form.Add(new StringContent(_genre.Text.Trim()), "genre");
+            form.Add(new StringContent(_address.Text.Trim()), "address");
+            form.Add(new StringContent(((int)_port.Value).ToString(CultureInfo.InvariantCulture)), "port");
+            form.Add(new StringContent(((int)_maxPlayers.Value).ToString(CultureInfo.InvariantCulture)), "max_players");
+            if (existingId.Length > 0) form.Add(new StringContent(existingId), "placeId");
+            string thumbnailPath = _thumbnail.Text.Trim();
+            if (thumbnailPath.Length > 0)
             {
-                _statusLabel.Text = "Title is required";
-                return;
+                var info = new System.IO.FileInfo(ProjectSettings.GlobalizePath(thumbnailPath));
+                if (!info.Exists || info.Length == 0 || info.Length > 1024 * 1024)
+                {
+                    _status.Text = "Thumbnail must exist and be 1 MB or smaller.";
+                    return;
+                }
+                form.Add(new ByteArrayContent(await System.IO.File.ReadAllBytesAsync(info.FullName)), "thumbnail", info.Name);
             }
-
-            // Serialize current world/selection to bytes
-            byte[] gzipped;
-            if (isAsset)
-            {
-                gzipped = await SerializeSelectionAsync();
-            }
-            else
-            {
-                gzipped = await SerializePlaceAsync();
-            }
-
-            if (gzipped == null || gzipped.Length == 0)
-            {
-                _statusLabel.Text = "Nothing to publish (empty selection/world)";
-                return;
-            }
-
-            // Check 2 MB compressed cap
-            const long MAX_COMPRESSED = 2 * 1024 * 1024;
-            if (gzipped.Length > MAX_COMPRESSED)
-            {
-                _statusLabel.Text = $"Compressed size {(gzipped.Length / 1048576.0):F2} MB exceeds 2 MB limit";
-                return;
-            }
-
-            _statusLabel.Text = "Uploading...";
-            _progressBar.Value = 50;
-
-            // Upload via API
-            using var client = new HttpClient { Timeout = TimeSpan.FromMinutes(2) };
-            client.DefaultRequestHeaders.Add("Authorization", $"Bearer {token}");
-            client.DefaultRequestHeaders.Add("User-Agent", $"GoScriptBuild Creator {Globals.AppVersion}");
-
-            var form = new MultipartFormDataContent();
-            form.Add(new ByteArrayContent(gzipped, 0, gzipped.Length), "file", $"{title}.gsb.gz");
-            form.Add(new StringContent(kind), "kind");
-
-            var meta = isAsset
-                ? new { name = title, description = _descriptionEdit.Text.Trim(), asset_type = _assetTypeSelect.GetItemText(_assetTypeSelect.Selected), price_coins = ParseNullableInt(_priceCoinsEdit.Text), price_bucks = ParseNullableInt(_priceBucksEdit.Text), is_public = _publicCheck.ButtonPressed }
-                : new { title, description = _descriptionEdit.Text.Trim() };
-
-            form.Add(new StringContent(JsonSerializer.Serialize(meta)), "meta");
-
-            string url = $"{Globals.ApiEndpoint}api/creator/publish";
-            using var response = await client.PostAsync(url, form);
-            _progressBar.Value = 90;
-
-            string respJson = await response.Content.ReadAsStringAsync();
+            using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            using var response = await client.PostAsync(BrandConfig.ApiEndpoint + "api/places/listing", form);
+            using var doc = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync());
+            if (!IsInstanceValid(this)) return;
+            var result = doc.RootElement;
             if (!response.IsSuccessStatusCode)
             {
-                var err = JsonSerializer.Deserialize(respJson, PublishJsonContext.Default.ApiError);
-                _statusLabel.Text = err?.Error ?? $"Upload failed ({response.StatusCode})";
-                _statusLabel.AddThemeColorOverride("font_color", Colors.Red);
+                _status.Text = result.TryGetProperty("error", out var error) ? error.GetString() : $"Listing failed ({response.StatusCode}).";
                 return;
             }
-
-            var data = JsonSerializer.Deserialize(respJson, PublishJsonContext.Default.PublishResponse);
-            _progressBar.Value = 100;
-            _statusLabel.Text = $"Published {kind} #{data?.Id} {(data?.Deduped == true ? "(deduped)" : "")}";
-            _statusLabel.AddThemeColorOverride("font_color", Colors.Green);
+            if (result.TryGetProperty("id", out var publishedId)) _placeId.Text = publishedId.ToString();
+            bool pending = result.TryGetProperty("status", out var status) && status.GetString() == "pending";
+            _status.Text = pending
+                ? $"Listing #{_placeId.Text} queued for thumbnail review. No world files were uploaded."
+                : $"Listing #{_placeId.Text} published. Start your server with -place-id {_placeId.Text} for heartbeats.";
         }
         catch (Exception ex)
         {
-            _statusLabel.Text = $"Error: {ex.Message}";
-            _statusLabel.AddThemeColorOverride("font_color", Colors.Red);
+            if (IsInstanceValid(this)) _status.Text = "Listing could not be published: " + ex.Message;
         }
         finally
         {
-            _publishBtn.Disabled = false;
-            _progressBar.Visible = false;
+            if (IsInstanceValid(this)) _publish.Disabled = false;
         }
     }
-
-    private int? ParseNullableInt(string s)
-    {
-        if (int.TryParse(s.Trim(), out int v) && v > 0) return v;
-        return null;
-    }
-
-    private async Task<byte[]> SerializePlaceAsync()
-    {
-        // Save current world to bytes using GoScriptBuildFormat (Zstd compressed)
-        var world = World.Current;
-        if (world == null) return [];
-
-        return await Task.Run(() => GoScriptBuild.Formats.PolyFormat.SaveCompressedPlaceAsByte(world));
-    }
-
-    private async Task<byte[]> SerializeSelectionAsync()
-    {
-        // Serialize selected instances to a model format
-        // For simplicity, use CreatorService's model export
-        var creatorService = GoScriptBuild.Datamodel.Services.CreatorService.Instance;
-        if (creatorService == null) return [];
-
-        // Get selected objects from the workspace
-        var selection = CreatorInterface.Selection?.SelectedObjects;
-        if (selection == null || selection.Count == 0) return [];
-
-        // Create a temporary world with just the selection
-        var tempWorld = GoScriptBuildShared.LoadInstance<World>();
-        foreach (var obj in selection)
-        {
-            var clone = obj.Duplicate() as Instance;
-            if (clone != null)
-            {
-                clone.Parent = tempWorld.Workspace;
-            }
-        }
-
-        return await Task.Run(() => GoScriptBuild.Formats.PolyFormat.SaveCompressedPlaceAsByte(tempWorld));
-    }
 }
-
-internal sealed partial class PublishResponse
-{
-    [JsonPropertyName("success")]
-    public bool Success { get; set; }
-    [JsonPropertyName("kind")]
-    public string Kind { get; set; } = string.Empty;
-    [JsonPropertyName("id")]
-    public uint Id { get; set; }
-    [JsonPropertyName("sha256")]
-    public string Sha256 { get; set; } = string.Empty;
-    [JsonPropertyName("r2Key")]
-    public string R2Key { get; set; } = string.Empty;
-    [JsonPropertyName("deduped")]
-    public bool Deduped { get; set; }
-}
-
-[JsonSerializable(typeof(PublishResponse))]
-[JsonSerializable(typeof(ApiError))]
-internal partial class PublishJsonContext : JsonSerializerContext { }

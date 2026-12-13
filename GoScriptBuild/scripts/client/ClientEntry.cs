@@ -26,6 +26,7 @@ using System.Diagnostics;
 using System.Net.Http;
 using System.Text;
 using System.Text.Json;
+using System.Threading.Tasks;
 using GoScriptBuild.Shared.AssetLoaders;
 
 namespace GoScriptBuild.Client;
@@ -98,7 +99,6 @@ public sealed partial class ClientEntry : Node3D
 		cmdargs.TryGetValue("token", out string? token);
 		// Saved goscriptbuild.com account (shared by Client/Creator); an explicit -token/deeplink token wins.
 		GoScriptBuild.Client.WebAPI.SiteAccount.Load();
-		if (string.IsNullOrWhiteSpace(token) && GoScriptBuild.Client.WebAPI.SiteAccount.IsSignedIn) token = GoScriptBuild.Client.WebAPI.SiteAccount.Token;
 
 		// Handle goscriptbuild:// deeplink (join/edit)
 		cmdargs.TryGetValue("deeplink", out string? deeplinkUri);
@@ -116,7 +116,7 @@ public sealed partial class ClientEntry : Node3D
 				if (parsed.Value.Action == "join")
 				{
 					// Join flow: the website only advertises the world; the creator runs the server. Connect straight to it.
-					token ??= deeplinkToken;
+					if (string.IsNullOrWhiteSpace(token)) token = deeplinkToken;
 					deeplinkAddress = parsed.Value.Address;
 					deeplinkPort = parsed.Value.Port;
 				}
@@ -128,11 +128,13 @@ public sealed partial class ClientEntry : Node3D
 				}
 			}
 		}
+		if (string.IsNullOrWhiteSpace(token) && GoScriptBuild.Client.WebAPI.SiteAccount.IsSignedIn) token = GoScriptBuild.Client.WebAPI.SiteAccount.Token;
 		cmdargs.TryGetValue("debug", out string? debugAddress);
 		cmdargs.TryGetValue("debug-id", out string? debugID);
 #if ALLOW_SELFHOST
 		cmdargs.TryGetValue("address", out string? connectAddress);
 		cmdargs.TryGetValue("world", out string? worldPath);
+		cmdargs.TryGetValue("place-id", out string? sitePlaceIdStr);
 		cmdargs.TryGetValue("port", out string? portStr);
 		cmdargs.TryGetValue("id", out string? testUserID);
 		cmdargs.TryGetValue("solo", out string? soloPath);
@@ -517,6 +519,16 @@ public sealed partial class ClientEntry : Node3D
 				try
 				{
 					// Start local server
+					if (sitePlaceIdStr != null)
+					{
+						if (!int.TryParse(sitePlaceIdStr, out int sitePlaceId) || sitePlaceId <= 0)
+							throw new ArgumentException("-place-id must be a positive website listing ID.");
+						string? ownerToken = System.Environment.GetEnvironmentVariable("GSB_SITE_TOKEN") ?? token;
+						if (string.IsNullOrWhiteSpace(ownerToken))
+							throw new InvalidOperationException("A published server requires its owner's sign-in or GSB_SITE_TOKEN.");
+						Root.WorldID = sitePlaceId;
+						GoScriptBuild.Utils.GoScriptBuildAPI.SetAuthToken(ownerToken);
+					}
 					GSB.Print("Starting local server on " + port);
 					networkService.CreateServer(port);
 					if (lanHost)
@@ -650,18 +662,65 @@ public sealed partial class ClientEntry : Node3D
 		LineEdit totp = new() { PlaceholderText = "2FA code (if enabled)", MaxLength = 6, Visible = false };
 		Label status = new() { AutowrapMode = TextServer.AutowrapMode.Word };
 		Button guest = new() { Text = "Play as guest" };
-		box.AddChild(user); box.AddChild(pass); box.AddChild(totp); box.AddChild(status); box.AddChild(guest);
+		Button browser = new() { Text = "Sign in with browser…", TooltipText = "Approve this sign-in on goscriptbuild.com using your existing session" };
+		box.AddChild(user); box.AddChild(pass); box.AddChild(totp); box.AddChild(status); box.AddChild(guest); box.AddChild(browser);
 		dlg.AddChild(box);
 		dlg.GetOkButton().Text = "Sign in";
 		bool finished = false;
 		void Finish() { if (finished) return; finished = true; dlg.QueueFree(); done(); }
 		guest.Pressed += Finish;
 		dlg.Canceled += Finish;
+		browser.Pressed += async () =>
+		{
+			if (finished) return;
+			bool Live() => !finished && GodotObject.IsInstanceValid(dlg) && GodotObject.IsInstanceValid(browser) && GodotObject.IsInstanceValid(status);
+			browser.Disabled = true; dlg.GetOkButton().Disabled = true;
+			status.Text = "Contacting goscriptbuild.com...";
+			SiteAccount.DeviceAuthInfo? info = await SiteAccount.BeginDeviceSignInAsync();
+			if (!Live()) return;
+			if (info == null) { status.Text = "Could not start browser sign-in. Check your connection and try again."; browser.Disabled = false; dlg.GetOkButton().Disabled = false; return; }
+			string url = string.IsNullOrEmpty(info.VerificationUriComplete) ? info.VerificationUri : info.VerificationUriComplete;
+			status.Text = $"Approve code {info.UserCode} in your browser to finish signing in.";
+			OS.ShellOpen(url);
+			DateTime deadline = DateTime.UtcNow.AddSeconds(info.ExpiresIn);
+			while (DateTime.UtcNow < deadline && Live())
+			{
+				await Task.Delay(info.Interval * 1000);
+				if (!Live()) return;
+				SiteAccount.DevicePollResult result = await SiteAccount.PollDeviceSignInAsync(info);
+				if (!Live()) return;
+				switch (result.Status)
+				{
+					case SiteAccount.DevicePollStatus.Approved:
+						SiteAccount.SetToken(result.Token!, result.Username ?? "");
+						Finish();
+						return;
+					case SiteAccount.DevicePollStatus.Denied:
+						status.Text = "Sign-in request was denied in the browser.";
+						browser.Disabled = false; dlg.GetOkButton().Disabled = false;
+						return;
+					case SiteAccount.DevicePollStatus.Expired:
+						status.Text = "That code expired. Try again.";
+						browser.Disabled = false; dlg.GetOkButton().Disabled = false;
+						return;
+					case SiteAccount.DevicePollStatus.Error:
+						status.Text = "Sign-in failed: " + (result.Error ?? "unknown error");
+						browser.Disabled = false; dlg.GetOkButton().Disabled = false;
+						return;
+					case SiteAccount.DevicePollStatus.SlowDown:
+						await Task.Delay(1000);
+						break;
+				}
+			}
+			if (Live()) { status.Text = "That code expired. Try again."; browser.Disabled = false; dlg.GetOkButton().Disabled = false; }
+		};
 		dlg.Confirmed += async () =>
 		{
 			if (string.IsNullOrWhiteSpace(user.Text) || string.IsNullOrEmpty(pass.Text)) { status.Text = "Enter your username and password."; return; }
 			dlg.GetOkButton().Disabled = true; status.Text = "Signing in...";
-			string? err = await GoScriptBuild.Client.WebAPI.SiteAccount.LoginAsync(user.Text.Trim(), pass.Text, string.IsNullOrWhiteSpace(totp.Text) ? null : totp.Text.Trim());
+			string? err = await GoScriptBuild.Client.WebAPI.SiteAccount.LoginAsync(user.Text.Trim(), pass.Text, string.IsNullOrWhiteSpace(totp.Text) ? null : totp.Text.Trim(),
+				() => !finished && GodotObject.IsInstanceValid(dlg));
+			if (finished || !GodotObject.IsInstanceValid(dlg)) return;
 			dlg.GetOkButton().Disabled = false;
 			if (err == null) { Finish(); return; }
 			if (err == "TOTP_REQUIRED") { totp.Visible = true; status.Text = "Enter the 6-digit code from your authenticator app."; return; }

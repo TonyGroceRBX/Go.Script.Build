@@ -13,7 +13,7 @@ public interface IServerInterface
 	void SetToken(string token);
 	Task<byte[]> DownloadWorld(int worldID);
 	Task<APIHeartbeatResponse> Heartbeat(int[] playerIDs);
-	Task<APIValidateResponse> ValidatePlayer(string token);
+	Task<APIValidateResponse> ValidatePlayer(string token, int? placeID = null);
 	Task LogEvent(ServerEventType eventType, Dictionary<string, string>? data = null);
 }
 

@@ -9,6 +9,9 @@ using GoScriptBuild.Shared;
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using System.Net.Http;
+using System.Text;
+using System.Text.Json;
 
 namespace GoScriptBuild.Client.WebAPI;
 
@@ -29,10 +32,14 @@ public sealed class GSBSiteServerInterface : IServerInterface
 	public Task<APIHeartbeatResponse> Heartbeat(int[] playerIDs) =>
 		Task.FromResult(new APIHeartbeatResponse { Success = true, Remove = [] });
 
-	public async Task<APIValidateResponse> ValidatePlayer(string token)
+	public async Task<APIValidateResponse> ValidatePlayer(string token, int? placeID = null)
 	{
-		string url = Globals.ApiEndpoint.PathJoin("/v1/game/server/validate?token=" + Uri.EscapeDataString(token));
-		return await _client.GetFromJsonAsync(url, ServerAPIGenerationContext.Default.APIValidateResponse);
+		string url = Globals.ApiEndpoint.PathJoin("/v1/game/server/validate");
+		string body = "{\"token\":" + JsonSerializer.Serialize(token) + ",\"placeID\":" + (placeID ?? 0).ToString(System.Globalization.CultureInfo.InvariantCulture) + "}";
+		using var content = new StringContent(body, Encoding.UTF8, "application/json");
+		using var response = await _client.PostAsync(url, content);
+		response.EnsureSuccessStatusCode();
+		return JsonSerializer.Deserialize(await response.Content.ReadAsStringAsync(), ServerAPIGenerationContext.Default.APIValidateResponse);
 	}
 
 	public Task LogEvent(ServerEventType eventType, Dictionary<string, string>? data = null) => Task.CompletedTask;

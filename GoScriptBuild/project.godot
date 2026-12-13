@@ -56,8 +56,13 @@ AppCloseDimmer="*res://scripts/shared/AppCloseDimmer.cs"
 EOSWrapper="res://scripts/networking/EOSWrapper.gd"
 EOSNetworkManager="*res://scripts/networking/EOSNetworkManager.cs"
 
+[debug]
+
+settings/stdout/verbose_stdout=true
+
 [display]
 
+window/size/mode=2
 window/subwindows/embed_subwindows=false
 window/handheld/orientation=6
 window/vsync/vsync_mode=0
