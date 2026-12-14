@@ -1,0 +1,23 @@
+==> GoScriptBuild release packaging
+    Source builds: /home/tony/Dev/Go.Script.Build/builds
+    Output dir:    /home/tony/Dev/Go.Script.Build/builds/releases
+
+[linux/Client] building AppImage...
+[linux/Client] done: /home/tony/Dev/Go.Script.Build/builds/releases/GSB-Client-linux-x86_64.AppImage
+[linux/Creator] building AppImage...
+[linux/Creator] done: /home/tony/Dev/Go.Script.Build/builds/releases/GSB-Creator-linux-x86_64.AppImage
+[linux/Server] building AppImage...
+[linux/Server] done: /home/tony/Dev/Go.Script.Build/builds/releases/GSB-Server-linux-x86_64.AppImage
+
+============================================================
+ GoScriptBuild — Release Packaging Summary
+============================================================
+Artifact                           | Platform                 | Size
+---------------------------------- | ------------------------ | -------------------
+GSB-Client-linux-x86_64.AppImage   | Linux (AppImage)         | 131MB
+GSB-Creator-linux-x86_64.AppImage  | Linux (AppImage)         | 132MB
+GSB-Server-linux-x86_64.AppImage   | Linux (AppImage)         | 131MB
+============================================================
+All release files are in: /home/tony/Dev/Go.Script.Build/builds/releases
+
+IMAGE_DONE
