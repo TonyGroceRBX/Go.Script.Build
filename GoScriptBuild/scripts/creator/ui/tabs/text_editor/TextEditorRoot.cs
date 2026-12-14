@@ -12,6 +12,7 @@ using GoScriptBuild.Shared.Settings;
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -48,6 +49,10 @@ public partial class TextEditorRoot : Node
 	private Godot.Timer _autoCompleteTimer = null!;
 	private CancellationTokenSource? _diagCts;
 
+	// The editor offers Luau templates and, for .json files, JSON templates.
+	private bool _isLuaFile;
+	private bool _isJsonFile;
+
 	public override void _EnterTree()
 	{
 		_finder.Root = this;
@@ -73,7 +78,10 @@ public partial class TextEditorRoot : Node
 		_autoCompleteTimer.OneShot = true;
 		_autoCompleteTimer.Timeout += OnCompletionRequest;
 
-		if (Container.CodeCompletion == FileTypeEnum.Lua)
+		_isLuaFile = Container.CodeCompletion == FileTypeEnum.Lua;
+		_isJsonFile = !_isLuaFile && Container.TargetFilePathAbsolute.EndsWith(".json", StringComparison.OrdinalIgnoreCase);
+
+		if (_isLuaFile)
 		{
 			_completion = Container.TargetSession.LuaCompletion;
 			_completion?.PublishDiagnostics += OnPublishDiagnostics;
@@ -81,6 +89,19 @@ public partial class TextEditorRoot : Node
 			CodeEditor.CodeCompletionPrefixes = [".", ":", "\n", ",", " ", "("];
 			CodeEditor.CodeCompletionEnabled = true;
 			CodeEditor.CodeCompletionRequested += OnCompletionRequest;
+		}
+
+		if (_isJsonFile)
+		{
+			// JSON files use the same popup, filled with JSON templates.
+			CodeEditor.CodeCompletionPrefixes = ["\"", ":", ",", "\n", "{", "[", " "];
+			CodeEditor.CodeCompletionEnabled = true;
+			CodeEditor.CodeCompletionRequested += OnCompletionRequest;
+		}
+
+		if (_isLuaFile || _isJsonFile)
+		{
+			LuaTemplateIndex.LoadUserTemplates(Container.TargetSession.ProjectFolderPath);
 		}
 
 		CodeEditor.Text = File.ReadAllText(Container.TargetFilePathAbsolute);
@@ -344,26 +365,44 @@ public partial class TextEditorRoot : Node
 
 	public async void OnCompletionRequest()
 	{
-		if (_completion == null) return;
-		CodeEditCompletionContext context = new()
-		{
-			ScriptPath = Container.TargetFilePathAbsolute,
-			Content = CodeEditor.Text,
-			CursorLine = CodeEditor.GetCaretLine(),
-			CursorColumn = CodeEditor.GetCaretColumn(),
-		};
-
-		List<CodeEditCompletionItem> items = await _completion.GetCompletionsAsync(context);
-
 		string wcaret = GetWordBeforeCaret();
+		List<CodeEditCompletionItem> items = [];
 
-		foreach (CodeEditCompletionItem item in items)
+		if (_completion != null)
 		{
-			if (wcaret == item.InsertText)
+			CodeEditCompletionContext context = new()
 			{
-				return;
+				ScriptPath = Container.TargetFilePathAbsolute,
+				Content = CodeEditor.Text,
+				CursorLine = CodeEditor.GetCaretLine(),
+				CursorColumn = CodeEditor.GetCaretColumn(),
+			};
+
+			items = await _completion.GetCompletionsAsync(context);
+
+			foreach (CodeEditCompletionItem item in items)
+			{
+				if (wcaret == item.InsertText)
+				{
+					return;
+				}
 			}
 		}
+
+		// Templates and reference blocks: Tab fills the highlighted entry and
+		// the mouse wheel or arrow keys scroll the list.
+		if (_isLuaFile || _isJsonFile)
+		{
+			foreach (CodeEditCompletionItem template in LuaTemplateIndex.For(wcaret, _isJsonFile))
+			{
+				if (!items.Any(existing => existing.InsertText == template.InsertText))
+				{
+					items.Add(template);
+				}
+			}
+		}
+
+		if (items.Count == 0) return;
 
 		foreach (CodeEditCompletionItem item in items)
 		{

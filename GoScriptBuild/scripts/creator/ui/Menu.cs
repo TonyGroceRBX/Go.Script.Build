@@ -3,6 +3,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 using Godot;
+using GoScriptBuild.Creator.Docs;
 using GoScriptBuild.Creator.UI.Splashes;
 using GoScriptBuild.Creator.UI.Wizards;
 using GoScriptBuild.Creator.UI.Layout;
@@ -448,6 +449,19 @@ public sealed partial class Menu : PanelContainer
 					Text = "Open Documentation",
 					Pressed = () => {
 						OS.ShellOpen(BrandConfig.DocsEndpoint);
+					}
+				},
+				new MenuButtonItem() {
+					Text = "Open Luau Reference",
+					Pressed = () => {
+						OS.ShellOpen(BrandConfig.LuauDocsEndpoint);
+					}
+				},
+				new MenuButtonItem() {
+					Text = "Pull Luau Docs from Website",
+					Pressed = () => {
+						string folder = CreatorService.CurrentSession?.ProjectFolderPath ?? "";
+						_ = SiteDocsService.PullAsync(folder);
 					}
 				},
 				new MenuSeperatorItem(),

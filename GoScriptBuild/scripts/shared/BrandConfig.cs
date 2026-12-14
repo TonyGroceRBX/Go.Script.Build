@@ -28,5 +28,7 @@ public static class BrandConfig
 	public static string MainEndpoint => $"{Scheme}://{Domain}/";
 	// The site serves the engine's /v1/... compatibility routes from the same origin (no separate api. subdomain).
 	public static string ApiEndpoint => $"{Scheme}://{Domain}/";
-	public static string DocsEndpoint => "file:///home/tony/Documents/Go.Script.Build()/docs-local/docs/index.md";
+	// The creator pulls documentation from the live website, not a local file path.
+	public static string DocsEndpoint => $"{ApiEndpoint}docs";
+	public static string LuauDocsEndpoint => $"{ApiEndpoint}luau-docs";
 }
