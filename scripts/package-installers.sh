@@ -86,10 +86,13 @@ build_linux() {
   mkdir -p "$appdir/usr/bin" "$appdir/usr/share/applications" "$appdir/usr/share/icons/hicolor/256x256/apps"
 
   local datadir="data_GoScriptBuild_linuxbsd_x86_64"
-  cp "$src/$exe" "$appdir/usr/bin/$exe"
-  chmod +x "$appdir/usr/bin/$exe"
-  cp "$src/$pck" "$appdir/usr/bin/$pck"
-  [ -d "$src/$datadir" ] && cp -a "$src/$datadir" "$appdir/usr/bin/$datadir"
+  # Copy the whole export: the exe, the pck, the .NET data folder, the native
+  # libraries (.so) and the helper tools (luau-lsp, stylua). A partial copy
+  # breaks the Luau language server inside the AppImage.
+  cp -a "$src"/. "$appdir/usr/bin/"
+  for tool in "$exe" luau-lsp stylua; do
+    [ -f "$appdir/usr/bin/$tool" ] && chmod +x "$appdir/usr/bin/$tool"
+  done
 
   cat > "$appdir/AppRun" <<APPRUN
 #!/usr/bin/env bash

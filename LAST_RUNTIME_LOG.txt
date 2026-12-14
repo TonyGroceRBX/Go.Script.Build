@@ -44,7 +44,7 @@ PulseAudio: audio buffer frames: 512 calculated output latency: 11ms
 
 TextServer: Primary interface set to: "ICU / HarfBuzz / Graphite (Built-in)".
 .NET: Initializing module...
-Found hostfxr: /home/tony/Dev/Go.Script.Build/builds/linux/Creator/data_GoScriptBuild_linuxbsd_x86_64/libhostfxr.so
+Found hostfxr: /tmp/appimage_extracted_54d4fad33ea3fcb986140cd939c1098c/usr/bin/data_GoScriptBuild_linuxbsd_x86_64/libhostfxr.so
 .NET: hostfxr initialized
 .NET: GodotPlugins initialized
 Loading resource: res://.godot/exported/133200997/export-661fcfc360f4f85ef6d5dba3584673bc-default.res remapped: res://.godot/exported/133200997/export-661fcfc360f4f85ef6d5dba3584673bc-default.res
@@ -442,9 +442,9 @@ Loading resource: res://assets/textures/parts/Wood/albedo.jpg remapped: res://as
 Loading resource: res://.godot/imported/albedo.jpg-4b0f04c8018287496112b3dac9617e4f.s3tc.ctex remapped: res://.godot/imported/albedo.jpg-4b0f04c8018287496112b3dac9617e4f.s3tc.ctex
 Completed load for: 'res://assets/textures/parts/Wood/albedo.jpg' remapped 'res://assets/textures/parts/Wood/albedo.jpg' at thread -1
 Querying Toolbox data...
-Loading resource: res://assets/textures/creator/banner/code.png remapped: res://assets/textures/creator/banner/code.png
-Loading resource: res://.godot/imported/code.png-b989dd1d7f420fb615443e1752d36e49.ctex remapped: res://.godot/imported/code.png-b989dd1d7f420fb615443e1752d36e49.ctex
-Completed load for: 'res://assets/textures/creator/banner/code.png' remapped 'res://assets/textures/creator/banner/code.png' at thread -1
+Loading resource: res://assets/textures/creator/banner/5am.png remapped: res://assets/textures/creator/banner/5am.png
+Loading resource: res://.godot/imported/5am.png-59c1a6aac3d186e0755d5a293be8146c.ctex remapped: res://.godot/imported/5am.png-59c1a6aac3d186e0755d5a293be8146c.ctex
+Completed load for: 'res://assets/textures/creator/banner/5am.png' remapped 'res://assets/textures/creator/banner/5am.png' at thread -1
 Loading resource: res://.godot/exported/133200997/export-b7b6cc8b7b834195cf556c5e23661f18-template_place_card.scn remapped: res://.godot/exported/133200997/export-b7b6cc8b7b834195cf556c5e23661f18-template_place_card.scn
 Loading resource: res://scripts/creator/ui/wizards/new_project/components/TemplatePlaceCard.cs remapped: res://scripts/creator/ui/wizards/new_project/components/TemplatePlaceCard.cs
 Completed load for: 'res://scripts/creator/ui/wizards/new_project/components/TemplatePlaceCard.cs' remapped 'res://scripts/creator/ui/wizards/new_project/components/TemplatePlaceCard.cs' at thread -1
