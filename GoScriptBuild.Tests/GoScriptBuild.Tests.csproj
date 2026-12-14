@@ -11,6 +11,12 @@
     <Content Include="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <!-- Creator sources are left out unless PT_BUILD_TARGET=CREATOR, so the Creator
+       tests only build when the same flag is passed to dotnet test. -->
+  <PropertyGroup Condition="'$(PT_BUILD_TARGET)' == 'CREATOR'">
+    <DefineConstants>$(DefineConstants);CREATOR</DefineConstants>
+  </PropertyGroup>
+
   <ItemGroup>
     <Using Include="Xunit" />
   </ItemGroup>

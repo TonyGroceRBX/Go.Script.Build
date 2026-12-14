@@ -3,6 +3,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 using Godot;
+using GoScriptBuild.Shared;
 using System;
 using System.Collections.Generic;
 using System.IO;
