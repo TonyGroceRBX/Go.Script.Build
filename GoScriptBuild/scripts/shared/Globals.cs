@@ -112,7 +112,8 @@ public sealed partial class Globals : Node
 	public static bool IsExiting => _isExiting;
 
 	public const string BuiltInFontLocation = "res://assets/fonts/built-in";
-	public const string BuiltInAudioLocation = "res://assets/audio/built-in";
+	// CC0 (Kenney) audio only. Never add Polytoria sounds here.
+	public const string BuiltInAudioLocation = "res://assets/audio/cc0";
 	public const float MobileScale = 2.5f;
 	public static string AppVersion { get; private set; } = "";
 	public static string MajorAppVersion { get; private set; } = "2";

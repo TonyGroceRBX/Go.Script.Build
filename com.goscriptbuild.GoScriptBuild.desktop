@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=Go.Script.Build
+Exec=GoScriptBuildClient
+Icon=com.goscriptbuild.GoScriptBuild
+Type=Application
+Categories=Game;

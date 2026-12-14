@@ -28,6 +28,8 @@ public static class BrandConfig
 	public static string MainEndpoint => $"{Scheme}://{Domain}/";
 	// The site serves the engine's /v1/... compatibility routes from the same origin (no separate api. subdomain).
 	public static string ApiEndpoint => $"{Scheme}://{Domain}/";
+	// Branding images (logo, icon, boot splash) come from the website only.
+	public static string BrandImageEndpoint => $"{MainEndpoint}brand";
 	// The creator pulls documentation from the live website, not a local file path.
 	public static string DocsEndpoint => $"{ApiEndpoint}docs";
 	public static string LuauDocsEndpoint => $"{ApiEndpoint}luau-docs";

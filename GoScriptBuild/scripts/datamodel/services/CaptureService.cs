@@ -18,7 +18,7 @@ namespace GoScriptBuild.Datamodel.Services;
 public sealed partial class CaptureService : Instance
 {
 	private const int CaptureCooldownSec = 3;
-	private const string CaptureSoundPath = "res://assets/audio/built-in/capture.ogg";
+	private const string CaptureSoundPath = "res://assets/audio/cc0/capture.ogg";
 
 	private Vector2 _photoSizeLimit = new(2000, 2000);
 	private bool _debounce = false;

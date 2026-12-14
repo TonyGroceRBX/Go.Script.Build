@@ -48,7 +48,35 @@ public partial class PublishPopup : PopupWindowBase
 		if (PublishType == PublishTypeEnum.Project)
 		{
 			ListPublishedWorlds();
+			AddListingDetailsButton();
 		}
+	}
+
+	/// <summary>File &gt; Publish now holds the listing form that used to be a side dock.</summary>
+	private void AddListingDetailsButton()
+	{
+		if (_cancelButton.GetParent() is not Node row) return;
+		Button details = new() { Text = "Listing details", TooltipText = "Server address, genre, player limit and thumbnail" };
+		row.AddChild(details);
+		details.Pressed += OpenListingDetails;
+	}
+
+	private void OpenListingDetails()
+	{
+		Window window = new()
+		{
+			Title = "Publish Listing", Exclusive = true, Transient = true,
+			Size = new Vector2I(560, 660), MinSize = new Vector2I(460, 480)
+		};
+		window.CloseRequested += window.QueueFree;
+		AddChild(window);
+		WebPublishUi ui = new() { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ExpandFill };
+		window.AddChild(ui);
+		ui.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+		ui.Modulate = new Color(1, 1, 1, 0);
+		Tween fade = ui.CreateTween();
+		fade.TweenProperty(ui, "modulate:a", 1f, 0.18);
+		window.PopupCentered();
 	}
 
 	private void OnPublish()

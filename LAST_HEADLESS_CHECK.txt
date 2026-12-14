@@ -1,0 +1,5 @@
+Found .NET Sdk version '10.0.116': /usr/lib/dotnet/sdk/10.0.116
+WARNING: Scan thread aborted...
+     at: _notification (editor/file_system/editor_file_system.cpp:1757)
+ERROR: EditorSettings not instantiated yet when getting setting "export/android/shutdown_adb_on_exit".
+   at: _EDITOR_GET (editor/settings/editor_settings.cpp:1656)

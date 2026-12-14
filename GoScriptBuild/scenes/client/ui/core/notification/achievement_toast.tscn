@@ -7,7 +7,7 @@
 [ext_resource type="Texture2D" uid="uid://ddbuix6kr2tc3" path="res://assets/textures/client/ui/achievement/circle_fx.png" id="5_tp3k8"]
 [ext_resource type="Texture2D" uid="uid://fo1oqj1ky03n" path="res://assets/textures/client/ui/achievement/badge_default.png" id="6_m4rp1"]
 [ext_resource type="Texture2D" uid="uid://cktk70mxlas4p" path="res://assets/textures/ui-icons/award-filled.svg" id="7_tegly"]
-[ext_resource type="AudioStream" uid="uid://bvn0vrfkwlj1g" path="res://assets/audio/built-in/achievement.ogg" id="8_wowtp"]
+[ext_resource type="AudioStream" path="res://assets/audio/cc0/achievement.ogg" id="8_wowtp"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_ns0ro"]
 corner_radius_top_left = 8

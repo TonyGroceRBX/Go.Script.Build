@@ -1,0 +1,23 @@
+app-id: com.goscriptbuild.GoScriptBuild
+runtime: org.freedesktop.Platform
+runtime-version: '25.08'
+sdk: org.freedesktop.Sdk
+command: GoScriptBuildClient
+finish-args:
+  - --share=ipc
+  - --socket=fallback-x11
+  - --socket=wayland
+  - --device=dri
+  - --share=network
+modules:
+  - name: goscriptbuild
+    buildsystem: simple
+    build-commands:
+      - install -Dm755 GoScriptBuildClient /app/bin/GoScriptBuildClient
+      - install -Dm644 GoScriptBuildClient.pck /app/bin/GoScriptBuildClient.pck
+      - cp -r data_GoScriptBuild_linuxbsd_x86_64 /app/bin/
+      - install -Dm644 com.goscriptbuild.GoScriptBuild.desktop /app/share/applications/com.goscriptbuild.GoScriptBuild.desktop
+      - install -Dm644 com.goscriptbuild.GoScriptBuild.png /app/share/icons/hicolor/256x256/apps/com.goscriptbuild.GoScriptBuild.png
+    sources:
+      - type: dir
+        path: builds/linux/Client

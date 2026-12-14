@@ -98,20 +98,66 @@ public partial class CreatorEntry : Node
 
 		// Add web integration docks to Creator UI
 		_ = AddWebDocksAsync();
+		_ = ApplyWebsiteBrandAsync();
 
 		base._Ready();
 	}
 
-	/// <summary>Preserves the saved animation panel identifier while adding isolated clip browsing.</summary>
+	/// <summary>Animations live in the bottom dock, above the console, and slide in when selected.</summary>
 	private async Task AddAnimationEditorDockAsync()
 	{
 		await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
 		await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
 		var gui = GetNodeOrNull<Control>("GUI");
-		var host = gui?.GetNodeOrNull<GoScriptBuild.Creator.UI.Docking.DockHost>("Splitter/Right/DockRegion/Single");
-		if (host == null) { GD.PushWarning("Animation Editor: right dock host not found"); return; }
-		var dock = new GoScriptBuild.Creator.UI.AnimationBrowserDock { Name = "AnimationEditorDock" };
-		host.AddPanel(new GoScriptBuild.Creator.UI.Docking.DockPanel("AnimationEditorDock", "Animations", dock, Globals.LoadUIIcon("play")));
+		var tabs = gui?.GetNodeOrNull<TabContainer>("Splitter/Center/BottomTabs/Tabs");
+		if (tabs == null) { GD.PushWarning("Animation Editor: bottom dock tab container not found"); return; }
+		AnimationBrowserDidMount = true;
+		var dock = new GoScriptBuild.Creator.UI.AnimationBrowserDock
+		{
+			Name = "AnimationEditorDock",
+			CustomMinimumSize = new Vector2(0, 240),
+			SizeFlagsVertical = Control.SizeFlags.ExpandFill
+		};
+		tabs.AddChild(dock);
+		int index = tabs.GetTabCount() - 1;
+		tabs.SetTabTitle(index, "Animations");
+		tabs.SetTabIcon(index, Globals.LoadUIIcon("play"));
+		tabs.SetTabTooltip(index, "Browse and preview rig clips. This tab sits above the console in the bottom dock.");
+		var split = gui.GetNodeOrNull<VSplitContainer>("Splitter/Center");
+		tabs.TabChanged += which => AnimateBottomDock(split, which == index);
+		AnimatePanelIn(dock);
+	}
+
+	/// <summary>True once the Animations tab exists in the bottom dock.</summary>
+	internal bool AnimationBrowserDidMount { get; private set; }
+
+	/// <summary>Grows or shrinks the bottom dock so the selected tab fits.</summary>
+	private static void AnimateBottomDock(VSplitContainer? split, bool expanded)
+	{
+		if (split == null || !GodotObject.IsInstanceValid(split)) return;
+		Tween tween = split.CreateTween();
+		tween.SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+		tween.TweenProperty(split, "split_offset", expanded ? -380 : -240, 0.22);
+	}
+
+	/// <summary>Fade and lift the new panel so the move is easy to follow.</summary>
+	private static void AnimatePanelIn(Control panel)
+	{
+		panel.Modulate = new Color(1, 1, 1, 0);
+		panel.Scale = new Vector2(1, 0.94f);
+		Tween tween = panel.CreateTween();
+		tween.SetParallel().SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+		tween.TweenProperty(panel, "modulate:a", 1f, 0.22);
+		tween.TweenProperty(panel, "scale", Vector2.One, 0.22);
+	}
+
+	/// <summary>Menu branding comes from the website, not from a bundled copy.</summary>
+	private async Task ApplyWebsiteBrandAsync()
+	{
+		Texture2D? logo = await GoScriptBuild.Shared.BrandImages.LogoAsync();
+		if (logo == null) return;
+		Button? menuButton = GetNodeOrNull<Button>("GUI/Menu/Layout/MenuButtons/Poly");
+		if (menuButton != null) menuButton.Icon = logo;
 	}
 
 	private async Task AddWebDocksAsync()
@@ -133,11 +179,6 @@ public partial class CreatorEntry : Node
 			leftSingleHost.AddPanel(new DockPanel("WebAccountDock", "Account", accountDock, Globals.LoadUIIcon("user")));
 		}
 
-		var rightSingleHost = gui.GetNodeOrNull<DockHost>("Splitter/Right/DockRegion/Single");
-		if (rightSingleHost != null)
-		{
-			var publishDock = new WebPublishDock { Name = "WebPublishDock" };
-			rightSingleHost.AddPanel(new DockPanel("WebPublishDock", "Publish", publishDock, Globals.LoadUIIcon("upload")));
-		}
+		// Publish no longer has a side dock: it now lives in File > Publish (PublishPopup).
 	}
 }
