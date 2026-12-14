@@ -6,61 +6,67 @@
 [![Godot Engine](https://img.shields.io/badge/Godot-4.7-blue?logo=godot-engine)](https://godotengine.org/)
 [![.NET](https://img.shields.io/badge/.NET-10-purple?logo=dotnet)](https://dotnet.microsoft.com/)
 
-GoScriptBuild is a standalone 3D multiplayer game engine and platform built on top of the [Godot Engine](https://godotengine.org/). It provides tools for creating your own multiplayer games with server-client architecture, synchronized state replication, and scripting powered by [Luau](https://luau.org/). Everything runs locally — **no website or online account is required**, and you fully own everything you build.
+GoScriptBuild is a free 3D multiplayer game engine and platform: **build, script and play your own worlds**. The desktop engine (Godot 4.7 Mono, C#/.NET 10, [Luau](https://luau.org/) scripting) works together with [goscriptbuild.com](https://goscriptbuild.com) — your website account drives your in-game avatar, and worlds, clothing and gear are shared between the site and the game.
 
-![15 Seconds by phoe](docs/creator.png)
+![Creator](docs/creator.png)
 
-## Getting the Software
+## Download (Linux)
 
-Download the latest version from the [Releases](https://github.com/TonyGroceRBX/Go.Script.Build/releases) page. For each operating system there is a **portable (no-install) folder**:
+Get the latest release from the [Releases page](https://github.com/TonyGroceRBX/Go.Script.Build/releases). Linux builds are portable AppImages — download, make executable, run. No installer:
 
-- **Windows:** unzip the portable folder and run the binary.
-- **macOS:** unzip the portable folder and open the `.app`.
-- **Linux:** unzip the portable folder and run the binary directly.
+- **GSB-Creator** — build and script worlds, import animations, publish to the website, host playtests
+- **GSB-Client** — play worlds from website listings or by IP, host your own servers
+- **GSB-Server** — dedicated server for your world
 
-### Apps
-- **GoScriptBuild** — play games.
-- **GoScriptBuild Creator** — build your own games and host servers.
-- **GoScriptBuild Launcher** — join servers.
-- **GoScriptBuild Host** — host a server with a live dashboard.
+Windows and macOS builds are coming soon.
 
-All four apps are available for Windows, macOS and Linux.
+## Accounts and your avatar
 
-### Accounts
-Accounts are stored locally on the machine running the server (no central service). A default admin account is created on first run:
+- Sign in with your **goscriptbuild.com** account in the Client and Creator. Servers validate your website token — no separate in-game accounts. Guests can still play locally and on LAN without an account.
+- Your website outfit follows you into the game: **shirts, pants, faces, hats and body colors** (plus guild badges) are identical on the site and in-engine. The website avatar editor has a live 3D preview of your dressed character.
+- Make your own clothing: download the **585×559 paint layers and sewing guides** from the Avatar/Create pages, paint them, and upload. The engine also accepts legacy **1024×1024** atlas clothing. Uploads include shirts, pants, hats, faces, models, sounds and animations.
+- On the website you also get the catalog shop (Bucks and sale passes), guilds, forums, trading, leaderboards and Luau documentation. Publishing a world requires a verified email and an authenticator.
 
-- **Username:** `admin`
-- **Password:** `admin12`
+## Creating and publishing worlds
 
-Change the password in-game after first login. The admin account can only be used from the host machine.
+In the Creator you place parts and characters, script with Luau (in-editor docs lookup and script templates included), browse/import animations, and use the **Toolbox** to insert website assets — models, meshes, images, sounds, animations, shirts, pants and hats — straight into your world or onto your character.
 
-## Hosting a dedicated server (join by IP)
-Anyone can join a dedicated server over the internet — no account/directory service required:
+**File > Publish** sends your packed world to the website. The listing gets a Play button that hands the server address to the Client through a `goscriptbuild://join/` link.
 
-1. Open **GoScriptBuild Host** (or the Creator's Play menu), pick a world, set the name/genre/max players/port, and click **Start Server**.
-2. Share your **public IP** and the **port** (default `24221`) with your players.
-3. Players open **GoScriptBuild Launcher**, type the IP:port under **Join by address**, and click **Join**. Every server you join is saved automatically (Minecraft-style) under the **Saved** tab.
-4. On your router/firewall, forward the game port (default **UDP 24221**) to the host machine. For the Saved tab to show **Online**, also forward the discovery port (**UDP 24222**).
+## Hosting a server
 
-The host server is saved automatically. To bring it back up after a restart, click **Restart Saved Server** — it restarts on the same port, so players who saved the IP:port can rejoin right away.
+Run the **Server** app, or host from the Creator's Play menu / the Client's host window: pick a world, set the name and port (default **UDP 24221**, LAN discovery **UDP 24222**), and click **Start Server**.
 
-## Contributing
+- Publish a listing on the website and keep the server running — it heartbeats to the site and players can join from the listing.
+- Or share your public IP and port for direct joins. Forward UDP 24221 on your router (and 24222 so LAN discovery shows the server as online).
 
-Contributing guides are currently a work in progress.
+## Building from source (Linux)
 
-Meanwhile, you can join the [GoScriptBuild](https://discord.gg/rqd3BjUQ8k)) Discord server if you have any questions!
+Requirements: **Godot 4.7.2 Mono** and the **.NET 10 SDK**. Build one app at a time — each app has its own assembly folder under `builds/linux/<App>/`:
 
-🚀 We now have an official Matrix community chat!
-In keeping with GoScriptBuild's focus on open-source and decentralized platforms, you can now chat with us, share your builds, and get dev updates over on Matrix (via Element or any Matrix client):
-🔗 Join here: https://matrix.to/#/#goscriptbuild:matrix.org
-Feel free to hop in and say hi!
+```bash
+timeout -k 5 150s ./.gsb_build_one.sh CREATOR "Creator Linux" Creator
+timeout -k 5 150s ./.gsb_build_one.sh CLIENT  "Client Linux"  Client
+timeout -k 5 150s ./.gsb_build_one.sh SERVER  "Server Linux"  Server
+```
+
+See [`STRUCTURE_MAP.md`](STRUCTURE_MAP.md) for the project layout and the site↔engine API contract.
+
+This repository is the public **MPL-2.0 source export** of the engine: proprietary EOS/platform services and avatar assets are stripped out. The full engine source is maintained in a private repository; the downloadable AppImages above are built from it.
+
+## Community
+
+- Website: [goscriptbuild.com](https://goscriptbuild.com) — play, create, avatar editor, docs
+- Discord: [discord.gg/rqd3BjUQ8k](https://discord.gg/rqd3BjUQ8k)
+- Matrix: [#goscriptbuild:matrix.org](https://matrix.to/#/#goscriptbuild:matrix.org) (Element or any Matrix client)
 
 ## License
 
 Unless otherwise noted:
-- Source code is licensed under Mozilla Public License Version 2.0. Please check [LICENSE](/LICENSE) for more info.
+
+- Source code is licensed under the Mozilla Public License Version 2.0. Please check [LICENSE](LICENSE) for more info.
 - Brand assets, logos, names, and trademarks are not licensed for reuse.
-- Third-party assets and native binaries are governed by their own licenses. Please refer to the respective repositories and documentation for more information.
+- Third-party assets and native binaries are governed by their own licenses.
 
 ## Contributors
 
