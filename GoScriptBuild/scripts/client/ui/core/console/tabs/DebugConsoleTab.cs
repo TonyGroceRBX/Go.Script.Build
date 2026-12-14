@@ -15,7 +15,7 @@ public partial class DebugConsoleTab : Control
 	private const int MaxLogLength = 16384;
 	public const string ErrorColorHex = "#F95D5D";
 	public const string WarningColorHex = "#FFBC58";
-	public const string ServerColorHex = "#0097FF";
+	public const string ServerColorHex = "#2B7BBA";
 	public const string ClientColorHex = "#F95D5D";
 
 	private readonly StringBuilder _textBuilder = new(MaxLogLength * 100);

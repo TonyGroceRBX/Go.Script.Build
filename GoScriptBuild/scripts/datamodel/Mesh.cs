@@ -46,7 +46,7 @@ public sealed partial class Mesh : Entity
 	private static readonly ConditionalWeakTable<Godot.Mesh, Shape3D> _concaveShapesCache = [];
 	private static readonly ConditionalWeakTable<StandardMaterial3D, (StringName Name, Variant Value)[]> _materialPropsCache = [];
 
-	[Editable, ScriptProperty]
+	[Editable, ScriptProperty, SyncVar]
 	public MeshAsset? Asset
 	{
 		get => _asset;

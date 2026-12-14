@@ -51,8 +51,11 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 	private static readonly Color _cobaltBlue = new Color(0.12f, 0.44f, 0.92f);
 	private static readonly Color _charcoalGray = new Color(0.20f, 0.22f, 0.25f);
 
-	private const int ClothingWidth = 1024;
-	private const int ClothingHeight = 1024;
+	// Size of the GSB clothing map (docs/templates/README.md). Keep in sync with that guide.
+	private const int ClothingWidth = 585;
+	private const int ClothingHeight = 559;
+	// Old GSB uploads are 1024x1024 in model UV space and keep working in legacy mode.
+	private const int LegacyClothingSize = 1024;
 	private const Image.Format ClothingFormat = Image.Format.Rgba8;
 	private static readonly Rect2I _clothingRect = new(0, 0, ClothingWidth, ClothingHeight);
 
@@ -71,6 +74,8 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 	private AnimationPlayer? _glbAnimPlayer;
 	private bool _isSitting;
 	private string? _glbIdleClip;
+	private string? _glbDeathClip;
+	private bool _deathPlaying;
 	private string? _glbWalkClip;
 	private string? _glbRunClip;
 	private string? _glbJumpClip;
@@ -114,12 +119,14 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 	private ImageAsset? _faceImage;
 	private MeshAsset? _bodyMesh;
 	private readonly ShaderMaterial _headMat = CreateHeadMaterial();
+	private readonly ShaderMaterial _neckMat = new() { Shader = _limbShader };
 	private readonly ShaderMaterial _torsoMat = new() { Shader = _limbShader };
 	private readonly ShaderMaterial _leftArmMat = new() { Shader = _limbShader };
 	private readonly ShaderMaterial _rightArmMat = new() { Shader = _limbShader };
 	private readonly ShaderMaterial _leftLegMat = new() { Shader = _limbShader };
 	private readonly ShaderMaterial _rightLegMat = new() { Shader = _limbShader };
 	private readonly StandardMaterial3D _clawSkinMat = new() { AlbedoColor = _warmSkinTone, AlbedoTexture = null, Roughness = 0.85f };
+	private readonly StandardMaterial3D _rightClawSkinMat = new() { AlbedoColor = _warmSkinTone, Roughness = 0.85f };
 	private ShaderMaterial[] LimbMats => [_torsoMat, _leftArmMat, _rightArmMat, _leftLegMat, _rightLegMat];
 	private PhysicalBoneSimulator3D _ragdollBoneSim = null!;
 	private PhysicalBoneSimulator3D? _lastPhysicalBoneSim = null!;
@@ -160,6 +167,8 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 		set
 		{
 			MatSetAlbedo(_headMat, value);
+			// The neck is skin, so it always uses the head colour.
+			MatSetAlbedo(_neckMat, value);
 			OnPropertyChanged();
 		}
 	}
@@ -182,6 +191,7 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 		set
 		{
 			MatSetAlbedo(_leftArmMat, value);
+			_clawSkinMat.AlbedoColor = value;
 			OnPropertyChanged();
 		}
 	}
@@ -193,6 +203,7 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 		set
 		{
 			MatSetAlbedo(_rightArmMat, value);
+			_rightClawSkinMat.AlbedoColor = value;
 			OnPropertyChanged();
 		}
 	}
@@ -246,7 +257,7 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 			_faceImage = value;
 
 			// Clear current face
-			_headMat.SetShaderParameter(_albedoTexParam, new());
+			_headMat.SetShaderParameter(_albedoTexParam, _defaultFace);
 			if (_faceImage != null)
 			{
 				_faceOverrided = true;
@@ -408,6 +419,7 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 				}
 
 				_glbIdleClip = FindClip("Idle", "Idle 01", "Idling", "Standing 01", "Stand");
+				_glbDeathClip = FindClip("Death 01", "Death 02", "Death");
 				_glbWalkClip = FindClip("Walk", "Walk 01", "Walking");
 				_glbRunClip = FindClip("Sprint", "Run", "Run 01", "Running");
 				_glbJumpClip = FindClip("Jump", "Jump 01", "Falling", "Fall");
@@ -493,7 +505,9 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 						Height = 0.18f,
 						RadialSegments = 24
 					};
-					neckMesh.MaterialOverride = _headMat;
+					// The neck is skin only. It must not use the head material, or the face
+					// decal would smudge down the front of the neck.
+					neckMesh.MaterialOverride = _neckMat;
 					neckMesh.Position = new Vector3(headAabb.GetCenter().X, headAabb.Position.Y - 0.05f, headAabb.GetCenter().Z);
 					HeadMeshInstance.AddChild(neckMesh);
 				}
@@ -580,8 +594,8 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 
 		if (LeftHandClawThumb != null) LeftHandClawThumb.MaterialOverride = _clawSkinMat;
 		if (LeftHandClawGripper != null) LeftHandClawGripper.MaterialOverride = _clawSkinMat;
-		if (RightHandClawThumb != null) RightHandClawThumb.MaterialOverride = _clawSkinMat;
-		if (RightHandClawGripper != null) RightHandClawGripper.MaterialOverride = _clawSkinMat;
+		if (RightHandClawThumb != null) RightHandClawThumb.MaterialOverride = _rightClawSkinMat;
+		if (RightHandClawGripper != null) RightHandClawGripper.MaterialOverride = _rightClawSkinMat;
 
 		// Ensure visible claw grippers exist under hand pivots (runtime-created BoxMesh/CapsuleMesh fallback)
 		if (LeftHandPivot != null && LeftHandPivot.GetChildCount() == 0)
@@ -595,10 +609,10 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 		}
 		if (RightHandPivot != null && RightHandPivot.GetChildCount() == 0)
 		{
-			var rightThumb = new MeshInstance3D { Name = "RightHandClawThumbRuntime", Mesh = new BoxMesh { Size = new Vector3(0.06f, 0.06f, 0.18f) }, MaterialOverride = _clawSkinMat };
+			var rightThumb = new MeshInstance3D { Name = "RightHandClawThumbRuntime", Mesh = new BoxMesh { Size = new Vector3(0.06f, 0.06f, 0.18f) }, MaterialOverride = _rightClawSkinMat };
 			rightThumb.Position = new Vector3(0, 0.04f, 0);
 			RightHandPivot.AddChild(rightThumb);
-			var rightGripper = new MeshInstance3D { Name = "RightHandClawGripperRuntime", Mesh = new BoxMesh { Size = new Vector3(0.08f, 0.04f, 0.14f) }, MaterialOverride = _clawSkinMat };
+			var rightGripper = new MeshInstance3D { Name = "RightHandClawGripperRuntime", Mesh = new BoxMesh { Size = new Vector3(0.08f, 0.04f, 0.14f) }, MaterialOverride = _rightClawSkinMat };
 			rightGripper.Position = new Vector3(0, -0.05f, 0);
 			RightHandPivot.AddChild(rightGripper);
 		}
@@ -606,6 +620,11 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 		Pivot.Scale = NodeSize;
 
 		if (HeadMeshInstance != null) HeadMeshInstance.MaterialOverride = _headMat;
+		// The head is bound after the face setter ran, so make sure the default face texture
+		// is on the material whenever no face asset was applied.
+		if (_faceImage == null) _headMat.SetShaderParameter(_albedoTexParam, _defaultFace);
+		// Project the face flat onto the front of the head.
+		ApplyFaceDecal();
 		if (TorsoMeshInstance != null) TorsoMeshInstance.MaterialOverride = _torsoMat;
 		if (TorsoMeshInstance != null && TorsoMeshInstance.Mesh != null)
 			TorsoMeshInstance.SetSurfaceOverrideMaterial(0, _torsoMat);
@@ -856,7 +875,7 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 		}
 
 		// Drive glb AnimationPlayer from movement state with crossfade
-		if (_glbAnimPlayer != null && _glbAnimPlayer.IsInsideTree() && Animator?.IsDirectAnimationPlaying != true)
+		if (_glbAnimPlayer != null && _glbAnimPlayer.IsInsideTree() && !_deathPlaying && Animator?.IsDirectAnimationPlaying != true)
 		{
 			string? targetClip = null;
 
@@ -1075,10 +1094,10 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 				long len = (long)f.GetLength();
 				byte[] data = f.GetBuffer(len);
 				string json = System.Text.Encoding.UTF8.GetString(data);
-				var parseResult = Json.ParseString(json);
+				var parseResult = Json.ParseString(string.Join('\n', json.Split('\n').Where(line => !line.TrimStart().StartsWith("//"))));
 				if (parseResult.VariantType == Variant.Type.Dictionary)
 				{
-					var dict = (Godot.Collections.Dictionary)parseResult;
+					var dict = parseResult.AsGodotDictionary().ToDictionary(kv => kv.Key.AsString(), kv => kv.Value.AsSingle());
 					if (dict.ContainsKey("WalkReferenceSpeed")) _animConfig.WalkReferenceSpeed = System.Convert.ToSingle(dict["WalkReferenceSpeed"]);
 					if (dict.ContainsKey("WalkMinSpeedScale")) _animConfig.WalkMinSpeedScale = System.Convert.ToSingle(dict["WalkMinSpeedScale"]);
 					if (dict.ContainsKey("WalkMaxSpeedScale")) _animConfig.WalkMaxSpeedScale = System.Convert.ToSingle(dict["WalkMaxSpeedScale"]);
@@ -1119,87 +1138,418 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 	// panels (FRONT, BACK, LEFT, RIGHT, TOP, BOTTOM) so artists can paint each side independently.
 	// The limb.gdshader selects the sub-panel based on the fragment's face-normal direction.
 	// Pixel rects measured from new-branding/templates/shirt_template.png / pants_template.png.
-	private static Rect2 Panel(float x0, float y0, float x1, float y1) =>
-		new(x0 / 1024f, y0 / 1024f, (x1 - x0) / 1024f, (y1 - y0) / 1024f);
+	private static Rect2 Panel(float x, float y, float w, float h) =>
+		new(x / ClothingWidth, y / ClothingHeight, w / ClothingWidth, h / ClothingHeight);
 
-	// Shirt panels: part.Direction -> Rect2 on the 1024x1024 template
+	// Shirt panels on the 585x559 GSB shirt map (x, y, w, h in pixels).
+	// The map is drawn by tools/make_clothing_templates.py from these same numbers.
 	private static readonly Dictionary<string, Rect2> _shirtPanels = new()
 	{
 		// Torso
-		["Torso.Front"] = Panel(24, 24, 164, 254),
-		["Torso.Top"]   = Panel(164, 24, 304, 254),
-		["Torso.Back"]  = Panel(304, 24, 444, 254),
-		["Torso.Left"]  = Panel(24, 254, 164, 484),
-		["Torso.Right"] = Panel(164, 254, 304, 484),
-		["Torso.Bottom"]= Panel(304, 254, 444, 484),
-		// Left Arm
-		["LeftArm.Front"] = Panel(456, 24, 516, 254),
-		["LeftArm.Top"]   = Panel(516, 24, 576, 254),
-		["LeftArm.Back"]  = Panel(576, 24, 636, 254),
-		["LeftArm.Left"]  = Panel(456, 254, 516, 484),
-		["LeftArm.Right"] = Panel(516, 254, 576, 484),
-		["LeftArm.Bottom"]= Panel(576, 254, 636, 484),
-		// Right Arm
-		["RightArm.Front"] = Panel(648, 24, 721, 254),
-		["RightArm.Top"]   = Panel(721, 24, 794, 254),
-		["RightArm.Back"]  = Panel(794, 24, 868, 254),
-		["RightArm.Left"]  = Panel(648, 254, 721, 484),
-		["RightArm.Right"] = Panel(721, 254, 794, 484),
-		["RightArm.Bottom"]= Panel(794, 254, 868, 484),
+		["Torso.Top"]   = Panel(231, 8, 128, 64),
+		["Torso.Right"] = Panel(165, 74, 64, 128),
+		["Torso.Front"] = Panel(231, 74, 128, 128),
+		["Torso.Left"]  = Panel(361, 74, 64, 128),
+		["Torso.Back"]  = Panel(427, 74, 128, 128),
+		["Torso.Bottom"]= Panel(231, 204, 128, 64),
+		// Right arm (left half of the sheet)
+		["RightArm.Top"]   = Panel(217, 289, 64, 64),
+		["RightArm.Left"]  = Panel(19, 355, 64, 128),
+		["RightArm.Back"]  = Panel(85, 355, 64, 128),
+		["RightArm.Right"] = Panel(151, 355, 64, 128),
+		["RightArm.Front"] = Panel(217, 355, 64, 128),
+		["RightArm.Bottom"]= Panel(217, 485, 64, 64),
+		// Left arm (right half of the sheet)
+		["LeftArm.Top"]   = Panel(308, 289, 64, 64),
+		["LeftArm.Front"] = Panel(308, 355, 64, 128),
+		["LeftArm.Left"]  = Panel(374, 355, 64, 128),
+		["LeftArm.Back"]  = Panel(440, 355, 64, 128),
+		["LeftArm.Right"] = Panel(506, 355, 64, 128),
+		["LeftArm.Bottom"]= Panel(308, 485, 64, 64),
 	};
-	// Pants panels: part.Direction -> Rect2 on the 1024x1024 template
+	// Pants use the same sheet. The torso block becomes the hips, the arm blocks become legs.
 	private static readonly Dictionary<string, Rect2> _pantsPanels = new()
 	{
-		// Left Leg
-		["LeftLeg.Front"] = Panel(24, 24, 124, 254),
-		["LeftLeg.Top"]   = Panel(124, 24, 224, 254),
-		["LeftLeg.Back"]  = Panel(224, 24, 324, 254),
-		["LeftLeg.Left"]  = Panel(24, 254, 124, 484),
-		["LeftLeg.Right"] = Panel(124, 254, 224, 484),
-		["LeftLeg.Bottom"]= Panel(224, 254, 324, 484),
-		// Right Leg
-		["RightLeg.Front"] = Panel(336, 24, 436, 254),
-		["RightLeg.Top"]   = Panel(436, 24, 536, 254),
-		["RightLeg.Back"]  = Panel(536, 24, 636, 254),
-		["RightLeg.Left"]  = Panel(336, 254, 436, 484),
-		["RightLeg.Right"] = Panel(436, 254, 536, 484),
-		["RightLeg.Bottom"]= Panel(536, 254, 636, 484),
+		["Torso.Top"]   = Panel(231, 8, 128, 64),
+		["Torso.Right"] = Panel(165, 74, 64, 128),
+		["Torso.Front"] = Panel(231, 74, 128, 128),
+		["Torso.Left"]  = Panel(361, 74, 64, 128),
+		["Torso.Back"]  = Panel(427, 74, 128, 128),
+		["Torso.Bottom"]= Panel(231, 204, 128, 64),
+		["RightLeg.Top"]   = Panel(217, 289, 64, 64),
+		["RightLeg.Left"]  = Panel(19, 355, 64, 128),
+		["RightLeg.Back"]  = Panel(85, 355, 64, 128),
+		["RightLeg.Right"] = Panel(151, 355, 64, 128),
+		["RightLeg.Front"] = Panel(217, 355, 64, 128),
+		["RightLeg.Bottom"]= Panel(217, 485, 64, 64),
+		["LeftLeg.Top"]   = Panel(308, 289, 64, 64),
+		["LeftLeg.Front"] = Panel(308, 355, 64, 128),
+		["LeftLeg.Left"]  = Panel(374, 355, 64, 128),
+		["LeftLeg.Back"]  = Panel(440, 355, 64, 128),
+		["LeftLeg.Right"] = Panel(506, 355, 64, 128),
+		["LeftLeg.Bottom"]= Panel(308, 485, 64, 64),
 	};
 
-	// Per-direction shader uniforms (offset_x, offset_y, scale_x, scale_y)
-	private static readonly StringName _panelFront = "panel_front";
-	private static readonly StringName _panelBack  = "panel_back";
-	private static readonly StringName _panelLeft  = "panel_left";
-	private static readonly StringName _panelRight = "panel_right";
-	private static readonly StringName _panelTop   = "panel_top";
-	private static readonly StringName _panelBottom= "panel_bottom";
-	// When true, shader samples albedo_texture at mesh UV directly (baked UV-space clothing).
-	// The bundled avatar and current 1024px templates share the packed UV atlas.
-	private static bool _useUVClothing = true;
+	// When true, the shader samples albedo_texture at the mesh UV directly (hats and the head face).
 	private static readonly StringName _useUVClothingParam = "use_uv_clothing";
+	private static readonly StringName _facePlanarParam = "face_planar";
 
-	private static void SetPartPanels(ShaderMaterial mat, string partPrefix)
+	// Half-texel inset so filtering never bleeds into a neighbouring panel.
+	private const float PanelInset = 0.0009f;
+
+
+	private static readonly StringName _faceMinParam = "face_min";
+	private static readonly StringName _faceMaxParam = "face_max";
+
+	/// <summary>
+	/// A face PNG is a square picture of a face. The head UVs wrap the whole head,
+	/// which spread the picture around the cylinder. This tells limb.gdshader to
+	/// project the face flat onto the front of the head instead, so the default face
+	/// and every uploaded face sit centred and upright.
+	/// </summary>
+	private void ApplyFaceDecal()
 	{
-		var dirs = new[] { "Front", "Back", "Left", "Right", "Top", "Bottom" };
-		var panels = new StringName[] { _panelFront, _panelBack, _panelLeft, _panelRight, _panelTop, _panelBottom };
-		for (int i = 0; i < dirs.Length; i++)
+		_headMat.SetShaderParameter(_facePlanarParam, true);
+		if (HeadMeshInstance?.Mesh == null) return;
+		Aabb box = HeadMeshInstance.Mesh.GetAabb();
+		_headMat.SetShaderParameter(_faceMinParam, box.Position);
+		_headMat.SetShaderParameter(_faceMaxParam, box.End);
+	}
+
+	// Widens every painted clothing panel into the empty gap around it. Without this,
+	// mip filtering mixes the transparent gap into the panel edge and a light seam
+	// shows between two faces. 10 px of bleed covers the mip levels used in play.
+	private static void BleedPanels(Image image, IEnumerable<Rect2> panels, int bleed = 10)
+	{
+		int w = image.GetWidth(), h = image.GetHeight();
+		foreach (Rect2 norm in panels)
 		{
-			var key = $"{partPrefix}.{dirs[i]}";
-			if (_shirtPanels.TryGetValue(key, out var p) || _pantsPanels.TryGetValue(key, out p))
+			int x0 = Mathf.Clamp(Mathf.RoundToInt(norm.Position.X * w), 0, w - 1);
+			int y0 = Mathf.Clamp(Mathf.RoundToInt(norm.Position.Y * h), 0, h - 1);
+			int x1 = Mathf.Clamp(Mathf.RoundToInt(norm.End.X * w), x0 + 1, w);
+			int y1 = Mathf.Clamp(Mathf.RoundToInt(norm.End.Y * h), y0 + 1, h);
+			for (int d = 1; d <= bleed; d++)
 			{
-				mat.SetShaderParameter(panels[i], new Vector4(p.Position.X, p.Position.Y, p.Size.X, p.Size.Y));
+				int ty = y0 - d, by = y1 - 1 + d, lx = x0 - d, rx = x1 - 1 + d;
+				for (int x = x0 - d; x < x1 + d; x++)
+				{
+					if (x < 0 || x >= w) continue;
+					Blit(image, Mathf.Clamp(x, x0, x1 - 1), y0, x, ty);
+					Blit(image, Mathf.Clamp(x, x0, x1 - 1), y1 - 1, x, by);
+				}
+				for (int y = y0 - d; y < y1 + d; y++)
+				{
+					if (y < 0 || y >= h) continue;
+					Blit(image, x0, Mathf.Clamp(y, y0, y1 - 1), lx, y);
+					Blit(image, x1 - 1, Mathf.Clamp(y, y0, y1 - 1), rx, y);
+				}
 			}
 		}
-		mat.SetShaderParameter(_useUVClothingParam, _useUVClothing);
+	}
+
+	// Copies one pixel into an empty spot only, so a panel never paints over another.
+	private static void Blit(Image image, int fromX, int fromY, int toX, int toY)
+	{
+		if (toX < 0 || toY < 0 || toX >= image.GetWidth() || toY >= image.GetHeight()) return;
+		if (image.GetPixel(toX, toY).A > 0f) return;
+		image.SetPixel(toX, toY, image.GetPixel(fromX, fromY));
+	}
+
+	// ---- Clothing panel UV bake -------------------------------------------------
+	// Godot applies the skeleton pose to VERTEX and NORMAL BEFORE the shader's vertex()
+	// runs (see the Godot forum thread "Getting Local Vertex Position before Skinning
+	// Deformation": "VERTEX is already skinned at this point"). So a clothing UV built in
+	// the shader from VERTEX slid over the body as soon as an animation played, and the
+	// "GSB" word walked off the shirt.
+	// The panel UV is now baked once, from the rest pose, into the mesh UV2 channel.
+	// UV2 is a per-vertex attribute: no bone can move it, so the map stays still.
+	// One triangle uses ONE panel. The panels on the 585x559 map are separated by empty
+	// space. If the three vertices of a triangle picked different panels (about 19% of the
+	// arm and torso triangles did), UV2 interpolated across that empty space and the skin
+	// showed through as holes along every seam. So the mesh is split per triangle and all
+	// three corners get their UV from the triangle's own panel.
+	// The importer may reorder triangles and split vertices. Match rest positions
+	// at the website's millimetre precision, retaining a UV per triangle corner.
+	private sealed class LegacyAtlas
+	{
+		private readonly Dictionary<(Vector3I, Vector3I, Vector3I), Vector2> _corners = new();
+		private readonly HashSet<Vector3I> _positions = [];
+
+		private static (Vector3I, Vector3I, Vector3I) Key(Vector3I a, Vector3I b, Vector3I c)
+			=> b < c ? (a, b, c) : (a, c, b);
+
+		public static Dictionary<string, LegacyAtlas> Load()
+		{
+			Dictionary<string, LegacyAtlas> parts = new(StringComparer.OrdinalIgnoreCase);
+			using var stream = typeof(GoScriptBuildModel).Assembly.GetManifestResourceStream("legacy.uvmap");
+			if (stream == null) return parts;
+			using var reader = new System.IO.BinaryReader(stream);
+			while (stream.Position < stream.Length)
+			{
+				LegacyAtlas atlas = new();
+				parts.Add(reader.ReadString(), atlas);
+				int count = reader.ReadInt32();
+				Vector3I[] p = new Vector3I[3];
+				Vector2[] uv = new Vector2[3];
+				for (int i = 0; i < count; i += 3)
+				{
+					for (int j = 0; j < 3; j++)
+					{
+						p[j] = new(reader.ReadInt16(), reader.ReadInt16(), reader.ReadInt16());
+						atlas._positions.Add(p[j]);
+						uv[j] = new(reader.ReadUInt16() / 65535f, reader.ReadUInt16() / 65535f);
+					}
+					for (int j = 0; j < 3; j++) atlas._corners[Key(p[j], p[(j+1)%3], p[(j+2)%3])] = uv[j];
+				}
+			}
+			return parts;
+		}
+
+		private Vector3I Match(Vector3 vertex)
+		{
+			Vector3 mm = vertex * 1000;
+			var key = (Vector3I)mm.Round();
+			if (_positions.Contains(key)) return key;
+			// Allow a one-unit rounding difference after Godot vertex compression.
+			float best = 3;
+			foreach (var candidate in _positions)
+			{
+				float d = mm.DistanceSquaredTo(candidate);
+				if (d < best) { best = d; key = candidate; }
+			}
+			return key;
+		}
+
+		public Vector2[]? Bake(Vector3[] verts, int[] order, string part)
+		{
+			var positions = Array.ConvertAll(verts, Match);
+			Vector2[] uv = new Vector2[order.Length];
+			int missing = 0;
+			for (int t = 0; t < order.Length; t += 3)
+			{
+				for (int j = 0; j < 3; j++)
+				{
+					var key = Key(positions[order[t+j]], positions[order[t+(j+1)%3]], positions[order[t+(j+2)%3]]);
+					if (!_corners.TryGetValue(key, out uv[t+j])) missing++;
+				}
+			}
+			if (missing == 0) return uv;
+			GD.PushWarning($"[GSB Avatar] {part}: {missing}/{order.Length} atlas corners unmatched");
+			return null;
+		}
+	}
+
+	private static readonly Lazy<Dictionary<string, LegacyAtlas>> LegacyMaps = new(LegacyAtlas.Load);
+
+	private static Godot.Mesh ClothPanelMesh(Godot.Mesh? source, string partPrefix)
+	{
+		if (source is not Godot.ArrayMesh src || src.GetBlendShapeCount() > 0) return source!;
+
+		// The baked mesh is stored on the source mesh itself, so it is built once per
+		// source and freed with it (no id table, no leak, no id reuse mismatch).
+		StringName metaKey = "gsb_cloth_uv2_" + partPrefix;
+		if (src.HasMeta(metaKey) && src.GetMeta(metaKey).As<Godot.ArrayMesh>() is Godot.ArrayMesh cached && GodotObject.IsInstanceValid(cached))
+			return cached;
+		// Already baked (RemapClothingUVs also runs after a clothing change).
+		if (src.HasMeta("gsb_cloth_done_" + partPrefix)) return src;
+
+		Godot.ArrayMesh built = new();
+		for (int s = 0; s < src.GetSurfaceCount(); s++)
+		{
+			Godot.Collections.Array arrays = src.SurfaceGetArrays(s);
+			Godot.Mesh.PrimitiveType prim = src.SurfaceGetPrimitiveType(s);
+			if (prim != Godot.Mesh.PrimitiveType.Triangles || arrays.Count <= (int)Godot.Mesh.ArrayType.Normal)
+			{
+				built.AddSurfaceFromArrays(prim, arrays);
+				continue;
+			}
+
+			Vector3[] verts = arrays[(int)Godot.Mesh.ArrayType.Vertex].AsVector3Array();
+			Vector3[] norms = arrays[(int)Godot.Mesh.ArrayType.Normal].AsVector3Array();
+			if (verts.Length == 0 || norms.Length != verts.Length)
+			{
+				built.AddSurfaceFromArrays(prim, arrays);
+				continue;
+			}
+
+			// Rest-pose bounds of this part, the same bounds the shader used before.
+			Vector3 min = verts[0], max = verts[0];
+			foreach (Vector3 v in verts)
+			{
+				min = new(Mathf.Min(min.X, v.X), Mathf.Min(min.Y, v.Y), Mathf.Min(min.Z, v.Z));
+				max = new(Mathf.Max(max.X, v.X), Mathf.Max(max.Y, v.Y), Mathf.Max(max.Z, v.Z));
+			}
+
+			int[] index = arrays.Count > (int)Godot.Mesh.ArrayType.Index
+				? arrays[(int)Godot.Mesh.ArrayType.Index].AsInt32Array()
+				: [];
+			int[] order;
+			if (index.Length >= 3)
+			{
+				order = index;
+			}
+			else
+			{
+				order = new int[verts.Length];
+				for (int i = 0; i < order.Length; i++) order[i] = i;
+			}
+
+			// Split every attribute so each triangle corner has its own vertex.
+			Godot.Collections.Array expanded = SplitPerTriangle(arrays, order, verts.Length);
+			Vector2[] uv2 = new Vector2[order.Length];
+			string dir = "Front";
+			for (int k = 0; k + 2 < order.Length; k += 3)
+			{
+				// One panel for the whole triangle, from its summed normal.
+				dir = PanelDir(norms[order[k]] + norms[order[k + 1]] + norms[order[k + 2]]);
+				for (int c = 0; c < 3; c++)
+					uv2[k + c] = ClothPanelUv(partPrefix, verts[order[k + c]], dir, min, max);
+			}
+
+			if (expanded.Count <= (int)Godot.Mesh.ArrayType.TexUV2)
+				expanded.Resize((int)Godot.Mesh.ArrayType.TexUV2 + 1);
+			expanded[(int)Godot.Mesh.ArrayType.TexUV2] = uv2;
+			if (LegacyMaps.Value.TryGetValue(partPrefix, out var atlas) && atlas.Bake(verts, order, partPrefix) is Vector2[] original)
+				expanded[(int)Godot.Mesh.ArrayType.TexUV] = original;
+			built.AddSurfaceFromArrays(prim, expanded);
+			built.SurfaceSetMaterial(s, src.SurfaceGetMaterial(s));
+		}
+
+		built.SetMeta("gsb_cloth_done_" + partPrefix, true);
+		src.SetMeta(metaKey, built);
+		return built;
+	}
+
+	// The panel of one triangle: the dominant axis of its normal, the same rule the old
+	// shader used per fragment.
+	private static string PanelDir(Vector3 normal)
+	{
+		Vector3 an = normal.Abs();
+		bool useZ = an.Z >= an.X && an.Z >= an.Y;
+		bool useX = !useZ && an.X >= an.Y;
+		return useZ ? (normal.Z > 0f ? "Front" : "Back")
+			: useX ? (normal.X > 0f ? "Right" : "Left")
+			: (normal.Y > 0f ? "Top" : "Bottom");
+	}
+
+	// One panel UV for one rest-pose vertex of a triangle that uses `dir`.
+	private static Vector2 ClothPanelUv(string part, Vector3 pos, string dir, Vector3 min, Vector3 max)
+	{
+		string key = part + "." + dir;
+		if (!_shirtPanels.TryGetValue(key, out Rect2 panel) && !_pantsPanels.TryGetValue(key, out panel))
+			panel = new Rect2(0, 0, 1, 1);
+
+		Vector3 span = new(
+			Mathf.Max(max.X - min.X, 0.0001f),
+			Mathf.Max(max.Y - min.Y, 0.0001f),
+			Mathf.Max(max.Z - min.Z, 0.0001f));
+		Vector3 t = new(
+			Mathf.Clamp((pos.X - min.X) / span.X, 0f, 1f),
+			Mathf.Clamp((pos.Y - min.Y) / span.Y, 0f, 1f),
+			Mathf.Clamp((pos.Z - min.Z) / span.Z, 0f, 1f));
+
+		Vector2 face;
+		switch (dir)
+		{
+			case "Back": face = new(1f - t.X, 1f - t.Y); break;
+			case "Right": face = new(1f - t.Z, 1f - t.Y); break;
+			case "Left": face = new(t.Z, 1f - t.Y); break;
+			case "Top": face = new(t.X, t.Z); break;
+			case "Bottom": face = new(t.X, 1f - t.Z); break;
+			default: face = new(t.X, 1f - t.Y); break;
+		}
+
+		Vector2 uv = panel.Position + face * panel.Size;
+		return new(
+			Mathf.Clamp(uv.X, panel.Position.X + PanelInset, panel.End.X - PanelInset),
+			Mathf.Clamp(uv.Y, panel.Position.Y + PanelInset, panel.End.Y - PanelInset));
+	}
+
+	// Copies every vertex attribute into one copy per triangle corner, in `order`.
+	private static Godot.Collections.Array SplitPerTriangle(Godot.Collections.Array arrays, int[] order, int vertexCount)
+	{
+		Godot.Collections.Array result = new();
+		result.Resize(arrays.Count);
+		for (int t = 0; t < arrays.Count; t++)
+		{
+			Godot.Variant v = arrays[t];
+			switch (v.VariantType)
+			{
+				case Godot.Variant.Type.PackedVector3Array:
+				{
+					Vector3[] src = v.AsVector3Array();
+					Vector3[] dst = new Vector3[order.Length];
+					for (int i = 0; i < order.Length; i++) dst[i] = src[order[i]];
+					result[t] = dst;
+					break;
+				}
+				case Godot.Variant.Type.PackedVector2Array:
+				{
+					Vector2[] src = v.AsVector2Array();
+					Vector2[] dst = new Vector2[order.Length];
+					for (int i = 0; i < order.Length; i++) dst[i] = src[order[i]];
+					result[t] = dst;
+					break;
+				}
+				case Godot.Variant.Type.PackedColorArray:
+				{
+					Color[] src = v.AsColorArray();
+					Color[] dst = new Color[order.Length];
+					for (int i = 0; i < order.Length; i++) dst[i] = src[order[i]];
+					result[t] = dst;
+					break;
+				}
+				case Godot.Variant.Type.PackedFloat32Array:
+				{
+					float[] src = v.AsFloat32Array();
+					int stride = vertexCount > 0 ? src.Length / vertexCount : 0;
+					float[] dst = new float[order.Length * stride];
+					for (int i = 0; i < order.Length; i++)
+						for (int c = 0; c < stride; c++)
+							dst[i * stride + c] = src[order[i] * stride + c];
+					result[t] = dst;
+					break;
+				}
+				case Godot.Variant.Type.PackedInt32Array:
+				{
+					int[] src = v.AsInt32Array();
+					int stride = vertexCount > 0 ? src.Length / vertexCount : 0;
+					int[] dst = new int[order.Length * stride];
+					for (int i = 0; i < order.Length; i++)
+						for (int c = 0; c < stride; c++)
+							dst[i * stride + c] = src[order[i] * stride + c];
+					result[t] = dst;
+					break;
+				}
+				default:
+					result[t] = v;
+					break;
+			}
+		}
+
+		// The split mesh is one vertex per triangle corner. It still needs an index
+		// buffer: Godot rejects skinning (bones + weights) on a mesh without indices
+		// with the error "index_array_len==NO_INDEX_ARRAY". The index list is just
+		// 0..n-1, so it adds no shared vertices.
+		if (result.Count <= (int)Godot.Mesh.ArrayType.Index)
+			result.Resize((int)Godot.Mesh.ArrayType.Index + 1);
+		int[] triangles = new int[order.Length];
+		for (int i = 0; i < triangles.Length; i++) triangles[i] = i;
+		result[(int)Godot.Mesh.ArrayType.Index] = triangles;
+		return result;
 	}
 
 	private void RemapClothingUVs()
 	{
-		SetPartPanels(_torsoMat, "Torso");
-		SetPartPanels(_leftArmMat, "LeftArm");
-		SetPartPanels(_rightArmMat, "RightArm");
-		SetPartPanels(_leftLegMat, "LeftLeg");
-		SetPartPanels(_rightLegMat, "RightLeg");
+		// Bind the baked-UV2 meshes. The clothing UV no longer depends on the pose, so
+		// it cannot move while the avatar runs, jumps or dies.
+		if (TorsoMeshInstance != null) TorsoMeshInstance.Mesh = ClothPanelMesh(TorsoMeshInstance.Mesh, "Torso");
+		if (LeftArmMeshInstance != null) LeftArmMeshInstance.Mesh = ClothPanelMesh(LeftArmMeshInstance.Mesh, "LeftArm");
+		if (RightArmMeshInstance != null) RightArmMeshInstance.Mesh = ClothPanelMesh(RightArmMeshInstance.Mesh, "RightArm");
+		if (LeftLegMeshInstance != null) LeftLegMeshInstance.Mesh = ClothPanelMesh(LeftLegMeshInstance.Mesh, "LeftLeg");
+		if (RightLegMeshInstance != null) RightLegMeshInstance.Mesh = ClothPanelMesh(RightLegMeshInstance.Mesh, "RightLeg");
+		// The head bounds are only known after the GLB surfaces are bound.
+		ApplyFaceDecal();
 	}
 
 	// Sets ExtraCullMargin on all avatar limb/head meshes so skinned/animated surfaces don't
@@ -1235,17 +1585,18 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 		foreach (MeshInstance3D mi in AvatarGLB.FindChildren("*", "MeshInstance3D", true, false))
 		{
 			string name = mi.Name;
-			if (name.EndsWith("_6") || name.EndsWith("_7") || name.EndsWith("_9") || name.EndsWith("_10"))
+			if (name is "Surface_6" or "Surface_7" or "Surface_9" or "Surface_10")
 			{
-				mi.MaterialOverride = _clawSkinMat;
+				var skin = name is "Surface_6" or "Surface_7" ? _clawSkinMat : _rightClawSkinMat;
+				mi.MaterialOverride = skin;
 				for (int s = 0; s < mi.GetSurfaceOverrideMaterialCount(); s++)
-					mi.SetSurfaceOverrideMaterial(s, _clawSkinMat);
+					mi.SetSurfaceOverrideMaterial(s, skin);
 			}
 		}
 		if (LeftHandClawThumb != null) LeftHandClawThumb.MaterialOverride = _clawSkinMat;
 		if (LeftHandClawGripper != null) LeftHandClawGripper.MaterialOverride = _clawSkinMat;
-		if (RightHandClawThumb != null) RightHandClawThumb.MaterialOverride = _clawSkinMat;
-		if (RightHandClawGripper != null) RightHandClawGripper.MaterialOverride = _clawSkinMat;
+		if (RightHandClawThumb != null) RightHandClawThumb.MaterialOverride = _rightClawSkinMat;
+		if (RightHandClawGripper != null) RightHandClawGripper.MaterialOverride = _rightClawSkinMat;
 	}
 
 	private static void BindLimbMaterial(MeshInstance3D? mi, ShaderMaterial mat)
@@ -1273,9 +1624,16 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 		}
 
 		// Build Shirt composite (Torso + Arms)
-		ImageTexture? shirtComposite = BuildClothingComposite(shirtClothings);
+		ImageTexture? shirtComposite = BuildClothingComposite(shirtClothings, pants: false);
 		// Build Pants composite (Legs)
-		ImageTexture? pantsComposite = BuildClothingComposite(pantsClothings);
+		ImageTexture? pantsComposite = BuildClothingComposite(pantsClothings, pants: true);
+		bool legacyShirt = shirtComposite?.GetWidth() == 1024;
+		bool legacyPants = pantsComposite?.GetWidth() == 1024;
+		_torsoMat.SetShaderParameter(_useUVClothingParam, legacyShirt);
+		_leftArmMat.SetShaderParameter(_useUVClothingParam, legacyShirt);
+		_rightArmMat.SetShaderParameter(_useUVClothingParam, legacyShirt);
+		_leftLegMat.SetShaderParameter(_useUVClothingParam, legacyPants);
+		_rightLegMat.SetShaderParameter(_useUVClothingParam, legacyPants);
 
 		// Apply Shirt composite to torso and arm materials
 		if (shirtComposite != null)
@@ -1303,6 +1661,9 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 			_rightLegMat.SetShaderParameter(_albedoTexParam, (Texture2D?)null);
 		}
 
+		// Refresh the panel rects and part bounds now that the meshes are bound.
+		RemapClothingUVs();
+
 		// Each GLB body part is a single-surface MeshInstance3D, so bind the limb material to
 		// surface 0 and the whole-instance override. (The old code only bound extra surfaces when
 		// GetSurfaceCount() > N, which is never true for this model.)
@@ -1319,37 +1680,52 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 		ApplyClawSkinMaterials();
 	}
 
-	private ImageTexture? BuildClothingComposite(List<Clothing> clothings)
+	// The foremost loaded layer selects the layout. Never resize the old islands into panels.
+	private static ImageTexture? BuildClothingComposite(List<Clothing> clothings, bool pants)
 	{
 		if (clothings.Count == 0) return null;
 
-		Image result = Image.CreateEmpty(ClothingWidth, ClothingHeight, false, ClothingFormat);
-		// the loop draws from back to front, like a painter
-		// clothing is ordered from front to back
-		clothings.Reverse();
+		List<Image> images = [];
 		foreach (Clothing clothing in clothings)
 		{
 			Texture2D? texture = clothing.ClothTexture;
-			// Skip unloaded ones
-			if (texture != null)
-			{
-				Image image = texture.GetImage();
-				// just in case the clothing isn't the correct format or size
-				// Godot will skip these if the format or size already match
-				image.Convert(ClothingFormat);
-				image.Resize(ClothingWidth, ClothingHeight);
-				result.BlendRect(image, _clothingRect, Vector2I.Zero);
-			}
+			if (texture == null) continue; // Skip unloaded ones
+			images.Add(texture.GetImage());
 		}
-		// Generate mipmaps so filter_linear_mipmap sampling (set in the shader) uses
-		// the correct mip level instead of aliasing/bleeding between atlas panels.
+		if (images.Count == 0)
+		{
+			string slot = clothings[0].Type == Clothing.ClothingType.Pants ? "pants" : "shirt";
+			images.Add(GD.Load<Texture2D>($"res://assets/textures/client/character/default_{slot}.png").GetImage());
+		}
+
+		static bool IsAtlas(Image image) => image.GetWidth() == 1024 && image.GetHeight() == 1024;
+		bool legacy = IsAtlas(images[0]);
+		int width = legacy ? 1024 : ClothingWidth, height = legacy ? 1024 : ClothingHeight;
+		Image result = Image.CreateEmpty(width, height, false, ClothingFormat);
+		Rect2I rect = new(0, 0, width, height);
+		// the loop draws from back to front, like a painter
+		// clothing is ordered from front to back
+		for (int i = images.Count - 1; i >= 0; i--)
+		{
+			Image image = images[i];
+			if (IsAtlas(image) != legacy) continue;
+			// Godot skips these if the format or size already match
+			image.Convert(ClothingFormat);
+			if (image.GetWidth() != width || image.GetHeight() != height)
+				image.Resize(width, height, Image.Interpolation.Lanczos);
+			result.BlendRect(image, rect, Vector2I.Zero);
+		}
+		// Fill the gap around every panel, then build mipmaps. The bleed keeps the
+		// mip chain from mixing the transparent gap into the panel edge.
+		if (!legacy) BleedPanels(result, pants ? _pantsPanels.Values : _shirtPanels.Values);
 		result.GenerateMipmaps();
 		return ImageTexture.CreateFromImage(result);
 	}
 
 	private void OnFaceLoaded(Resource tex)
 	{
-		_headMat.SetShaderParameter(_albedoTexParam, (Texture2D)tex);
+		if (tex is not Texture2D face || _faceImage?.Resource != tex) return;
+		_headMat.SetShaderParameter(_albedoTexParam, face);
 		if (!_faceLoaded)
 		{
 			_faceLoaded = true;
@@ -1448,7 +1824,44 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 		}
 	}
 
+	/// <summary>
+	/// Plays the death clip one time and holds its last frame until the respawn clears it.
+	/// The clip never loops, and the body never goes back to idle while it is still dead
+	/// (that made the player stand up before the respawn).
+	/// </summary>
 	[ScriptMethod]
+	public void PlayDeathAnimation()
+	{
+		if (_glbAnimPlayer == null || string.IsNullOrEmpty(_glbDeathClip))
+		{
+			ReturnToIdlePose();
+			return;
+		}
+		_deathPlaying = true;
+		_glbAnimPlayer.SpeedScale = 1f;
+		Animation? death = _glbAnimPlayer.GetAnimation(_glbDeathClip);
+		if (death != null) death.LoopMode = Animation.LoopModeEnum.None;
+		_glbAnimPlayer.Play(_glbDeathClip, 0.1);
+		_glbCurrentClip = _glbDeathClip;
+	}
+
+	private void ReturnToIdlePose()
+	{
+		if (_glbAnimPlayer == null || string.IsNullOrEmpty(_glbIdleClip)) return;
+		if (!_glbAnimPlayer.HasAnimation(_glbIdleClip)) return;
+		Animation? idle = _glbAnimPlayer.GetAnimation(_glbIdleClip);
+		if (idle != null) idle.LoopMode = Animation.LoopModeEnum.Linear;
+		_glbAnimPlayer.Play(_glbIdleClip, 0.15);
+		_glbCurrentClip = _glbIdleClip;
+	}
+
+	/// <summary>Leaves the death pose at respawn and returns to the idle loop.</summary>
+	public void StopDeathAnimation()
+	{
+		_deathPlaying = false;
+		ReturnToIdlePose();
+	}
+
 	public void StartRagdoll(Vector3? force = null)
 	{
 		force ??= Vector3.Zero;
@@ -1465,6 +1878,8 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 	private async void NetStartRagdoll(Vector3 force)
 	{
 		if (_lastPhysicalBoneSim != null) return;
+		// A model without the optional ragdoll rig must not throw when a player dies or falls.
+		if (_ragdollBoneSim == null) return;
 
 		// need duplicates cuz godot won't adapt dynamically to bones
 		PhysicalBoneSimulator3D s = (PhysicalBoneSimulator3D)_ragdollBoneSim.Duplicate();
@@ -1526,8 +1941,9 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 				var headAabb = HeadMeshInstance.GetAabb();
 				hatAttach.Position = new Vector3(headAabb.GetCenter().X, headAabb.End.Y, headAabb.GetCenter().Z);
 				hatAttach.Rotation = Vector3.Zero;
-				// Compensate for AvatarGLB scale 7.0f so hats sit at normal size on the head
-				hatAttach.Scale = new Vector3(1.0f / 7.0f, 1.0f / 7.0f, 1.0f / 7.0f);
+				// Hat meshes are authored in the same model units as the head (the crown is
+				// 0.63 wide, the head 0.52). The old 1/7 scale made every hat tiny.
+				hatAttach.Scale = Vector3.One;
 				HeadMeshInstance.AddChild(hatAttach);
 			}
 			return hatAttach;
@@ -1657,8 +2073,16 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 	}
 
 	[ScriptMethod]
+	public void LoadGuestAppearance()
+	{
+		ClearAppearance();
+		AddDefaultClothing();
+	}
+
+	[ScriptMethod]
 	public void ClearAppearance()
 	{
+		_loadAppearanceCount++;
 		HeadColor = _warmSkinTone;
 		TorsoColor = _cobaltBlue;
 		LeftArmColor = _warmSkinTone;
@@ -1682,11 +2106,30 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 
 	private static void MatSetAlbedo(ShaderMaterial mat, Color albedo)
 	{
-		// Always use _limbShader (which now supports alpha via ALPHA = albedo.a).
-		// Never swap to _transparentLimbShader: that would discard the panel_* uniforms
-		// set by RemapClothingUVs()/SetPartPanels(), causing clothing UV misalignment.
-		mat.Shader = _limbShader;
+		// Always use _limbShader (which supports alpha via ALPHA = albedo.a).
+		// Never swap to _transparentLimbShader: that would discard the baked clothing UV.
 		mat.SetShaderParameter(_albedoParam, albedo);
+	}
+
+	// The guest look: built-in shirt, pants and face, with no website call. Guests and
+	// the local play test use it, so the play test player always has clothing to test.
+	private void AddDefaultClothing()
+	{
+		GSBImageAsset defaultShirt = New<GSBImageAsset>();
+		defaultShirt.LocalFilePath = "res://assets/textures/client/character/default_shirt.png";
+		Clothing shirt = New<Clothing>();
+		shirt.Name = "Default Shirt";
+		shirt.Image = defaultShirt;
+		shirt.Type = Clothing.ClothingType.Shirt;
+		shirt.Parent = this;
+
+		GSBImageAsset defaultPants = New<GSBImageAsset>();
+		defaultPants.LocalFilePath = "res://assets/textures/client/character/default_pants.png";
+		Clothing pants = New<Clothing>();
+		pants.Name = "Default Pants";
+		pants.Image = defaultPants;
+		pants.Type = Clothing.ClothingType.Pants;
+		pants.Parent = this;
 	}
 
 	private static Color MatGetAlbedo(ShaderMaterial mat) => (Color)mat.GetShaderParameter(_albedoParam);
@@ -1694,6 +2137,8 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 	private static ShaderMaterial CreateHeadMaterial()
 	{
 		ShaderMaterial mat = new() { Shader = _limbShader };
+		// The website samples the face with the GLB's own UVs, not clothing panels.
+		mat.SetShaderParameter(_useUVClothingParam, true);
 		if (_defaultFace != null)
 		{
 			mat.SetShaderParameter(_albedoTexParam, _defaultFace);
@@ -1710,13 +2155,21 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 
 		APIAvatarResponse? avatarData = null;
 
-		try
+		// LAN guests (1_000_000_000 + peer), offline play and the local play test have no
+		// website avatar. Asking the site for them returned an HTML page and wasted a round
+		// trip, so they get the built-in guest shirt, pants and face straight away.
+		bool localDefaultsOnly = userID <= 0 || userID >= 1_000_000_000 || OS.HasFeature("offline");
+
+		if (!localDefaultsOnly)
 		{
-			avatarData = await GoScriptBuildAPI.GetUserAvatarFromID(userID);
-		}
-		catch (Exception ex)
-		{
-			GSB.PrintErr($"[GoScriptBuildModel] Avatar API fetch failed for user {userID}, using local GSB defaults: {ex.Message}");
+			try
+			{
+				avatarData = await GoScriptBuildAPI.GetUserAvatarFromID(userID);
+			}
+			catch (Exception ex)
+			{
+				GSB.PrintErr($"[GoScriptBuildModel] Avatar API fetch failed for user {userID}, using local GSB defaults: {ex.Message}");
+			}
 		}
 
 		if (myCount != _loadAppearanceCount) throw new OperationCanceledException("The avatar is cancelled");
@@ -1728,6 +2181,7 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 
 		// Apply body color — GSB default palette when API unavailable
 		APIAvatarResponse data = avatarData ?? new APIAvatarResponse();
+		GSB.Print($"[GSB Avatar] {(avatarData.HasValue ? "Website" : "Guest")} appearance: {data.Assets?.Length ?? 0} equipped assets");
 		HeadColor = Color.FromString(data.Colors.Head, _warmSkinTone);
 		TorsoColor = Color.FromString(data.Colors.Torso, _cobaltBlue);
 		LeftArmColor = Color.FromString(data.Colors.LeftArm, _warmSkinTone);
@@ -1737,10 +2191,8 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 
 		bool hasTool = false;
 
-		bool hasShirt = false;
-		bool hasPants = false;
-
-		foreach (APIAvatarAsset asset in data.Assets)
+		// A failed site call leaves Assets null. Without this guard the loop threw.
+		foreach (APIAvatarAsset asset in data.Assets ?? [])
 		{
 			if (asset.Type == "clothing")
 			{
@@ -1754,12 +2206,10 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 				if (asset.AccessoryType == "pants" || (asset.AccessoryType != "shirt" && lowerName.Contains("pants")))
 				{
 					c.Type = Clothing.ClothingType.Pants;
-					hasPants = true;
 				}
 				else
 				{
 					c.Type = Clothing.ClothingType.Shirt; // Default to Shirt for unknown clothing types
-					hasShirt = true;
 				}
 				c.Parent = this;
 			}
@@ -1806,27 +2256,10 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 			}
 		}
 
-		// Default free fallbacks when no clothing equipped
-		if (!hasShirt)
-		{
-			GSBImageAsset defaultShirt = New<GSBImageAsset>();
-			defaultShirt.LocalFilePath = "res://assets/textures/client/character/default_shirt.png";
-			Clothing shirt = New<Clothing>();
-			shirt.Name = "Default Shirt";
-			shirt.Image = defaultShirt;
-			shirt.Type = Clothing.ClothingType.Shirt;
-			shirt.Parent = this;
-		}
-		if (!hasPants)
-		{
-			GSBImageAsset defaultPants = New<GSBImageAsset>();
-			defaultPants.LocalFilePath = "res://assets/textures/client/character/default_pants.png";
-			Clothing pants = New<Clothing>();
-			pants.Name = "Default Pants";
-			pants.Image = defaultPants;
-			pants.Type = Clothing.ClothingType.Pants;
-			pants.Parent = this;
-		}
+		// Guests, offline play and the local play test have no website avatar, so they get
+		// the built-in guest shirt and pants. A signed-in website account gets exactly what
+		// the website shows: if the account has no shirt, the avatar has no shirt.
+		if (avatarData == null) AddDefaultClothing();
 
 		AssetLoadCheckout();
 
@@ -1944,7 +2377,7 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 		// Remember current playback state
 		string prevClip = _glbAnimPlayer.CurrentAnimation;
 		bool wasPlaying = _glbAnimPlayer.IsPlaying();
-		double prevSeek = _glbAnimPlayer.GetCurrentAnimationPosition();
+		double prevSeek = string.IsNullOrEmpty(prevClip) ? 0 : _glbAnimPlayer.GetCurrentAnimationPosition();
 
 		// Seek to tool idle at time 0 to sample the right-arm hold pose
 		_glbAnimPlayer.Play(_glbToolIdleClip);
@@ -1962,8 +2395,10 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 
 		// Restore previous playback state
 		if (!string.IsNullOrEmpty(prevClip))
+		{
 			_glbAnimPlayer.Play(prevClip);
-		_glbAnimPlayer.Seek(prevSeek, true);
+			_glbAnimPlayer.Seek(prevSeek, true);
+		}
 		if (!wasPlaying)
 			_glbAnimPlayer.Stop();
 

@@ -14,7 +14,7 @@ LineEdit/colors/font_color = Color(0.862745, 0.0784314, 0.235294, 1)
 LineEdit/colors/font_color = Color(0.196078, 0.803922, 0.196078, 1)
 
 [sub_resource type="Theme" id="Theme_emhcw"]
-LineEdit/colors/font_color = Color(0.117647, 0.564706, 1, 1)
+LineEdit/colors/font_color = Color(0.16862745, 0.48235294, 0.72941176, 1)
 
 [node name="Vector3" type="HBoxContainer" unique_id=1103767608]
 custom_minimum_size = Vector2(0, 24)

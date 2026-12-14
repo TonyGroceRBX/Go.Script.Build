@@ -124,12 +124,12 @@ public class GSBDatastoreProvider : IDatastoreProvider
 		];
 		FormUrlEncodedContent formContent = new(formVariables);
 
-		using var req = await _client.PostAsync(Globals.ApiEndpoint.PathJoin("/v1/game/server/datastore/set-data"), formContent);
+		using var req = await _client.PostAsync(Globals.ApiUrl("/v1/game/server/datastore/set-data"), formContent);
 	}
 
 	private async Task LoadDatastore()
 	{
-		using var req = await _client.GetAsync(Globals.ApiEndpoint.PathJoin("/v1/game/server/datastore/get-data?key=" + Uri.EscapeDataString(_dsKey)));
+		using var req = await _client.GetAsync(Globals.ApiUrl("/v1/game/server/datastore/get-data?key=" + Uri.EscapeDataString(_dsKey)));
 		LoadDatastoreJSON(await req.Content.ReadAsStringAsync());
 	}
 

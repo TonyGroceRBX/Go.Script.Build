@@ -350,6 +350,14 @@ public sealed partial class Player : NPC
 	[ScriptProperty, SyncVar]
 	public string UserRoleClass { get; internal set; } = "";
 
+	// Website role (founder, developer, moderator, creator, member) and Builders Pass tier.
+	// Both come from the site, so every player sees the same badges.
+	[ScriptProperty, SyncVar]
+	public string UserRole { get; internal set; } = "";
+
+	[ScriptProperty, SyncVar]
+	public int PassTier { get; internal set; } = 0;
+
 	[ScriptProperty, SyncVar]
 	public Color ChatColor { get; set; } = new(1, 1, 1);
 
@@ -386,12 +394,43 @@ public sealed partial class Player : NPC
 		return ChatColorPalette[userID % ChatColorPalette.Length];
 	}
 
+	/// <summary>Name colour for website staff roles and Builders Pass tiers.</summary>
+	public static Color GetNametagColor(Player player)
+	{
+		return player.UserRole switch
+		{
+			"founder" => Color.FromHtml("#f6c945"),
+			"developer" => Color.FromHtml("#b98bff"),
+			"moderator" => Color.FromHtml("#66b3ff"),
+			_ => player.PassTier switch
+			{
+				1 => Color.FromHtml("#9fb3c8"),
+				2 => Color.FromHtml("#3fd48d"),
+				3 => Color.FromHtml("#f0a54a"),
+				_ => Colors.White
+			}
+		};
+	}
+
 	public static string GetBadgeIconPath(Player player)
 	{
-		string badgeName = player.IsCreator ? "creator"
-			: !string.IsNullOrEmpty(player.UserRoleClass) ? player.UserRoleClass
-			: player.IsAdmin ? "admin"
-			: "";
+		string badgeName = player.UserRole switch
+		{
+			"founder" => "founder",
+			"developer" => "developer",
+			"moderator" => "moderator",
+			_ => player.PassTier switch
+			{
+				1 => "pass_builder",
+				2 => "pass_builder_pro",
+				3 => "pass_builder_enterprise",
+				_ => player.IsCreator ? "verified-creator"
+					: player.UserRoleClass == "Creator" ? "verified-creator"
+					: player.IsAdmin ? "admin"
+					: player.UserRoleClass == "Staff" ? "admin"
+					: ""
+			}
+		};
 
 		if (string.IsNullOrEmpty(badgeName))
 			return "";
@@ -562,7 +601,7 @@ public sealed partial class Player : NPC
 
 	private async void FetchUserInfo()
 	{
-		if (Root.Entry?.IsLanSession == true)
+		if (Root.Entry?.IsLanSession == true || Root.Entry?.IsSoloTest == true || UserID <= 0 || UserID >= 1_000_000_000)
 		{
 			// Name is already "Host" for the host player and "Guest N" for others
 			string displayName = string.IsNullOrWhiteSpace(Name) ? "Guest " + PeerID.ToString() : Name;
@@ -570,7 +609,18 @@ public sealed partial class Player : NPC
 			UserInfoReady?.Invoke(UserInfo.Value);
 			return;
 		}
-		UserInfo = await GoScriptBuildAPI.GetUserFromID(UserID);
+		int requestedId = UserID;
+		try
+		{
+			var profile = await GoScriptBuildAPI.GetUserFromID(requestedId);
+			if (IsDeleted || UserID != requestedId) return;
+			UserInfo = profile;
+		}
+		catch (System.Net.Http.HttpRequestException)
+		{
+			if (IsDeleted || UserID != requestedId) return;
+			UserInfo = new() { Username = Name, Id = requestedId, IsStaff = IsAdmin };
+		}
 		if (UserInfo.HasValue)
 		{
 			UserInfoReady?.Invoke(UserInfo.Value);
@@ -685,7 +735,7 @@ public sealed partial class Player : NPC
 
 		if (Root.SessionType != World.SessionTypeEnum.Client || !IsLocal || !IsReady) { return; }
 
-		if (Character is GoScriptBuildModel pt && pt.Ragdolling)
+		if (IsDead || (Character is GoScriptBuildModel pt && pt.Ragdolling))
 		{
 			// ragdoll camera update
 			UpdateCamera(delta);
@@ -844,10 +894,13 @@ public sealed partial class Player : NPC
 	{
 		UnequipTool();
 		Velocity = Vector3.Zero;
+		// Every peer plays the bundled death clip while the server counts down to respawn.
+		if (Character is GoScriptBuildModel model) model.PlayDeathAnimation();
 		if (!Root.Network.IsServer) return; // Respawn on server only
 
-		// Respawn on client
-		await Globals.Singleton.WaitAsync(RespawnTime);
+		// A very large or zero RespawnTime in a world left the death pose on screen forever.
+		// Clamp it so a player always comes back.
+		await Globals.Singleton.WaitAsync(Mathf.Clamp(RespawnTime, 1f, 10f));
 		if (IsDeleted) return;
 		Respawn();
 	}
@@ -1011,8 +1064,13 @@ public sealed partial class Player : NPC
 		if (Root.Environment.SpawnPoints.Count > 0)
 		{
 			Entity spawnpoint = ArrayUtils.GetRandom(Root.Environment.SpawnPoints);
-			Position = spawnpoint.Position + spawnpoint.Up * (spawnpoint.Size.Y / 2 + 3.0f);
-			Quaternion = new Quaternion(spawnpoint.Up, Vertical) * spawnpoint.Quaternion;
+			// Always stand upright and above the spawn part. A spawn part that is rotated
+			// (or has a sideways Up axis) used to spawn players lying on their face.
+			// Feet just above the top face of the spawn part (no drop, no floating).
+			Position = spawnpoint.Position + Vector3.Up * (spawnpoint.Size.Y / 2 + 0.1f);
+			// Keep only the yaw of the original spawn rotation; roll and pitch would lay the player down.
+			Quaternion spawnRotation = new Quaternion(spawnpoint.Up, Vertical) * spawnpoint.Quaternion;
+			Quaternion = new Quaternion(Vector3.Up, spawnRotation.GetEuler().Y);
 		}
 		else
 		{
@@ -1111,7 +1169,7 @@ public sealed partial class Player : NPC
 		InternalSpawn();
 	}
 
-	private void InternalSpawn()
+	private async void InternalSpawn()
 	{
 		// Clear & Re-copy inventory
 		CopyInventory();
@@ -1136,11 +1194,16 @@ public sealed partial class Player : NPC
 		if (Character is GoScriptBuildModel ptmodel)
 		{
 			ptmodel.StopRagdoll();
+			ptmodel.StopDeathAnimation();
 		}
 		Velocity = Vector3.Zero;
 
 		ResetAppearance();
-		WarpToSpawnPoint();
+		// Wait for the warp to finish before the body can move. The old code unanchored
+		// the player while WarpToSpawnPoint() was still running, so a slow spawn fell
+		// through the floor instead of standing on the spawn part.
+		await WarpToSpawnPoint();
+		if (IsDeleted) return;
 
 		Health = MaxHealth;
 		Anchored = false;
@@ -1179,32 +1242,31 @@ public sealed partial class Player : NPC
 	[NetRpc(AuthorityMode.Authority, CallLocal = true, TransferMode = TransferMode.Reliable)]
 	private void NetRespawned()
 	{
-		Respawned?.Invoke();
-
+		LastVelocity = CharacterVelocity = CharBody3D.Velocity = Vector3.Zero;
+		if (Character is GoScriptBuildModel model) model.StopDeathAnimation();
 		OverrideCanCollide = false;
 		UpdateCollision();
+		// Alive only now: the warp is done and the body stands on the spawn point, so
+		// the player never gets up while the respawn is still loading.
 		IsDead = false;
+		Respawned?.Invoke();
 	}
 
 	[ScriptMethod]
 	public void ResetAppearance()
 	{
-		if (Root.Entry?.IsLanSession == true)
+		// A solo preview can request public cosmetics without assuming another identity.
+		if (Root.Entry != null && Root.Entry.IsSoloTest)
 		{
+			if (Globals.ReadCmdArgs().TryGetValue("avatar-id", out var id) && int.TryParse(id, out int uid) && uid > 0)
+				LoadAppearance(uid);
+			else LoadGuestAppearance();
 			return;
 		}
-		ClearAppearance();
-		if (AutoLoadAppearance)
-		{
-			if (Root.Entry != null && Root.Entry.IsSoloTest)
-			{
-				LoadAppearance(1144);
-			}
-			else
-			{
-				LoadAppearance(UserID);
-			}
-		}
+		// LAN runs too: a guest has no website account, so the fallback look
+		// (default guest shirt, pants and face) is loaded from the built-in textures.
+		if (AutoLoadAppearance) LoadAppearance(UserID);
+		else ClearAppearance();
 	}
 
 	internal void AdminKick()

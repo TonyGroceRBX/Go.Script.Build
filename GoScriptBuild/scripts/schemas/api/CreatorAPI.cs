@@ -41,6 +41,21 @@ public struct CreatorPublishResponse
 {
 	[JsonPropertyName("link")]
 	public string Link { get; set; }
+
+	[JsonPropertyName("id")]
+	public int Id { get; set; }
+
+	/// <summary>"approved" when the site accepted it at once, else "pending" review.</summary>
+	[JsonPropertyName("status")]
+	public string Status { get; set; }
+
+	/// <summary>Size of the stored world in bytes. Zero for a model upload.</summary>
+	[JsonPropertyName("bytes")]
+	public long Bytes { get; set; }
+
+	/// <summary>Website paint-time of the stored world, used to show the current copy.</summary>
+	[JsonPropertyName("version")]
+	public long Version { get; set; }
 }
 
 [JsonSerializable(typeof(CreatorPublishResponse))]

@@ -5,7 +5,6 @@
 using Godot;
 using GoScriptBuild.Client.UI.Playerlist.Stats;
 using GoScriptBuild.Datamodel;
-using GoScriptBuild.Datamodel.Resources;
 using GoScriptBuild.Schemas.API;
 using GoScriptBuild.Shared;
 using System;
@@ -23,10 +22,8 @@ public partial class UIUserCard : Control
 
 	[Export] private Label _usernameLabel = null!;
 	[Export] private Control _statsContainer = null!;
-	[Export] private TextureRect _pfpIconRect = null!;
 	[Export] private TextureRect _badgeRect = null!;
 	[Export] private UIPlayerList _playerList = null!;
-	private readonly GSBImageAsset _plrIconAsset = new();
 	private static World Root => CoreUIRoot.Singleton.Root;
 	internal static Player TargetPlayer => Root.Players.LocalPlayer;
 
@@ -34,11 +31,9 @@ public partial class UIUserCard : Control
 	{
 		_usernameLabel.Text = Root.Players.LocalPlayer.Name;
 
-		_plrIconAsset.ResourceLoaded += OnIconLoaded;
-		_plrIconAsset.ImageType = ImageTypeEnum.UserAvatarHeadshot;
-		_plrIconAsset.ImageID = (uint)TargetPlayer.UserID;
-		_plrIconAsset.LoadResource();
-
+		// No avatar picture here. The assets API answers a headshot request with the
+		// avatar's texture map, so the card showed a block of colour bars that looked
+		// like a stray character preview above the leaderboard.
 		Root.Stats.StatAdded.Connect(AddStat);
 		Root.Stats.StatRemoved.Connect(RemoveStat);
 
@@ -62,7 +57,6 @@ public partial class UIUserCard : Control
 
 	public override void _ExitTree()
 	{
-		_plrIconAsset.ResourceLoaded -= OnIconLoaded;
 		Root.Stats.StatAdded.Disconnect(AddStat);
 		Root.Stats.StatRemoved.Disconnect(RemoveStat);
 		TargetPlayer.UserInfoReady -= OnUserInfoReady;
@@ -143,11 +137,6 @@ public partial class UIUserCard : Control
 			_statToUserCardStat.Remove(stat);
 			RefreshBox();
 		}
-	}
-
-	private void OnIconLoaded(Resource resource)
-	{
-		_pfpIconRect.Texture = (Texture2D)resource;
 	}
 
 	private void OnUserInfoReady(APIUserInfo _)

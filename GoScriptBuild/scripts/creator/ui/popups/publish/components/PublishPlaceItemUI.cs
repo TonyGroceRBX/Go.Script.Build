@@ -19,8 +19,10 @@ public partial class PublishPlaceItemUI : Button
 	{
 		_placeNameLabel.Text = Target.Name;
 
+		if (string.IsNullOrEmpty(Target.IconUrl)) return;
 		WebAssetLoader.Singleton.GetResource(new() { URL = Target.IconUrl }, r =>
 		{
+			if (!IsInstanceValid(this)) return;
 			_iconRect.Texture = (Texture2D)r;
 		});
 	}

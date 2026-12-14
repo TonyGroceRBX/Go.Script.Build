@@ -1,7 +1,7 @@
 [gd_resource type="Theme" format=3 uid="uid://cwykhfx1ffjoj"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_kyium"]
-bg_color = Color(0, 0, 0, 0.49803922)
+bg_color = Color(0.16862745, 0.48235294, 0.72941176, 0.49803922)
 corner_radius_top_left = 8
 corner_radius_top_right = 8
 corner_radius_bottom_right = 8
@@ -12,7 +12,7 @@ content_margin_top = 6.0
 content_margin_bottom = 0.0
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_ipp3m"]
-bg_color = Color(0.007843138, 0.007843138, 0.007843138, 1)
+bg_color = Color(0.08627451, 0.098039216, 0.11764706, 1)
 corner_radius_top_left = 80
 corner_radius_top_right = 80
 corner_radius_bottom_right = 80
@@ -28,6 +28,66 @@ corner_radius_bottom_left = 80
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_nfgd4"]
 content_margin_left = 6.0
 
+[sub_resource type="StyleBoxFlat" id="WorkshopBase"]
+bg_color = Color(0.08627451, 0.098039216, 0.11764706, 1)
+border_width_left = 1
+border_width_right = 1
+border_width_top = 1
+border_width_bottom = 1
+border_color = Color(0.16470588, 0.18823529, 0.23529412, 1)
+content_margin_left = 6.0
+content_margin_right = 6.0
+content_margin_top = 3.0
+content_margin_bottom = 3.0
+
+[sub_resource type="StyleBoxFlat" id="WorkshopCard"]
+bg_color = Color(0.11764706, 0.13333333, 0.16470588, 1)
+border_width_left = 1
+border_width_right = 1
+border_width_top = 1
+border_width_bottom = 1
+border_color = Color(0.16470588, 0.18823529, 0.23529412, 1)
+content_margin_left = 6.0
+content_margin_right = 6.0
+content_margin_top = 3.0
+content_margin_bottom = 3.0
+
+[sub_resource type="StyleBoxFlat" id="WorkshopHover"]
+bg_color = Color(0.16470588, 0.18823529, 0.23529412, 1)
+border_width_left = 1
+border_width_right = 1
+border_width_top = 1
+border_width_bottom = 1
+border_color = Color(0.16470588, 0.18823529, 0.23529412, 1)
+content_margin_left = 6.0
+content_margin_right = 6.0
+content_margin_top = 3.0
+content_margin_bottom = 3.0
+
+[sub_resource type="StyleBoxFlat" id="WorkshopActive"]
+bg_color = Color(0.16862745, 0.48235294, 0.72941176, 1)
+border_width_left = 1
+border_width_right = 1
+border_width_top = 1
+border_width_bottom = 1
+border_color = Color(0.16470588, 0.18823529, 0.23529412, 1)
+content_margin_left = 6.0
+content_margin_right = 6.0
+content_margin_top = 3.0
+content_margin_bottom = 3.0
+
+[sub_resource type="StyleBoxFlat" id="WorkshopAction"]
+bg_color = Color(0.90196078, 0.49411765, 0.13333333, 1)
+border_width_left = 1
+border_width_right = 1
+border_width_top = 1
+border_width_bottom = 1
+border_color = Color(0.16470588, 0.18823529, 0.23529412, 1)
+content_margin_left = 6.0
+content_margin_right = 6.0
+content_margin_top = 3.0
+content_margin_bottom = 3.0
+
 [resource]
 default_font_size = 16
 HScrollBar/styles/grabber = SubResource("StyleBoxFlat_kyium")
@@ -41,3 +101,104 @@ VScrollBar/styles/grabber = SubResource("StyleBoxFlat_kyium")
 VScrollBar/styles/grabber_highlight = SubResource("StyleBoxFlat_kyium")
 VScrollBar/styles/grabber_pressed = SubResource("StyleBoxFlat_kyium")
 VScrollBar/styles/scroll = SubResource("StyleBoxEmpty_nfgd4")
+Button/styles/normal = SubResource("WorkshopCard")
+Button/styles/hover = SubResource("WorkshopHover")
+Button/styles/pressed = SubResource("WorkshopActive")
+Button/styles/disabled = SubResource("WorkshopBase")
+MenuButton/styles/normal = SubResource("WorkshopCard")
+MenuButton/styles/hover = SubResource("WorkshopHover")
+MenuButton/styles/pressed = SubResource("WorkshopActive")
+MenuButton/styles/disabled = SubResource("WorkshopBase")
+OptionButton/styles/normal = SubResource("WorkshopCard")
+OptionButton/styles/hover = SubResource("WorkshopHover")
+OptionButton/styles/pressed = SubResource("WorkshopActive")
+OptionButton/styles/disabled = SubResource("WorkshopBase")
+LineEdit/styles/normal = SubResource("WorkshopCard")
+LineEdit/styles/read_only = SubResource("WorkshopBase")
+TextEdit/styles/normal = SubResource("WorkshopCard")
+TextEdit/styles/read_only = SubResource("WorkshopBase")
+Panel/styles/panel = SubResource("WorkshopBase")
+Window/styles/panel = SubResource("WorkshopBase")
+PopupPanel/styles/panel = SubResource("WorkshopBase")
+AcceptDialog/styles/panel = SubResource("WorkshopBase")
+PanelContainer/styles/panel = SubResource("WorkshopCard")
+TooltipPanel/styles/panel = SubResource("WorkshopCard")
+PopupMenu/styles/panel = SubResource("WorkshopBase")
+PopupMenu/styles/hover = SubResource("WorkshopHover")
+PopupMenu/styles/selected = SubResource("WorkshopActive")
+PopupMenu/styles/selected_focus = SubResource("WorkshopActive")
+PopupMenu/styles/hovered = SubResource("WorkshopHover")
+Tree/styles/panel = SubResource("WorkshopBase")
+Tree/styles/hover = SubResource("WorkshopHover")
+Tree/styles/selected = SubResource("WorkshopActive")
+Tree/styles/selected_focus = SubResource("WorkshopActive")
+Tree/styles/hovered = SubResource("WorkshopHover")
+ItemList/styles/panel = SubResource("WorkshopBase")
+ItemList/styles/hover = SubResource("WorkshopHover")
+ItemList/styles/selected = SubResource("WorkshopActive")
+ItemList/styles/selected_focus = SubResource("WorkshopActive")
+ItemList/styles/hovered = SubResource("WorkshopHover")
+TabBar/styles/tab_selected = SubResource("WorkshopActive")
+TabBar/styles/tab_hovered = SubResource("WorkshopHover")
+TabBar/styles/tab_unselected = SubResource("WorkshopCard")
+TabContainer/styles/tab_selected = SubResource("WorkshopActive")
+TabContainer/styles/tab_hovered = SubResource("WorkshopHover")
+TabContainer/styles/tab_unselected = SubResource("WorkshopCard")
+WorkshopAction/styles/normal = SubResource("WorkshopAction")
+WorkshopAction/styles/hover = SubResource("WorkshopActive")
+WorkshopAction/styles/pressed = SubResource("WorkshopHover")
+WorkshopAction/base_type = &"Button"
+Button/colors/font_color = Color(1, 1, 1, 1)
+Button/colors/font_disabled_color = Color(0.60784314, 0.63921569, 0.69019608, 1)
+Button/colors/font_hover_color = Color(1, 1, 1, 1)
+Button/colors/font_pressed_color = Color(1, 1, 1, 1)
+MenuButton/colors/font_color = Color(1, 1, 1, 1)
+MenuButton/colors/font_disabled_color = Color(0.60784314, 0.63921569, 0.69019608, 1)
+MenuButton/colors/font_hover_color = Color(1, 1, 1, 1)
+MenuButton/colors/font_pressed_color = Color(1, 1, 1, 1)
+OptionButton/colors/font_color = Color(1, 1, 1, 1)
+OptionButton/colors/font_disabled_color = Color(0.60784314, 0.63921569, 0.69019608, 1)
+OptionButton/colors/font_hover_color = Color(1, 1, 1, 1)
+OptionButton/colors/font_pressed_color = Color(1, 1, 1, 1)
+Label/colors/font_color = Color(1, 1, 1, 1)
+Label/colors/font_disabled_color = Color(0.60784314, 0.63921569, 0.69019608, 1)
+Label/colors/font_hover_color = Color(1, 1, 1, 1)
+Label/colors/font_pressed_color = Color(1, 1, 1, 1)
+TooltipLabel/colors/font_color = Color(1, 1, 1, 1)
+TooltipLabel/colors/font_disabled_color = Color(0.60784314, 0.63921569, 0.69019608, 1)
+TooltipLabel/colors/font_hover_color = Color(1, 1, 1, 1)
+TooltipLabel/colors/font_pressed_color = Color(1, 1, 1, 1)
+Tree/colors/font_color = Color(1, 1, 1, 1)
+Tree/colors/font_disabled_color = Color(0.60784314, 0.63921569, 0.69019608, 1)
+Tree/colors/font_hover_color = Color(1, 1, 1, 1)
+Tree/colors/font_pressed_color = Color(1, 1, 1, 1)
+ItemList/colors/font_color = Color(1, 1, 1, 1)
+ItemList/colors/font_disabled_color = Color(0.60784314, 0.63921569, 0.69019608, 1)
+ItemList/colors/font_hover_color = Color(1, 1, 1, 1)
+ItemList/colors/font_pressed_color = Color(1, 1, 1, 1)
+PopupMenu/colors/font_color = Color(1, 1, 1, 1)
+PopupMenu/colors/font_disabled_color = Color(0.60784314, 0.63921569, 0.69019608, 1)
+PopupMenu/colors/font_hover_color = Color(1, 1, 1, 1)
+PopupMenu/colors/font_pressed_color = Color(1, 1, 1, 1)
+LineEdit/colors/font_color = Color(1, 1, 1, 1)
+LineEdit/colors/font_disabled_color = Color(0.60784314, 0.63921569, 0.69019608, 1)
+LineEdit/colors/font_hover_color = Color(1, 1, 1, 1)
+LineEdit/colors/font_pressed_color = Color(1, 1, 1, 1)
+TextEdit/colors/font_color = Color(1, 1, 1, 1)
+TextEdit/colors/font_disabled_color = Color(0.60784314, 0.63921569, 0.69019608, 1)
+TextEdit/colors/font_hover_color = Color(1, 1, 1, 1)
+TextEdit/colors/font_pressed_color = Color(1, 1, 1, 1)
+TabBar/colors/font_color = Color(1, 1, 1, 1)
+TabBar/colors/font_disabled_color = Color(0.60784314, 0.63921569, 0.69019608, 1)
+TabBar/colors/font_hover_color = Color(1, 1, 1, 1)
+TabBar/colors/font_pressed_color = Color(1, 1, 1, 1)
+TabContainer/colors/font_color = Color(1, 1, 1, 1)
+TabContainer/colors/font_disabled_color = Color(0.60784314, 0.63921569, 0.69019608, 1)
+TabContainer/colors/font_hover_color = Color(1, 1, 1, 1)
+TabContainer/colors/font_pressed_color = Color(1, 1, 1, 1)
+LineEdit/colors/selection_color = Color(0.16862745, 0.48235294, 0.72941176, 1)
+LineEdit/colors/font_placeholder_color = Color(0.60784314, 0.63921569, 0.69019608, 1)
+TextEdit/colors/selection_color = Color(0.16862745, 0.48235294, 0.72941176, 1)
+TextEdit/colors/font_placeholder_color = Color(0.60784314, 0.63921569, 0.69019608, 1)
+LinkButton/colors/font_color = Color(0.16862745, 0.48235294, 0.72941176, 1)
+Window/styles/embedded_border = SubResource("WorkshopBase")

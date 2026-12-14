@@ -15,7 +15,7 @@ public partial class UIEmojiPickerItem : Button
 
 	private static readonly StyleBoxFlat _selectedStyle = new()
 	{
-		BgColor = new Color(0, 0.592f, 1, 0.25f),
+		BgColor = new Color(0x2B7BBA40),
 		CornerRadiusTopLeft = 6,
 		CornerRadiusTopRight = 6,
 		CornerRadiusBottomRight = 6,

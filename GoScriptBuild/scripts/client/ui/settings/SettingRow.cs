@@ -31,7 +31,7 @@ public sealed partial class SettingRow : PanelContainer
 				Text = Definition.Description,
 				AutowrapMode = TextServer.AutowrapMode.WordSmart
 			};
-			desc.AddThemeColorOverride("font_color", new Color(0.6f, 0.6f, 0.6f));
+			desc.AddThemeColorOverride("font_color", new Color(0x9BA3B0ff));
 			textLayout.AddChild(desc);
 		}
 

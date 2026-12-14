@@ -732,6 +732,15 @@ public partial class NPC : Physical
 		if (this is Player plr && !plr.IsLocal) return;
 
 		if (Root.Network.LocalPeerID != NetworkAuthority && ExistInNetwork) return;
+		if (IsDead)
+		{
+			// Keep the controller swept against world geometry even during a death clip.
+			CharBody3D.Velocity = CharacterVelocity.Project(Vertical) + Root.Environment.Gravity * (float)delta;
+			CharBody3D.MoveAndSlide();
+			CharacterVelocity = CharBody3D.Velocity;
+			UpdateVelocityInternal(CharacterVelocity);
+			return;
+		}
 
 		if (CharBody3D != null)
 		{
@@ -871,9 +880,10 @@ public partial class NPC : Physical
 	{
 		if (IsDead) return;
 		if (Root.SessionType != World.SessionTypeEnum.Client) return;
-		Anchored = true;
+		// Do not anchor the body. Anchoring kept a death in mid-air (the corpse floated and
+		// never reached the floor). The ragdoll and gravity now lay it down.
 		OverrideCanCollide = true;
-		OverrideCanCollideTo = false;
+		OverrideCanCollideTo = true;
 		if (Root.Network == null || Root.Network.IsServer || NetworkAuthority == Root.Network.LocalPeerID)
 		{
 			Unsit(false);
@@ -883,7 +893,7 @@ public partial class NPC : Physical
 		Character?.Animator?.StopAnimation();
 		Character?.Animator?.StopOneShotAnimation();
 
-		if (Character is GoScriptBuildModel ptmodel)
+		if (this is not Player && Character is GoScriptBuildModel ptmodel)
 		{
 			ptmodel.StartRagdoll(Velocity);
 		}
@@ -1263,6 +1273,17 @@ public partial class NPC : Physical
 		if (Character is GoScriptBuildModel ptm)
 		{
 			ptm.ClearAppearance();
+		}
+	}
+
+	// The built-in guest shirt and pants, with no website account. Used by the local
+	// play test so the test player always has clothing to test.
+	[ScriptMethod]
+	public void LoadGuestAppearance()
+	{
+		if (Character is GoScriptBuildModel ptm)
+		{
+			ptm.LoadGuestAppearance();
 		}
 	}
 

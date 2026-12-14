@@ -118,7 +118,7 @@ public sealed partial class PurchasesService : Instance
 	public async Task<bool> OwnsItemAsync(Player player, int assetID)
 	{
 		ServerGuard();
-		using HttpResponseMessage res = await _client.GetAsync(Globals.ApiEndpoint.PathJoin($"/v1/store/{assetID}/owner?userID={player.UserID}"));
+		using HttpResponseMessage res = await _client.GetAsync(Globals.ApiUrl($"/v1/store/{assetID}/owner?userID={player.UserID}"));
 		res.EnsureSuccessStatusCode();
 
 		APIOwnsItem item = await res.Content.ReadFromJsonAsync(APIGenerationContext.Default.APIOwnsItem);
@@ -211,7 +211,7 @@ public sealed partial class PurchasesService : Instance
 
 			_client.DefaultRequestHeaders["Authorization"] = GoScriptBuildServerAPI.AuthToken;
 			using var pa = await _client.PostAsync(
-				Globals.ApiEndpoint.PathJoin("/v1/game/server/purchase"),
+				Globals.ApiUrl("/v1/game/server/purchase"),
 				formContent
 			);
 

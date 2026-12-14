@@ -153,7 +153,9 @@ public sealed partial class ClientEntry : Node3D
 		bool lanHost = cmdargs.ContainsKey("lan-host");
 		bool lanDedicated = cmdargs.ContainsKey("lan-dedicated");
 		bool lanDashboard = cmdargs.ContainsKey("lan-dashboard"); // LAUNCHER-ADD
-		cmdargs.TryGetValue("lan-join", out string? lanJoinAddress);
+					cmdargs.TryGetValue("lan-join", out string? lanJoinAddress);
+			// A local test child (Creator's Play button) talks only to the server on this machine.
+			bool isLocalTestChild = cmdargs.ContainsKey("ltchild");
 
 		connectAddress ??= "127.0.0.1";
 		portStr ??= "24221";
@@ -462,7 +464,9 @@ public sealed partial class ClientEntry : Node3D
 
 		if (isServer)
 		{
-			if (token != null && !IsLanSession)
+			// A solo Creator test never talks to the website: the world is on this disk and
+			// a saved sign-in must not turn it into a production server.
+			if (token != null && !IsLanSession && !IsSoloTest)
 			{
 				networkService.IsProd = true;
 				GSB.Print("Server Authenticating...");
@@ -557,7 +561,9 @@ public sealed partial class ClientEntry : Node3D
 
 		if (isClient)
 		{
-			if (token != null && !IsLanSession)
+			// Local test children and solo tests connect straight to 127.0.0.1. Only a real
+			// website join spends a token on the site handshake.
+			if (token != null && !IsLanSession && !IsSoloTest && !isLocalTestChild)
 			{
 				GSB.Print("Connecting to GoScriptBuild...");
 				// Request auth to server

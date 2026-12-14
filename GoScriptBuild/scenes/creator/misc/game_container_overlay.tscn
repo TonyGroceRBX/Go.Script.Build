@@ -5,12 +5,12 @@
 [ext_resource type="Script" uid="uid://bfiwgkkyeb8s4" path="res://scripts/creator/ui/misc/MultiSelectionBox.cs" id="3_fbpjs"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_fbpjs"]
-bg_color = Color(0, 0.5999999, 1, 0.24705882)
+bg_color = Color(0.16862745, 0.48235294, 0.72941176, 0.24705882)
 border_width_left = 1
 border_width_top = 1
 border_width_right = 1
 border_width_bottom = 1
-border_color = Color(0, 0.5921569, 1, 1)
+border_color = Color(0.16470588, 0.18823529, 0.23529412, 1)
 
 [node name="Overlay" type="Control" unique_id=701748713]
 layout_mode = 3

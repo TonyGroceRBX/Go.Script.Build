@@ -90,11 +90,6 @@ public partial class WebAssetLoader : Node
 
 	public void GetResource(WebCacheItem item, Action<Resource> callback, Action? failed = null)
 	{
-		if (World.Current?.Entry?.IsLanSession == true)
-		{
-			if (failed != null) Callable.From(failed).CallDeferred();
-			return;
-		}
 		if (_cache.TryGetValue(item, out WebCacheItem cached))
 		{
 			Callable.From(() => callback(cached.Resource)).CallDeferred();

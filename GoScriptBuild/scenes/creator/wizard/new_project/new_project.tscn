@@ -17,7 +17,7 @@ content_margin_left = 4.0
 content_margin_top = 0.0
 content_margin_right = 4.0
 content_margin_bottom = 0.0
-color = Color(0.288518, 0.288518, 0.28851795, 1)
+color = Color(0.11764706, 0.13333333, 0.16470588, 1)
 
 [sub_resource type="Theme" id="Theme_5xv5o"]
 default_font_size = 16
@@ -39,20 +39,25 @@ fill_from = Vector2(0.5, 0.5)
 texture = SubResource("GradientTexture2D_5xv5o")
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_1xu8h"]
-bg_color = Color(0.14901961, 0.14901961, 0.14901961, 1)
+bg_color = Color(0.11764706, 0.13333333, 0.16470588, 1)
 corner_radius_top_left = 8
 corner_radius_top_right = 8
 corner_radius_bottom_right = 8
 corner_radius_bottom_left = 8
+border_width_left = 1
+border_width_right = 1
+border_width_top = 1
+border_width_bottom = 1
+border_color = Color(0.16470588, 0.18823529, 0.23529412, 1)
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_canrl"]
-bg_color = Color(0.14901961, 0.14901961, 0.14901961, 1)
+bg_color = Color(0.11764706, 0.13333333, 0.16470588, 1)
 draw_center = false
 border_width_left = 2
 border_width_top = 2
 border_width_right = 2
 border_width_bottom = 2
-border_color = Color(1, 1, 1, 0.08627451)
+border_color = Color(0.16470588, 0.18823529, 0.23529412, 0.08627451)
 corner_radius_top_left = 8
 corner_radius_top_right = 8
 corner_radius_bottom_right = 8
@@ -74,7 +79,7 @@ content_margin_left = 8.0
 content_margin_top = 8.0
 content_margin_right = 8.0
 content_margin_bottom = 8.0
-bg_color = Color(0.4700758, 0.47007585, 0.47007567, 1)
+bg_color = Color(0.11764706, 0.13333333, 0.16470588, 1)
 draw_center = false
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_4n5gq"]
@@ -82,7 +87,7 @@ content_margin_left = 8.0
 content_margin_top = 8.0
 content_margin_right = 8.0
 content_margin_bottom = 8.0
-bg_color = Color(0, 0, 0, 0.22352941)
+bg_color = Color(0.16862745, 0.48235294, 0.72941176, 0.22352941)
 corner_radius_top_left = 8
 corner_radius_top_right = 8
 corner_radius_bottom_right = 8
@@ -100,11 +105,14 @@ content_margin_left = 16.0
 content_margin_top = 16.0
 content_margin_right = 16.0
 content_margin_bottom = 16.0
-bg_color = Color(0.16862746, 0.16862746, 0.16862746, 1)
-border_width_left = 2
-border_color = Color(0.23921569, 0.23921569, 0.23921569, 1)
+bg_color = Color(0.11764706, 0.13333333, 0.16470588, 1)
 corner_radius_top_right = 8
 corner_radius_bottom_right = 8
+border_width_left = 1
+border_width_right = 1
+border_width_top = 1
+border_width_bottom = 1
+border_color = Color(0.16470588, 0.18823529, 0.23529412, 1)
 
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_ce354"]
 
@@ -115,12 +123,12 @@ content_margin_left = 8.0
 content_margin_top = 8.0
 content_margin_right = 8.0
 content_margin_bottom = 8.0
-bg_color = Color(0, 0.5921569, 1, 1)
+bg_color = Color(0.16862745, 0.48235294, 0.72941176, 1)
 border_width_left = 2
 border_width_top = 2
 border_width_right = 2
 border_width_bottom = 4
-border_color = Color(0, 0.4745098, 0.8, 1)
+border_color = Color(0.16470588, 0.18823529, 0.23529412, 1)
 corner_radius_top_left = 8
 corner_radius_top_right = 8
 corner_radius_bottom_right = 8
@@ -131,12 +139,12 @@ content_margin_left = 8.0
 content_margin_top = 8.0
 content_margin_right = 8.0
 content_margin_bottom = 8.0
-bg_color = Color(0, 0.4679999, 0.78, 1)
+bg_color = Color(0.16862745, 0.48235294, 0.72941176, 1)
 border_width_left = 2
 border_width_top = 2
 border_width_right = 2
 border_width_bottom = 4
-border_color = Color(0, 0.4745098, 0.8, 1)
+border_color = Color(0.16470588, 0.18823529, 0.23529412, 1)
 corner_radius_top_left = 8
 corner_radius_top_right = 8
 corner_radius_bottom_right = 8
@@ -147,12 +155,12 @@ content_margin_left = 8.0
 content_margin_top = 8.0
 content_margin_right = 8.0
 content_margin_bottom = 8.0
-bg_color = Color(0.24000001, 0.6959999, 1, 1)
+bg_color = Color(0.16862745, 0.48235294, 0.72941176, 1)
 border_width_left = 2
 border_width_top = 2
 border_width_right = 2
 border_width_bottom = 4
-border_color = Color(0, 0.4745098, 0.8, 1)
+border_color = Color(0.16470588, 0.18823529, 0.23529412, 1)
 corner_radius_top_left = 8
 corner_radius_top_right = 8
 corner_radius_bottom_right = 8
@@ -271,7 +279,7 @@ theme_override_constants/separation = 8
 
 [node name="Label" type="Label" parent="Control/Panel/HBoxContainer/PanelContainer/VBoxContainer" unique_id=686429093]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.49747366, 0.49747366, 0.49747366, 1)
+theme_override_colors/font_color = Color(0.60784314, 0.63921569, 0.69019608, 1)
 theme_override_font_sizes/font_size = 12
 text = "place info"
 uppercase = true

@@ -51,6 +51,14 @@ public struct APIUserInfo
 	[JsonPropertyName("userRoleClass")]
 	public string UserRoleClass { get; set; }
 
+	// Site account role: founder, developer, moderator, creator or member.
+	[JsonPropertyName("role")]
+	public string Role { get; set; }
+
+	// Active Builders Pass tier (1 Classic, 2 Turbo, 3 Outrageous). Null or absent means no pass.
+	[JsonPropertyName("passTier")]
+	public int? PassTier { get; set; }
+
 	[JsonPropertyName("registeredAt")]
 	public DateTime RegisteredAt { get; set; }
 
@@ -60,11 +68,12 @@ public struct APIUserInfo
 
 public struct APIUserThumbnail
 {
+	// The site may send an id number or a URL here; accept both so a join never fails on this field.
 	[JsonPropertyName("avatar")]
-	public string Avatar { get; set; }
+	public System.Text.Json.JsonElement Avatar { get; set; }
 
 	[JsonPropertyName("icon")]
-	public string Icon { get; set; }
+	public System.Text.Json.JsonElement Icon { get; set; }
 }
 
 public struct APIAvatarResponse
@@ -140,17 +149,27 @@ public struct APILibraryItem
 	[JsonPropertyName("name")]
 	public string Name { get; set; }
 
+	[JsonPropertyName("assetType")]
+	public string AssetType { get; set; }
+
 	[JsonPropertyName("thumbnailUrl")]
 	public string ThumbnailUrl { get; set; }
 
-	[JsonPropertyName("creatorID")]
-	public int CreatorID { get; set; }
+	// The site sends the account UUID as a string, so keep this a string.
+	[JsonPropertyName("creatorId")]
+	public string CreatorID { get; set; }
 
 	[JsonPropertyName("creatorName")]
 	public string CreatorName { get; set; }
 
 	[JsonPropertyName("creatorUrl")]
 	public string CreatorUrl { get; set; }
+
+	[JsonPropertyName("priceCoins")]
+	public int? PriceCoins { get; set; }
+
+	[JsonPropertyName("priceBucks")]
+	public int? PriceBucks { get; set; }
 }
 
 public struct APIFontMeta
@@ -925,7 +944,10 @@ public enum LibraryQueryTypeEnum
 	Audio,
 	Image,
 	Mesh,
-	Addon
+	Addon,
+	Shirt,
+	Pants,
+	Hat
 }
 
 [JsonSerializable(typeof(APIMeta))]

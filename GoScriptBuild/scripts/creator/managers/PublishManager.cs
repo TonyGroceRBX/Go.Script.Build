@@ -28,20 +28,34 @@ public static class PublishManager
 
 			var packed = await PackedFormat.PackProject(projectPath, loadOverlay.CreateProgressReporter("Publishing world"));
 
-			loadOverlay?.SetStatus("Uploading now...");
+			loadOverlay?.SetStatus("Saving the world…");
 			CreatorPublishResponse publishRes = await GoScriptBuildCreatorAPI.UploadWorld(packed, placeID, metadata.MainWorld);
 
-			if (!GoScriptBuildCreatorAPI.IsLocalMode && CreatorSettingsService.Instance.Get<bool>(CreatorSettingKeys.Creator.OpenWebAfterPublish))
-				OS.ShellOpen(publishRes.Link);
-			CreatorService.Interface.StatusBar?.SetStatus("World saved locally, not uploaded");
-			loadOverlay?.Hide();
+			OpenLinkIfWeb(publishRes.Link);
+			// The site now keeps the packed world for this listing.
+			CreatorService.Interface.StatusBar?.SetStatus($"World published to the website ({(publishRes.Bytes / 1024.0):0} KB).");
 		}
 		catch (Exception ex)
 		{
 			GSB.PrintErr(ex);
 			CreatorService.Interface.PopupAlert(ex.Message);
+		}
+		finally
+		{
+			// Always close the overlay. A stuck overlay blocked the editor from closing.
 			loadOverlay?.Hide();
 		}
+	}
+
+	/// <summary>Opens only a real http(s) page, and only when the setting is on.</summary>
+	private static void OpenLinkIfWeb(string? link)
+	{
+		if (string.IsNullOrWhiteSpace(link)) return;
+		if (!link.StartsWith("http://", StringComparison.OrdinalIgnoreCase) &&
+			!link.StartsWith("https://", StringComparison.OrdinalIgnoreCase)) return;
+		if (GoScriptBuildCreatorAPI.IsLocalMode) return;
+		if (!CreatorSettingsService.Instance.Get<bool>(CreatorSettingKeys.Creator.OpenWebAfterPublish)) return;
+		OS.ShellOpen(link);
 	}
 
 	public static async Task PublishModel(Instance target, int modelID = 0)
@@ -53,18 +67,22 @@ public static class PublishManager
 
 			CreatorService.Interface.LoadOverlay?.SetStatus("Uploading now...");
 
-			CreatorPublishResponse publishRes = await GoScriptBuildCreatorAPI.UploadModel(packed, modelID);
-			CreatorService.Interface.LoadOverlay?.Hide();
+			CreatorPublishResponse publishRes = await GoScriptBuildCreatorAPI.UploadModel(packed, modelID, target.Name);
 
-			if (!GoScriptBuildCreatorAPI.IsLocalMode && CreatorSettingsService.Instance.Get<bool>(CreatorSettingKeys.Creator.OpenWebAfterPublish))
-				OS.ShellOpen(publishRes.Link);
-			CreatorService.Interface.StatusBar?.SetStatus("Model saved locally, not uploaded");
-			loadOverlay?.Hide();
+			OpenLinkIfWeb(publishRes.Link);
+
+			// The site either takes the model at once or holds it for review.
+			CreatorService.Interface.StatusBar?.SetStatus(publishRes.Status == "approved"
+				? $"\"{target.Name}\" is on the website library"
+				: $"\"{target.Name}\" was sent to the website for review");
 		}
 		catch (Exception ex)
 		{
 			GSB.PrintErr(ex);
 			CreatorService.Interface.PopupAlert(ex.Message);
+		}
+		finally
+		{
 			loadOverlay?.Hide();
 		}
 	}

@@ -14,7 +14,7 @@ public sealed partial class Bitmap32Property : FoldableContainer, IProperty<uint
 {
 	private readonly StyleBoxFlat _onStyle = new()
 	{
-		BgColor = Color.FromHtml("0097FF")
+		BgColor = Color.FromHtml("2B7BBA")
 	};
 
 	private readonly StyleBoxFlat _offStyle = new()

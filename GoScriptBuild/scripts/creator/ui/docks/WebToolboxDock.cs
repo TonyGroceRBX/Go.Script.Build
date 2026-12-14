@@ -107,7 +107,7 @@ public partial class WebToolboxDock : Control
             _myCreationsTree.Clear();
             var root = _myCreationsTree.CreateItem();
             root.SetText(0, "Places");
-            root.SetCustomColor(0, new Color(0.4f, 0.8f, 1f));
+            root.SetCustomColor(0, new Color(0x2B7BBAff));
 
             if (data?.Places != null)
             {
@@ -123,7 +123,7 @@ public partial class WebToolboxDock : Control
 
             var assetRoot = _myCreationsTree.CreateItem();
             assetRoot.SetText(0, "Assets");
-            assetRoot.SetCustomColor(0, new Color(1f, 0.7f, 0.3f));
+            assetRoot.SetCustomColor(0, new Color(0xE67E22ff));
 
             if (data?.Assets != null)
             {
@@ -178,7 +178,7 @@ public partial class WebToolboxDock : Control
             _catalogTree.Clear();
             var root = _catalogTree.CreateItem();
             root.SetText(0, "Catalog");
-            root.SetCustomColor(0, new Color(0.4f, 0.8f, 1f));
+            root.SetCustomColor(0, new Color(0x2B7BBAff));
 
             if (data?.Items != null)
             {

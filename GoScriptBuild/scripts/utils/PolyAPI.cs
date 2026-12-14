@@ -30,7 +30,7 @@ public static class GoScriptBuildAPI
 	public static Task<APIUserInfo> GetUserFromID(int userID)
 	{
 		return _client.GetFromJsonAsync(
-			Globals.ApiEndpoint.PathJoin("/v1/users/" + userID.ToString()),
+			Globals.ApiUrl("/v1/users/" + userID.ToString()),
 			APIGenerationContext.Default.APIUserInfo
 		);
 	}
@@ -38,7 +38,7 @@ public static class GoScriptBuildAPI
 	public static Task<APIMeResponse> GetCurrentUser()
 	{
 		return _client.GetFromJsonAsync(
-			Globals.MainEndpoint.PathJoin("/api/users/me"),
+			Globals.MainUrl("/api/users/me"),
 			APIGenerationContext.Default.APIMeResponse
 		);
 	}
@@ -46,7 +46,7 @@ public static class GoScriptBuildAPI
 	public static async Task<APIJoinPlaceResponse> RequestJoinGame(APIJoinPlaceRequest req)
 	{
 		HttpResponseMessage response = await _client.PostAsJsonAsync(
-			Globals.MainEndpoint.PathJoin("/api/places/join"),
+			Globals.MainUrl("/api/places/join"),
 			req,
 			APIGenerationContext.Default.APIJoinPlaceRequest
 		);
@@ -63,7 +63,7 @@ public static class GoScriptBuildAPI
 	public static Task<APIAvatarResponse> GetUserAvatarFromID(int userID)
 	{
 		return _client.GetFromJsonAsync(
-			Globals.ApiEndpoint.PathJoin("/v1/users/" + userID.ToString() + "/avatar"),
+			Globals.ApiUrl("/v1/users/" + userID.ToString() + "/avatar"),
 			APIGenerationContext.Default.APIAvatarResponse
 		);
 	}
@@ -71,14 +71,14 @@ public static class GoScriptBuildAPI
 	public static Task<APIPlaceInfo> GetWorldFromID(int placeID)
 	{
 		return _client.GetFromJsonAsync(
-			Globals.ApiEndpoint.PathJoin("/v1/places/" + placeID.ToString()),
+			Globals.ApiUrl("/v1/places/" + placeID.ToString()),
 			APIGenerationContext.Default.APIPlaceInfo
 		);
 	}
 	public static Task<APIGuildInfo> GetGuildFromID(int guildID)
 	{
 		return _client.GetFromJsonAsync(
-			Globals.ApiEndpoint.PathJoin("/v1/guilds/" + guildID.ToString()),
+			Globals.ApiUrl("/v1/guilds/" + guildID.ToString()),
 			APIGenerationContext.Default.APIGuildInfo
 		);
 	}
@@ -86,7 +86,7 @@ public static class GoScriptBuildAPI
 	public static async Task<APIGuildMembershipLookup?> GetGuildMember(int guildID, int userID)
 	{
 		if (guildID <= 0 || userID <= 0) return null;
-		using var response = await _client.GetAsync(Globals.ApiEndpoint.PathJoin($"/v1/guilds/{guildID}/member/{userID}"));
+		using var response = await _client.GetAsync(Globals.ApiUrl($"/v1/guilds/{guildID}/member/{userID}"));
 		if (response.StatusCode == System.Net.HttpStatusCode.NotFound) return null;
 		response.EnsureSuccessStatusCode();
 		return await response.Content.ReadFromJsonAsync(APIGenerationContext.Default.APIGuildMembershipLookup);
@@ -95,7 +95,7 @@ public static class GoScriptBuildAPI
 	public static Task<APIGuildCreateResponse> CreateGuild(APIGuildCreateRequest req)
 	{
 		return _client.PostAsJsonAsync(
-			Globals.MainEndpoint.PathJoin("/api/guilds"),
+			Globals.MainUrl("/api/guilds"),
 			req,
 			APIGenerationContext.Default.APIGuildCreateRequest
 		).ContinueWith(async t =>
@@ -109,7 +109,7 @@ public static class GoScriptBuildAPI
 	public static Task<APIGuildMemberActionResponse> GuildMemberAction(int guildID, APIGuildMemberActionRequest req)
 	{
 		return _client.PostAsJsonAsync(
-			Globals.MainEndpoint.PathJoin($"/api/guilds/{guildID}/members"),
+			Globals.MainUrl($"/api/guilds/{guildID}/members"),
 			req,
 			APIGenerationContext.Default.APIGuildMemberActionRequest
 		).ContinueWith(async t =>
@@ -123,7 +123,7 @@ public static class GoScriptBuildAPI
 	public static async Task<APIGuildRole[]?> GetGuildRoles(int guildID)
 	{
 		var result = await _client.GetFromJsonAsync(
-			Globals.MainEndpoint.PathJoin($"/api/guilds/{guildID}/roles"),
+			Globals.MainUrl($"/api/guilds/{guildID}/roles"),
 			APIGenerationContext.Default.APIGuildRolesResponse
 		);
 		return result.Roles;
@@ -132,7 +132,7 @@ public static class GoScriptBuildAPI
 	public static Task<APIGuildRoleResponse> CreateOrUpdateGuildRole(int guildID, APIGuildRoleRequest req)
 	{
 		return _client.PostAsJsonAsync(
-			Globals.MainEndpoint.PathJoin($"/api/guilds/{guildID}/roles"),
+			Globals.MainUrl($"/api/guilds/{guildID}/roles"),
 			req,
 			APIGenerationContext.Default.APIGuildRoleRequest
 		).ContinueWith(async t =>
@@ -145,7 +145,7 @@ public static class GoScriptBuildAPI
 
 	public static async Task<APIGuildRoleResponse> DeleteGuildRole(int guildID, int roleID)
 	{
-		string url = Globals.MainEndpoint.PathJoin($"/api/guilds/{guildID}/roles?role_id={roleID}");
+		string url = Globals.MainUrl($"/api/guilds/{guildID}/roles?role_id={roleID}");
 		using var msg = new HttpRequestMessage(HttpMethod.Delete, url);
 		var resp = await _client.SendAsync(msg);
 		resp.EnsureSuccessStatusCode();
@@ -155,7 +155,7 @@ public static class GoScriptBuildAPI
 	public static async Task<APIGuildWallPost[]?> GetGuildWallPosts(int guildID)
 	{
 		var result = await _client.GetFromJsonAsync(
-			Globals.MainEndpoint.PathJoin($"/api/guilds/{guildID}/wall"),
+			Globals.MainUrl($"/api/guilds/{guildID}/wall"),
 			APIGenerationContext.Default.APIGuildWallResponse
 		);
 		return result.Posts;
@@ -164,7 +164,7 @@ public static class GoScriptBuildAPI
 	public static Task<APIGuildWallPostResponse> CreateGuildWallPost(int guildID, APIGuildWallPostRequest req)
 	{
 		return _client.PostAsJsonAsync(
-			Globals.MainEndpoint.PathJoin($"/api/guilds/{guildID}/wall"),
+			Globals.MainUrl($"/api/guilds/{guildID}/wall"),
 			req,
 			APIGenerationContext.Default.APIGuildWallPostRequest
 		).ContinueWith(async t =>
@@ -177,7 +177,7 @@ public static class GoScriptBuildAPI
 
 	public static async Task<APIGuildWallPostResponse> DeleteGuildWallPost(int guildID, int postID)
 	{
-		string url = Globals.MainEndpoint.PathJoin($"/api/guilds/{guildID}/wall?post_id={postID}");
+		string url = Globals.MainUrl($"/api/guilds/{guildID}/wall?post_id={postID}");
 		using var msg = new HttpRequestMessage(HttpMethod.Delete, url);
 		var resp = await _client.SendAsync(msg);
 		resp.EnsureSuccessStatusCode();
@@ -187,7 +187,7 @@ public static class GoScriptBuildAPI
 	public static Task<APIPlaceHeartbeatResponse> SendPlaceHeartbeat(int placeID, APIPlaceHeartbeatRequest req)
 	{
 		return _client.PostAsJsonAsync(
-			Globals.MainEndpoint.PathJoin($"/api/places/{placeID}/heartbeat"),
+			Globals.MainUrl($"/api/places/{placeID}/heartbeat"),
 			req,
 			APIGenerationContext.Default.APIPlaceHeartbeatRequest
 		).ContinueWith(async t =>
@@ -201,7 +201,7 @@ public static class GoScriptBuildAPI
 	public static Task<APIPlaceStatusResponse> GetPlaceStatus(int placeID)
 	{
 		return _client.GetFromJsonAsync(
-			Globals.MainEndpoint.PathJoin($"/api/places/{placeID}/heartbeat"),
+			Globals.MainUrl($"/api/places/{placeID}/heartbeat"),
 			APIGenerationContext.Default.APIPlaceStatusResponse
 		);
 	}
@@ -209,7 +209,7 @@ public static class GoScriptBuildAPI
 	public static Task<APIPlaceMedia[]?> GetWorldMedia(int placeID)
 	{
 		return _client.GetFromJsonAsync(
-			Globals.ApiEndpoint.PathJoin("/v1/places/" + placeID.ToString() + "/media"),
+			Globals.ApiUrl("/v1/places/" + placeID.ToString() + "/media"),
 			APIGenerationContext.Default.APIPlaceMediaArray
 		);
 	}
@@ -217,7 +217,7 @@ public static class GoScriptBuildAPI
 	public static Task<APIWorldOfTheWeekResponse> GetWorldOfTheWeek()
 	{
 		return _client.GetFromJsonAsync(
-			Globals.ApiEndpoint.PathJoin("/v1/places/world-of-the-week"),
+			Globals.ApiUrl("/v1/places/world-of-the-week"),
 			APIGenerationContext.Default.APIWorldOfTheWeekResponse
 		);
 	}
@@ -225,7 +225,7 @@ public static class GoScriptBuildAPI
 	public static Task<APIFeedPostRoot> GetFeedPosts(int page = 1)
 	{
 		return _client.GetFromJsonAsync(
-			Globals.MainEndpoint.PathJoin("/api/feed?page=" + page.ToString()),
+			Globals.MainUrl("/api/feed?page=" + page.ToString()),
 			APIGenerationContext.Default.APIFeedPostRoot
 		);
 	}
@@ -233,7 +233,7 @@ public static class GoScriptBuildAPI
 	public static Task<APIWorldsRoot> GetWorlds(int page = 1)
 	{
 		return _client.GetFromJsonAsync(
-			Globals.MainEndpoint.PathJoin("/api/places?page=" + page.ToString()),
+			Globals.MainUrl("/api/places?page=" + page.ToString()),
 			APIGenerationContext.Default.APIWorldsRoot
 		);
 	}
@@ -241,25 +241,38 @@ public static class GoScriptBuildAPI
 	public static Task<APIStoreItem> GetStoreItem(int id)
 	{
 		return _client.GetFromJsonAsync(
-			Globals.ApiEndpoint.PathJoin("/v1/store/" + id),
+			Globals.ApiUrl("/v1/store/" + id),
 			APIGenerationContext.Default.APIStoreItem
 		);
 	}
 
 #if CREATOR
-	public static Task<APILibraryResponse> GetLibrary(LibraryQueryTypeEnum type, int page = 1, string searchQuery = "")
+	/// <summary>
+	/// Reads the website library for the Creator toolbox. <paramref name="mine"/> lists the
+	/// signed-in account's own uploads, including private ones.
+	/// </summary>
+	public static Task<APILibraryResponse> GetLibrary(LibraryQueryTypeEnum type, int page = 1, string searchQuery = "", bool mine = false)
 	{
 		string queryType = type switch
 		{
 			LibraryQueryTypeEnum.Model => "model",
-			LibraryQueryTypeEnum.Image => "decal",
+			LibraryQueryTypeEnum.Image => "face",
 			LibraryQueryTypeEnum.Audio => "audio",
 			LibraryQueryTypeEnum.Mesh => "mesh",
 			LibraryQueryTypeEnum.Addon => "addon",
-			_ => ""
+			LibraryQueryTypeEnum.Shirt => "shirt",
+			LibraryQueryTypeEnum.Pants => "pants",
+			LibraryQueryTypeEnum.Hat => "hat",
+			_ => "all"
 		};
+
+		// A search with spaces or symbols must be escaped, or the request is rejected.
+		string query = $"page={page}&type={queryType}"
+			+ (string.IsNullOrWhiteSpace(searchQuery) ? "" : $"&search={System.Uri.EscapeDataString(searchQuery.Trim())}")
+			+ (mine ? "&mine=1" : "");
+
 		return _client.GetFromJsonAsync(
-			Globals.MainEndpoint.PathJoin($"/api/library?page={page}&search={searchQuery}&type={queryType}"),
+			Globals.MainUrl($"/api/library?{query}"),
 			APIGenerationContext.Default.APILibraryResponse
 		);
 	}
@@ -267,6 +280,6 @@ public static class GoScriptBuildAPI
 
 	public static Task<string> GetProfanityList()
 	{
-		return _client.GetStringAsync(Globals.ApiEndpoint.PathJoin("/v1/game/server/profanity"));
+		return _client.GetStringAsync(Globals.ApiUrl("/v1/game/server/profanity"));
 	}
 }

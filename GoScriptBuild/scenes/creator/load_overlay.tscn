@@ -3,7 +3,7 @@
 [ext_resource type="Script" uid="uid://k116yf3eiwrf" path="res://scripts/creator/ui/LoadOverlay.cs" id="1_4enpk"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_x2wx7"]
-bg_color = Color(0.099985994, 0.099985994, 0.099985994, 1)
+bg_color = Color(0.08627451, 0.098039216, 0.11764706, 1)
 corner_radius_top_left = 8
 corner_radius_top_right = 8
 corner_radius_bottom_right = 8
@@ -13,14 +13,14 @@ shadow_size = 6
 shadow_offset = Vector2(0, 3)
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_1i2dm"]
-bg_color = Color(0.019607844, 0.019607844, 0.019607844, 1)
+bg_color = Color(0.08627451, 0.098039216, 0.11764706, 1)
 corner_radius_top_left = 4
 corner_radius_top_right = 4
 corner_radius_bottom_right = 4
 corner_radius_bottom_left = 4
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_4enpk"]
-bg_color = Color(0, 0.5921569, 1, 1)
+bg_color = Color(0.16862745, 0.48235294, 0.72941176, 1)
 corner_radius_top_left = 4
 corner_radius_top_right = 4
 corner_radius_bottom_right = 4

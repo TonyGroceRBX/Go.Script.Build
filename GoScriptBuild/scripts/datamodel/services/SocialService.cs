@@ -93,8 +93,8 @@ public sealed partial class SocialService : Instance
 
 		string url = req switch
 		{
-			FriendshipRequestType.Friend => Globals.ApiEndpoint.PathJoin("/v1/game/server/friends/request"),
-			FriendshipRequestType.Unfriend => Globals.ApiEndpoint.PathJoin("/v1/game/server/friends/remove"),
+			FriendshipRequestType.Friend => Globals.ApiUrl("/v1/game/server/friends/request"),
+			FriendshipRequestType.Unfriend => Globals.ApiUrl("/v1/game/server/friends/remove"),
 			_ => throw new NotSupportedException("Unsupported relationship type"),
 		};
 
@@ -106,7 +106,7 @@ public sealed partial class SocialService : Instance
 
 	public async Task<bool> WebCheckAreFriends(int fromID, int toID)
 	{
-		return (await _client.GetFromJsonAsync(Globals.ApiEndpoint.PathJoin($"/v1/users/{fromID}/friends/{toID}"), SocialAPIGenerationContext.Default.APIAreFriendsResponse)).AreFriends;
+		return (await _client.GetFromJsonAsync(Globals.ApiUrl($"/v1/users/{fromID}/friends/{toID}"), SocialAPIGenerationContext.Default.APIAreFriendsResponse)).AreFriends;
 	}
 
 	public enum FriendshipRequestType

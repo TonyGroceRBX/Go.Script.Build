@@ -4,7 +4,7 @@
 [ext_resource type="Texture2D" uid="uid://df8xl1871aod7" path="res://assets/textures/mobile/loader.png" id="2_fn01a"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_387td"]
-bg_color = Color(0, 0, 0, 0.49803922)
+bg_color = Color(0.08627451, 0.098039216, 0.11764706, 0.49803922)
 
 [sub_resource type="Animation" id="Animation_387td"]
 length = 0.001

@@ -29,14 +29,36 @@ public partial class WebPublishUi : Control
     private Button _publish = null!;
     private Label _status = null!;
 
+    /// <summary>Set before the node enters the tree so the form opens on the chosen place.</summary>
+    public string PrefillPlaceId = "";
+    public string PrefillTitle = "";
+
+    /// <summary>Raised after the site accepted the listing, so the list can refresh.</summary>
+    public event Action? ListingPublished;
+
     public override void _Ready()
     {
-        var scroll = new ScrollContainer();
-        scroll.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        AddChild(scroll);
+        // The window is native (project setting embed_subwindows=false), so it sizes itself
+        // from its content. Without a minimum the window opened 1 px tall and the form was
+        // invisible, which is what made Publish Listing look broken.
+        CustomMinimumSize = new Vector2(520, 600);
+
+        var root = new VBoxContainer();
+        root.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        AddChild(root);
+
+        // A visible Close button and Esc both work even when the form cannot build.
+        var header = new HBoxContainer();
+        root.AddChild(header);
+        header.AddChild(new Label { Text = "Publish Place Listing", SizeFlagsHorizontal = SizeFlags.ExpandFill });
+        var close = new Button { Text = "Close", TooltipText = "Close this window (Esc)" };
+        close.Pressed += CloseWindow;
+        header.AddChild(close);
+
+        var scroll = new ScrollContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
+        root.AddChild(scroll);
         var column = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         scroll.AddChild(column);
-        column.AddChild(new Label { Text = "Publish Place Listing" });
         column.AddChild(new Label
         {
             Text = "Only metadata and an optional thumbnail are sent. Host your world on your own game server.",
@@ -48,7 +70,8 @@ public partial class WebPublishUi : Control
         _address = new LineEdit { PlaceholderText = "Public IP or hostname" };
         _port = new SpinBox { MinValue = 1, MaxValue = 65535, Step = 1, Value = 24221, Prefix = "Port " };
         _maxPlayers = new SpinBox { MinValue = 1, MaxValue = 500, Step = 1, Value = 50, Prefix = "Players " };
-        _placeId = new LineEdit { PlaceholderText = "Place ID to update (blank for new)" };
+        _placeId = new LineEdit { PlaceholderText = "Place ID to update (blank for new)", Text = PrefillPlaceId };
+        if (PrefillTitle.Length > 0) _title.Text = PrefillTitle;
         _thumbnail = new LineEdit { PlaceholderText = "Optional PNG/JPG/WebP thumbnail path" };
         _publish = new Button { Text = "Publish Metadata" };
         _status = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
@@ -63,6 +86,26 @@ public partial class WebPublishUi : Control
         column.AddChild(_publish);
         column.AddChild(_status);
         _publish.Pressed += PublishListing;
+
+        var cancel = new Button { Text = "Cancel" };
+        cancel.Pressed += CloseWindow;
+        column.AddChild(cancel);
+    }
+
+    private void CloseWindow()
+    {
+        if (GetParent() is Window window) window.QueueFree();
+        else QueueFree();
+    }
+
+    public override void _Input(InputEvent @event)
+    {
+        if (@event.IsActionPressed("ui_cancel"))
+        {
+            CloseWindow();
+            GetViewport().SetInputAsHandled();
+        }
+        base._Input(@event);
     }
 
     private async void PublishListing()
@@ -115,7 +158,10 @@ public partial class WebPublishUi : Control
             var result = doc.RootElement;
             if (!response.IsSuccessStatusCode)
             {
-                _status.Text = result.TryGetProperty("error", out var error) ? error.GetString() : $"Listing failed ({response.StatusCode}).";
+                string message = result.TryGetProperty("error", out var error) ? error.GetString() ?? "" : "";
+                if (message.Length > 0 && result.TryGetProperty("code", out var code) && code.GetString() == "totp_required")
+                    message += "\nOpen " + BrandConfig.ApiEndpoint + "security in a browser, then try again.";
+                _status.Text = message.Length > 0 ? message : $"Listing failed ({response.StatusCode}).";
                 return;
             }
             if (result.TryGetProperty("id", out var publishedId)) _placeId.Text = publishedId.ToString();
@@ -123,6 +169,7 @@ public partial class WebPublishUi : Control
             _status.Text = pending
                 ? $"Listing #{_placeId.Text} queued for thumbnail review. No world files were uploaded."
                 : $"Listing #{_placeId.Text} published. Start your server with -place-id {_placeId.Text} for heartbeats.";
+            ListingPublished?.Invoke();
         }
         catch (Exception ex)
         {

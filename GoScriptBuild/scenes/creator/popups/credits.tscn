@@ -99,7 +99,7 @@ layout_mode = 2
 
 [node name="Label" type="Label" parent="MarginContainer/Control2/HBoxContainer/VBoxContainer/VBoxContainer2" unique_id=1879321661]
 layout_mode = 2
-text = "Built Off Polytoria — Special Thanks"
+text = "Open Source Credits"
 horizontal_alignment = 1
 
 [node name="VBoxContainer" type="VBoxContainer" parent="MarginContainer/Control2/HBoxContainer/VBoxContainer/VBoxContainer2" unique_id=1926214732]
@@ -108,7 +108,7 @@ theme_override_constants/separation = 0
 
 [node name="Label2" type="Label" parent="MarginContainer/Control2/HBoxContainer/VBoxContainer/VBoxContainer2/VBoxContainer" unique_id=946923703]
 layout_mode = 2
-text = "Polytoria Developers"
+text = "Upstream engine contributors"
 horizontal_alignment = 1
 
 [node name="Label3" type="Label" parent="MarginContainer/Control2/HBoxContainer/VBoxContainer/VBoxContainer2/VBoxContainer" unique_id=722425681]

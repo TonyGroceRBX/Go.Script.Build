@@ -79,12 +79,12 @@ public static class GoScriptBuildMobileAuthAPI
 	public static void StartMobileAuth()
 	{
 		_authState = Guid.NewGuid().ToString();
-		OS.ShellOpen(Globals.MainEndpoint.PathJoin("/auth/mobile?state=" + _authState));
+		OS.ShellOpen(Globals.MainUrl("/auth/mobile?state=" + _authState));
 	}
 
 	public static async Task LoginWithCodeAndState(string code, string state)
 	{
-		using HttpResponseMessage response = await _client.PostAsJsonAsync(Globals.ApiEndpoint.PathJoin("/v1/mobile/token"), new APIMobileTokenRequest()
+		using HttpResponseMessage response = await _client.PostAsJsonAsync(Globals.ApiUrl("/v1/mobile/token"), new APIMobileTokenRequest()
 		{
 			Code = code,
 			State = state

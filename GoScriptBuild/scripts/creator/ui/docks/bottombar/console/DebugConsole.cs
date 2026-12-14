@@ -15,10 +15,10 @@ public partial class DebugConsole : Control
 {
 	private const string ErrorColorHex = "#F95D5D";
 	private const string WarningColorHex = "#FFBC58";
-	private const string ServerColorHex = "#0097FF";
+	private const string ServerColorHex = "#2B7BBA";
 	private const string ClientColorHex = "#F95D5D";
 	private const string AddonColorHex = "#4FE883";
-	private const string NoneColorHex = "#575757";
+	private const string NoneColorHex = "#9BA3B0";
 
 	private const int MaxLogLength = 16384;
 

@@ -22,22 +22,34 @@ public partial class Clothing : Instance
 
 	internal Texture2D? ClothTexture;
 
-	[Editable, ScriptProperty]
-	public ClothingType Type { get; set; } = ClothingType.Shirt;
+	[Editable, ScriptProperty, SyncVar]
+	public ClothingType Type
+	{
+		get;
+		set
+		{
+			if (field == value) return;
+			field = value;
+			NotifyCharacter();
+			OnPropertyChanged();
+		}
+	}
 
-	[Editable, ScriptProperty]
+	[Editable, ScriptProperty, SyncVar]
 	public ImageAsset? Image
 	{
 		get => _asset;
 		set
 		{
-			if (_asset != null && _asset != value)
+			if (_asset == value) return;
+			if (_asset != null)
 			{
 				_asset.ResourceLoaded -= OnResourceLoaded;
 				_asset.UnlinkFrom(this);
 			}
 			_asset = value;
 			ClothTexture = null;
+			NotifyCharacter();
 			if (_asset != null)
 			{
 				_asset.LinkTo(this);

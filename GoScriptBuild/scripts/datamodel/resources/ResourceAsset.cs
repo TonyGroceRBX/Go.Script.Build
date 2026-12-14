@@ -18,7 +18,7 @@ public partial class ResourceAsset : BaseAsset
 	private string _localFilePath = string.Empty;
 	private bool _queueLoadResource = false;
 
-	[Editable, ScriptProperty]
+	[Editable, ScriptProperty, SyncVar]
 	public string LocalFilePath
 	{
 		get => _localFilePath;

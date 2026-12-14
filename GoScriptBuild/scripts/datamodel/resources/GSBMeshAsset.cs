@@ -53,7 +53,7 @@ public partial class GSBMeshAsset : MeshAsset
 		}
 	}
 
-	[ScriptProperty]
+	[ScriptProperty, SyncVar]
 	public uint AssetID
 	{
 		get => _assetID;

@@ -63,6 +63,9 @@ public partial class Nametag : Node3D
 	{
 		Visible = Target.UseNametag && Target.NametagVisibleRadius > 0 && !(Target is Player plr && plr.IsLocal);
 		_baseName = Target.DisplayName != string.Empty ? Target.DisplayName : Target.Name;
+		// Website role and Builders Pass show as a name colour, so players spot staff and
+		// members in game without opening the player list.
+		_titleLabel.Modulate = Target is Player player ? Player.GetNametagColor(player) : Colors.White;
 		_titleLabel.Text = _outlineLabel.Text = _baseName;
 		_titleLabel.VisibilityRangeEnd = _outlineLabel.VisibilityRangeEnd = _healthBar.VisibilityRangeEnd = Target.NametagVisibleRadius;
 		_healthBar.Visible = Target.Health < Target.MaxHealth;

@@ -34,10 +34,13 @@ public sealed class GSBSiteServerInterface : IServerInterface
 
 	public async Task<APIValidateResponse> ValidatePlayer(string token, int? placeID = null)
 	{
-		string url = Globals.ApiEndpoint.PathJoin("/v1/game/server/validate");
+		// Use the .NET HTTP stack here. Godot's HttpRequest sent POST in a way the site
+		// answered with 405, so every LAN / dedicated join fell back to a guest account.
+		string url = Globals.ApiUrl("/v1/game/server/validate");
 		string body = "{\"token\":" + JsonSerializer.Serialize(token) + ",\"placeID\":" + (placeID ?? 0).ToString(System.Globalization.CultureInfo.InvariantCulture) + "}";
-		using var content = new StringContent(body, Encoding.UTF8, "application/json");
-		using var response = await _client.PostAsync(url, content);
+		using System.Net.Http.HttpClient http = new() { Timeout = TimeSpan.FromSeconds(20) };
+		using StringContent content = new(body, Encoding.UTF8, "application/json");
+		using HttpResponseMessage response = await http.PostAsync(url, content);
 		response.EnsureSuccessStatusCode();
 		return JsonSerializer.Deserialize(await response.Content.ReadAsStringAsync(), ServerAPIGenerationContext.Default.APIValidateResponse);
 	}

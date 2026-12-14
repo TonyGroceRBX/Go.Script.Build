@@ -4,7 +4,6 @@
 
 using Godot;
 using GoScriptBuild.Attributes;
-using System.Collections.Generic;
 
 namespace GoScriptBuild.Datamodel;
 
@@ -15,7 +14,7 @@ public partial class Accessory : Dynamic
 	private GoScriptBuildModel.CharacterAttachmentEnum _targetAttachment;
 	private RemoteTransform3D? remoteTransform;
 
-	[Editable, ScriptProperty]
+	[Editable, ScriptProperty, SyncVar]
 	public GoScriptBuildModel.CharacterAttachmentEnum TargetAttachment
 	{
 		get => _targetAttachment;
@@ -30,8 +29,12 @@ public partial class Accessory : Dynamic
 	private void RefreshAttachment()
 	{
 		if (_targetCharacter == null || !GDNode.IsInsideTree()) { return; }
-		remoteTransform?.QueueFree();
+		Detach();
 		Dynamic attachment = _targetCharacter.GetAttachment(TargetAttachment);
+		// Dynamic already propagates size to the child mesh. Scaling the Godot
+		// transform as well squares the crown scale on replicated characters.
+		if (TargetAttachment == CharacterModel.CharacterAttachmentEnum.Head && _targetCharacter is GoScriptBuildModel)
+			Size = attachment.GDNode3D.GlobalBasis.Scale;
 		remoteTransform = new()
 		{
 			UseGlobalCoordinates = true,
@@ -39,23 +42,21 @@ public partial class Accessory : Dynamic
 			UpdateRotation = true,
 			UpdateScale = false
 		};
-		// Make remoteTransform a child of this Accessory node so it can drive the Accessory's transform
-		GDNode.AddChild(remoteTransform, @internal: Node.InternalMode.Back);
-		// RemotePath: path from this Accessory to the attachment node (HeadAttachment on headSurface)
-		remoteTransform.RemotePath = GDNode.GetPathTo(attachment.GDNode);
-		// Reparent any Mesh/Part children under remoteTransform so they move/tilt locked
-		// with the head during every animation. Use keepGlobalTransform=false so the child's
-		// local Position (default Vector3.Zero = right on top-center of HeadAttachment) is
-		// preserved relative to the attachment pivot; editing Part.Position in Properties/gizmo
-		// still offsets the child from that pivot.
-		var childrenToMove = new List<Node3D>();
-		foreach (Node child in GDNode.GetChildren())
+		// The animated socket drives the accessory, never the reverse. Keep mesh
+		// children on the accessory so refreshing the socket cannot free them.
+		attachment.GDNode.AddChild(remoteTransform, @internal: Node.InternalMode.Back);
+		remoteTransform.RemotePath = remoteTransform.GetPathTo(GDNode);
+		remoteTransform.ForceUpdateCache();
+	}
+
+	private void Detach()
+	{
+		if (GodotObject.IsInstanceValid(remoteTransform))
 		{
-			if (child != remoteTransform && child is Node3D n3d)
-				childrenToMove.Add(n3d);
+			remoteTransform!.RemotePath = new NodePath();
+			remoteTransform.QueueFree();
 		}
-		foreach (Node3D child in childrenToMove)
-			child.Reparent(remoteTransform, keepGlobalTransform: false);
+		remoteTransform = null;
 	}
 
 	public override void EnterTree()
@@ -72,7 +73,6 @@ public partial class Accessory : Dynamic
 	{
 		base.ExitTree();
 		_targetCharacter = null;
-		remoteTransform?.QueueFree();
-		remoteTransform = null;
+		Detach();
 	}
 }

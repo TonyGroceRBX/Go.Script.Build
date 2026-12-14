@@ -10,7 +10,7 @@ content_margin_left = 6.0
 content_margin_top = 6.0
 content_margin_right = 6.0
 content_margin_bottom = 6.0
-bg_color = Color(0.14902, 0.14902, 0.14902, 1)
+bg_color = Color(0.11764706, 0.13333333, 0.16470588, 1)
 draw_center = false
 
 [sub_resource type="Theme" id="Theme_qt6xe"]
@@ -22,7 +22,7 @@ content_margin_left = 10.0
 content_margin_top = 5.0
 content_margin_right = 10.0
 content_margin_bottom = 5.0
-bg_color = Color(0.09, 0.09, 0.09, 1)
+bg_color = Color(0.08627451, 0.098039216, 0.11764706, 1)
 corner_radius_top_left = 8
 corner_radius_top_right = 8
 corner_radius_bottom_right = 8
@@ -46,19 +46,20 @@ size_flags_vertical = 3
 mouse_filter = 2
 theme_override_constants/separation = 0
 
-[node name="Content" type="PanelContainer" parent="." unique_id=1324323428 node_paths=PackedStringArray("_typeOption", "_filterOption", "_searchEdit", "_resultsContainer", "_pagNavPrev", "_pagNavLabel", "_pagNavNext", "_loaderView", "_noResultView")]
+[node name="Content" type="PanelContainer" parent="." unique_id=1324323428 node_paths=PackedStringArray("_typeTabs", "_mineOnly", "_searchEdit", "_resultsContainer", "_pagNavPrev", "_pagNavLabel", "_pagNavNext", "_statusLabel", "_loaderView", "_noResultView")]
 layout_mode = 2
 size_flags_vertical = 3
 mouse_filter = 2
 theme = SubResource("Theme_qt6xe")
 script = ExtResource("1_akuy4")
-_typeOption = NodePath("Container/Options/Type")
-_filterOption = NodePath("Container/Options/Filter")
+_typeTabs = NodePath("Container/Options/Tabs")
+_mineOnly = NodePath("Container/Options/MineOnly")
 _searchEdit = NodePath("Container/Search")
 _resultsContainer = NodePath("Container/Control/ScrollContainer/MarginContainer/Results")
 _pagNavPrev = NodePath("Container/Pagination/Previous")
 _pagNavLabel = NodePath("Container/Pagination/Label")
 _pagNavNext = NodePath("Container/Pagination/Next")
+_statusLabel = NodePath("Container/Status")
 _loaderView = NodePath("Container/Control/Loader")
 _noResultView = NodePath("Container/Control/NoResultView")
 
@@ -70,29 +71,26 @@ mouse_filter = 2
 layout_mode = 2
 mouse_filter = 2
 
-[node name="Type" type="OptionButton" parent="Content/Container/Options" unique_id=16203676]
+[node name="Tabs" type="TabBar" parent="Content/Container/Options" unique_id=16203676]
 layout_mode = 2
 size_flags_horizontal = 3
-selected = 0
-item_count = 4
-popup/item_0/text = "Models"
-popup/item_0/id = 0
-popup/item_1/text = "Images"
-popup/item_1/id = 1
-popup/item_2/text = "Audio"
-popup/item_2/id = 2
-popup/item_3/text = "Meshes"
-popup/item_3/id = 3
+scroll_to_selected = true
+tab_alignment = 0
+tab_close_display_policy = 0
 
-[node name="Filter" type="OptionButton" parent="Content/Container/Options" unique_id=67359682]
-visible = false
+tab_0/title = "Models"
+tab_1/title = "Meshes"
+tab_2/title = "Images"
+tab_3/title = "Sounds"
+tab_4/title = "Animations"
+tab_5/title = "Shirts"
+tab_6/title = "Pants"
+tab_7/title = "Hats"
+
+[node name="MineOnly" type="CheckButton" parent="Content/Container/Options" unique_id=67359682]
 layout_mode = 2
-selected = 0
-item_count = 2
-popup/item_0/text = "Public"
-popup/item_0/id = 0
-popup/item_1/text = "Private"
-popup/item_1/id = 1
+tooltip_text = "Show only what this account published"
+text = "Mine"
 
 [node name="Search" type="LineEdit" parent="Content/Container" unique_id=650306327]
 layout_mode = 2
@@ -101,6 +99,13 @@ keep_editing_on_text_submit = true
 context_menu_enabled = false
 select_all_on_focus = true
 caret_blink = true
+
+[node name="Status" type="Label" parent="Content/Container" unique_id=1882466028]
+layout_mode = 2
+mouse_filter = 2
+theme_override_font_sizes/font_size = 11
+text = "Loading models from goscriptbuild.com..."
+text_overrun_behavior = 3
 
 [node name="Control" type="Control" parent="Content/Container" unique_id=1922466028]
 layout_mode = 2

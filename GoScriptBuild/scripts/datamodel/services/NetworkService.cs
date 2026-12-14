@@ -926,6 +926,8 @@ public sealed partial class NetworkService : Instance
 				// avatar (shirt, pants, hat, face) and name load exactly as they do on the website.
 				validateRes = siteIdentity;
 				userData = await GoScriptBuildAPI.GetUserFromID(siteIdentity.UserID);
+				// The server owner (first peer) keeps admin powers even when signed in.
+				if (peerID == 1) validateRes.IsCreator = true;
 			}
 			else if (Root.Entry?.IsLanSession == true)
 			{
@@ -1032,6 +1034,8 @@ public sealed partial class NetworkService : Instance
 		}
 		plr.IsAdmin = userData.IsStaff;
 		plr.UserRoleClass = userData.UserRoleClass ?? "";
+		plr.UserRole = userData.Role ?? "";
+		plr.PassTier = userData.PassTier ?? 0;
 		// Apply validation data
 		plr.IsCreator = validateRes.IsCreator;
 		plr.IsAgeRestricted = validateRes.IsAgeRestricted;

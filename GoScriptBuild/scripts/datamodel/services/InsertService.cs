@@ -101,7 +101,7 @@ public sealed partial class InsertService : Instance
 	[ScriptMethod]
 	public async Task<Instance?> ModelAsync(int id)
 	{
-		using HttpResponseMessage msg = await _httpClient.GetAsync(Globals.ApiEndpoint.PathJoin("/v1/models/get-model?id=" + id));
+		using HttpResponseMessage msg = await _httpClient.GetAsync(Globals.ApiUrl("/v1/models/get-model?id=" + id));
 		byte[] modelBytes = await msg.Content.ReadAsByteArrayAsync();
 		Instance? model = await DatamodelLoader.LoadModelBytes(Root, modelBytes, Root.TemporaryContainer);
 		return model;
@@ -110,7 +110,11 @@ public sealed partial class InsertService : Instance
 #if CREATOR
 	public async Task<Instance?> CreatorImportWebModel(int id, string? optionalName = null)
 	{
-		using HttpResponseMessage msg = await _httpClient.GetAsync(Globals.ApiEndpoint.PathJoin("/v1/models/get-model?id=" + id));
+		string token = GoScriptBuild.Creator.Utils.GoScriptBuildCreatorAPI.Token;
+		if (token.Length == 0) _httpClient.DefaultRequestHeaders.Remove("Authorization");
+		else _httpClient.DefaultRequestHeaders["Authorization"] = "Bearer " + token;
+		using HttpResponseMessage msg = await _httpClient.GetAsync(Globals.ApiUrl("/v1/models/get-model?id=" + id));
+		msg.EnsureSuccessStatusCode();
 		byte[] modelBytes = await msg.Content.ReadAsByteArrayAsync();
 
 		if (optionalName != null)
@@ -164,7 +168,9 @@ public sealed partial class InsertService : Instance
 
 		accessory.LocalRotation = Vector3.Zero;
 		mesh.LocalRotation = Vector3.Zero;
-		accessory.Size = new Vector3(0.5f, 0.5f, 0.5f);
+		// Hats and meshes are authored in avatar model units, so no extra shrink.
+		// The old 0.5 made every hat a tiny speck on the head.
+		accessory.Size = Vector3.One;
 
 		mesh.IncludeOffset = true;
 		mesh.Name = "Mesh";
@@ -172,16 +178,16 @@ public sealed partial class InsertService : Instance
 		mesh.Anchored = true;
 		accessory.Name = name;
 
-		mesh.LocalPosition = new Vector3(0, -10.7f, 0);
+		// The attachment node already sits at the crown, the neck or the hips, so the
+		// mesh stays at the attachment origin. The old offsets put hats below the feet.
+		mesh.LocalPosition = Vector3.Zero;
 
 		if (accessoryType == "backAccessory" || accessoryType == "frontAccessory" || accessoryType == "waistAccessory")
 		{
-			mesh.LocalPosition = new Vector3(0, -6.8f, 0);
 			accessory.TargetAttachment = GoScriptBuildModel.CharacterAttachmentEnum.LowerTorso;
 		}
 		else if (accessoryType == "neckAccessory" || accessoryType == "shoulderAccessory")
 		{
-			mesh.LocalPosition = new Vector3(0, -8.8f, 0);
 			accessory.TargetAttachment = GoScriptBuildModel.CharacterAttachmentEnum.UpperTorso;
 		}
 		else

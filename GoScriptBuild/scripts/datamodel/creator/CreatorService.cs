@@ -580,17 +580,28 @@ public sealed partial class CreatorService : Node, IScriptObject
 
 		LocalTestIDToSession.Add(debugID, session);
 		SessionToLocalTestID.Add(session, debugID);
-		await StartLocalTestOnEntry(
-			session.ProjectFolderPath,
-			game.WorldFilePath!,
-			debugID,
-			GD.RandRange(20000, 30000),
-			false,
-			atCamera ? game.CreatorContext.Freelook.Position : null,
-			atCamera ?
-				Mathf.RadToDeg(Mathf.Atan2(game.CreatorContext.Freelook.Forward.X, game.CreatorContext.Freelook.Forward.Z))
-				: null
+				try
+		{
+			await StartLocalTestOnEntry(
+				session.ProjectFolderPath,
+				game.WorldFilePath!,
+				debugID,
+				GD.RandRange(20000, 30000),
+				false,
+				atCamera ? game.CreatorContext.Freelook.Position : null,
+				atCamera ?
+					Mathf.RadToDeg(Mathf.Atan2(game.CreatorContext.Freelook.Forward.X, game.CreatorContext.Freelook.Forward.Z))
+					: null
 			);
+		}
+		catch (Exception ex)
+		{
+			// Say why the test did not start instead of doing nothing.
+			GSB.PrintErr(ex);
+			Interface.PopupAlert("Could not start the test: " + ex.Message, "Play");
+			LocalTestStopped.Invoke();
+			return;
+		}
 
 		DebugConsole.Singleton.Clear();
 		LocalTestStarted.Invoke();
@@ -615,7 +626,17 @@ public sealed partial class CreatorService : Node, IScriptObject
 		string debugID = _localTestIDCounter++.ToString();
 		LocalTestIDToSession.Add(debugID, session);
 		SessionToLocalTestID.Add(session, debugID);
-		await StartLocalTestOnEntry(session.ProjectFolderPath, game.WorldFilePath!, debugID, LanHostPort, false, lanHost: true);
+		try
+		{
+			await StartLocalTestOnEntry(session.ProjectFolderPath, game.WorldFilePath!, debugID, LanHostPort, false, lanHost: true);
+		}
+		catch (Exception ex)
+		{
+			GSB.PrintErr(ex);
+			Interface.PopupAlert("Could not start the LAN host: " + ex.Message, "Host LAN");
+			LocalTestStopped.Invoke();
+			return;
+		}
 
 		DebugConsole.Singleton.Clear();
 		LocalTestStarted.Invoke();
@@ -639,7 +660,17 @@ public sealed partial class CreatorService : Node, IScriptObject
 		string debugID = _localTestIDCounter++.ToString();
 		LocalTestIDToSession.Add(debugID, session);
 		SessionToLocalTestID.Add(session, debugID);
-		await StartLocalTestOnEntry(session.ProjectFolderPath, game.WorldFilePath!, debugID, LanHostPort, false, lanDedicated: true);
+		try
+		{
+			await StartLocalTestOnEntry(session.ProjectFolderPath, game.WorldFilePath!, debugID, LanHostPort, false, lanDedicated: true);
+		}
+		catch (Exception ex)
+		{
+			GSB.PrintErr(ex);
+			Interface.PopupAlert("Could not start the dedicated server: " + ex.Message, "Dedicated Server");
+			LocalTestStopped.Invoke();
+			return;
+		}
 		DebugConsole.Singleton.Clear();
 		LocalTestStarted.Invoke();
 	}

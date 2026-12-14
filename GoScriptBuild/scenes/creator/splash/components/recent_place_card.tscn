@@ -15,7 +15,7 @@ corner_radius_bottom_right = 8
 corner_radius_bottom_left = 8
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_ce354"]
-bg_color = Color(0, 0, 0, 0.15686275)
+bg_color = Color(0.16862745, 0.48235294, 0.72941176, 0.15686275)
 corner_radius_top_left = 8
 corner_radius_top_right = 8
 corner_radius_bottom_right = 8

@@ -7,6 +7,7 @@ using GoScriptBuild.Datamodel;
 using GoScriptBuild.Datamodel.Creator;
 using GoScriptBuild.Datamodel.Resources;
 using GoScriptBuild.Schemas.API;
+using GoScriptBuild.Shared;
 using GoScriptBuild.Shared.AssetLoaders;
 using GoScriptBuild.Utils;
 using Mesh = GoScriptBuild.Datamodel.Mesh;
@@ -25,6 +26,8 @@ public partial class ToolboxCard : Button
 
 	public APILibraryItem ItemData;
 	public LibraryQueryTypeEnum ItemType;
+	/// <summary>Asset type reported by the site (shirt, pants, hat, model, audio...).</summary>
+	public string SourceAssetType = "";
 	public Toolbox ToolboxParent = null!;
 
 	public override void _Ready()
@@ -37,13 +40,22 @@ public partial class ToolboxCard : Button
 		else
 		{
 			_audioPreView.Visible = false;
-			WebAssetLoader.Singleton.GetResource(new() { URL = ItemData.ThumbnailUrl }, r =>
+			// The site sends an absolute URL now, but older answers may be relative.
+			string url = ItemData.ThumbnailUrl ?? "";
+			if (url.Length > 0 && !url.StartsWith("http", System.StringComparison.Ordinal))
 			{
-				_thumbnailRect.Texture = (Texture2D)r;
-			});
+				url = BrandConfig.MainEndpoint.TrimEnd('/') + "/" + url.TrimStart('/');
+			}
+			if (url.Length > 0)
+			{
+				WebAssetLoader.Singleton.GetResource(new() { URL = url }, r =>
+				{
+					if (IsInstanceValid(this)) _thumbnailRect.Texture = (Texture2D)r;
+				});
+			}
 		}
 		_nameLabel.Text = ItemData.Name;
-		_byLabel.Text = "By " + ItemData.CreatorName;
+		_byLabel.Text = "By " + ItemData.CreatorName + (ItemData.PriceBucks is > 0 ? $" · {ItemData.PriceBucks} Bucks" : "");
 
 		_playButton.Toggled += OnPlayToggled;
 
@@ -113,7 +125,14 @@ public partial class ToolboxCard : Button
 		{
 			case LibraryQueryTypeEnum.Model:
 				{
-					Instance? i = await root.Insert.CreatorImportWebModel((int)ItemData.ID, ItemData.Name.ToPascalCase().RemoveSymbols());
+					Instance? i;
+					try { i = await root.Insert.CreatorImportWebModel((int)ItemData.ID, nameToUse); }
+					catch (System.Exception ex)
+					{
+						CreatorService.Interface.StatusBar?.SetStatus($"Model import failed ({ex.GetType().Name})");
+						return;
+					}
+					if (World.Current != root) return;
 					if (i != null)
 					{
 						i.Parent = root.Environment;
@@ -163,6 +182,52 @@ public partial class ToolboxCard : Button
 					root.CreatorContext.Selections.SelectOnly(img);
 					break;
 				}
+			case LibraryQueryTypeEnum.Shirt:
+			case LibraryQueryTypeEnum.Pants:
+			case LibraryQueryTypeEnum.Hat:
+				{
+					GoScriptBuildModel? target = null;
+					foreach (Instance selected in root.CreatorContext.Selections.SelectedInstances)
+					{
+						target = selected as GoScriptBuildModel ?? (selected as NPC)?.Character as GoScriptBuildModel
+							?? selected.Parent as GoScriptBuildModel;
+						if (target != null) break;
+					}
+					// A hat is a small accessory, not a body. With no character selected it goes
+					// into the world on its own, so the Crown no longer spawns a whole mannequin.
+					if (ItemType == LibraryQueryTypeEnum.Hat && target == null)
+					{
+						Accessory accessory = root.Insert.CreateAccessory((int)ItemData.ID, nameToUse, "hat");
+						accessory.Parent = root.Environment;
+						accessory.Position = root.CreatorContext.Freelook.GetPlacementPosition();
+						root.CreatorContext.Selections.SelectOnly(accessory);
+						break;
+					}
+					if (target == null)
+					{
+						target = root.Insert.DefaultCharacter();
+						target.Name = "Mannequin";
+						target.Parent = root.Environment;
+						target.Position = root.CreatorContext.Freelook.GetPlacementPosition();
+					}
+					if (ItemType == LibraryQueryTypeEnum.Hat)
+						root.Insert.CreateAccessory((int)ItemData.ID, nameToUse, "hat").Parent = target;
+					else
+					{
+						var image = root.New<GSBImageAsset>();
+						image.ImageID = ItemData.ID;
+						var clothing = root.New<Clothing>();
+						clothing.Name = nameToUse;
+						clothing.Type = ItemType == LibraryQueryTypeEnum.Pants ? Clothing.ClothingType.Pants : Clothing.ClothingType.Shirt;
+						clothing.Image = image;
+						clothing.Parent = target;
+					}
+					root.CreatorContext.Selections.SelectOnly(target);
+					break;
+				}
+			case LibraryQueryTypeEnum.Addon:
+				CreatorService.Interface.StatusBar?.SetStatus($"Animation \"{ItemData.Name}\" ({ItemData.ID}) is ready in the Animation Browser");
+				break;
 		}
 
 		base._Pressed();

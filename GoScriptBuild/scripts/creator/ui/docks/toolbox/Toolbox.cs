@@ -9,17 +9,36 @@ using GoScriptBuild.Utils;
 
 namespace GoScriptBuild.Creator.UI;
 
+/// <summary>
+/// Toolbox for the Creator. It reads the Go.Script.Build() website library, so the
+/// same models, meshes, images, sounds, animations and clothing that players see on
+/// the site can be dropped into an open world.
+/// </summary>
 public sealed partial class Toolbox : Control
 {
 	private const string ToolboxCardPath = "res://scenes/creator/docks/toolbox/toolbox_card.tscn";
 
-	[Export] private OptionButton _typeOption = null!;
-	[Export] private OptionButton _filterOption = null!;
+	/// <summary>One toolbox tab. The label is what the Creator shows.</summary>
+	private static readonly (string Label, LibraryQueryTypeEnum Type)[] Tabs =
+	[
+		("Models", LibraryQueryTypeEnum.Model),
+		("Meshes", LibraryQueryTypeEnum.Mesh),
+		("Images", LibraryQueryTypeEnum.Image),
+		("Sounds", LibraryQueryTypeEnum.Audio),
+		("Animations", LibraryQueryTypeEnum.Addon),
+		("Shirts", LibraryQueryTypeEnum.Shirt),
+		("Pants", LibraryQueryTypeEnum.Pants),
+		("Hats", LibraryQueryTypeEnum.Hat),
+	];
+
+	[Export] private TabBar _typeTabs = null!;
+	[Export] private CheckButton _mineOnly = null!;
 	[Export] private LineEdit _searchEdit = null!;
 	[Export] private Control _resultsContainer = null!;
 	[Export] private Button _pagNavPrev = null!;
 	[Export] private Label _pagNavLabel = null!;
 	[Export] private Button _pagNavNext = null!;
+	[Export] private Label _statusLabel = null!;
 	[Export] private Control _loaderView = null!;
 	[Export] private Control _noResultView = null!;
 
@@ -27,66 +46,111 @@ public sealed partial class Toolbox : Control
 	public int CurrentPage = 1;
 	public int MaxPage = 1;
 	public string SearchQuery = "";
+	public bool ShowOnlyMine;
 	public ToolboxCard? SoundPreviewingCard;
+
+	private int _generation;
 
 	public override void _Ready()
 	{
 		base._Ready();
 
+		BindNodes();
+		if (_typeTabs == null || _searchEdit == null || _resultsContainer == null)
+		{
+			GSB.PrintErr("Toolbox scene is missing a required node. The website library cannot load.");
+			return;
+		}
+
+		BuildTabs();
+
 		_searchEdit.TextSubmitted += (_) => OnSearch();
 		_searchEdit.FocusExited += OnSearch;
-		_typeOption.GetPopup().IdPressed += OnQueryType;
+		_typeTabs.TabChanged += OnTabChanged;
+		if (_mineOnly != null) _mineOnly.Toggled += OnMineToggled;
 
-		_pagNavPrev.Pressed += OnPrevious;
-		_pagNavNext.Pressed += OnNext;
+		if (_pagNavPrev != null) _pagNavPrev.Pressed += OnPrevious;
+		if (_pagNavNext != null) _pagNavNext.Pressed += OnNext;
 
 		Refresh();
 	}
 
+	  	/// <summary>
+  	/// Binds every child by path. The scene also stores these paths, but a renamed
+  	/// node or an older cached scene must not crash the dock.
+  	/// </summary>
+  	private void BindNodes()
+  	{
+  		_typeTabs ??= GetNodeOrNull<TabBar>("Container/Options/Tabs");
+  		_mineOnly ??= GetNodeOrNull<CheckButton>("Container/Options/MineOnly");
+  		_searchEdit ??= GetNodeOrNull<LineEdit>("Container/Search");
+  		_resultsContainer ??= GetNodeOrNull<Control>("Container/Control/ScrollContainer/MarginContainer/Results");
+  		_pagNavPrev ??= GetNodeOrNull<Button>("Container/Pagination/Previous");
+  		_pagNavLabel ??= GetNodeOrNull<Label>("Container/Pagination/Label");
+  		_pagNavNext ??= GetNodeOrNull<Button>("Container/Pagination/Next");
+  		_statusLabel ??= GetNodeOrNull<Label>("Container/Status");
+  		_loaderView ??= GetNodeOrNull<Control>("Container/Control/Loader");
+  		_noResultView ??= GetNodeOrNull<Control>("Container/Control/NoResultView");
+  	}
+
+  	private void BuildTabs()
+	{
+		_typeTabs.ClearTabs();
+		foreach ((string label, _) in Tabs)
+		{
+			_typeTabs.AddTab(label);
+		}
+		_typeTabs.CurrentTab = 0;
+	}
+
 	private void UpdateNavLabel()
 	{
-		_pagNavLabel.Text = $"Page {CurrentPage} of {MaxPage}";
+		if (_pagNavLabel != null) _pagNavLabel.Text = $"Page {CurrentPage} of {MaxPage}";
+	}
+
+	private void SetStatus(string text)
+	{
+		if (_statusLabel != null) _statusLabel.Text = text;
+	}
+
+	private void SetLoaderVisible(bool visible)
+	{
+		if (_loaderView != null) _loaderView.Visible = visible;
 	}
 
 	private void OnNext()
 	{
+		if (CurrentPage >= MaxPage) return;
 		CurrentPage++;
-		if (CurrentPage > MaxPage)
-		{
-			CurrentPage = MaxPage;
-		}
 		Refresh();
 	}
 
 	private void OnPrevious()
 	{
+		if (CurrentPage <= 1) return;
 		CurrentPage--;
-		if (CurrentPage < 1)
-		{
-			CurrentPage = 1;
-		}
 		Refresh();
 	}
 
 	private void OnSearch()
 	{
-		if (SearchQuery == _searchEdit.Text) return;
-		SearchQuery = _searchEdit.Text;
+		string text = _searchEdit.Text.Trim();
+		if (SearchQuery == text) return;
+		SearchQuery = text;
 		CurrentPage = 1;
 		Refresh();
 	}
 
-	private void OnQueryType(long idx)
+	private void OnTabChanged(long idx)
 	{
-		QueryType = idx switch
-		{
-			0 => LibraryQueryTypeEnum.Model,
-			1 => LibraryQueryTypeEnum.Image,
-			2 => LibraryQueryTypeEnum.Audio,
-			3 => LibraryQueryTypeEnum.Mesh,
-			4 => LibraryQueryTypeEnum.Addon,
-			_ => LibraryQueryTypeEnum.Model
-		};
+		QueryType = idx >= 0 && idx < Tabs.Length ? Tabs[idx].Type : LibraryQueryTypeEnum.Model;
+		CurrentPage = 1;
+		Refresh();
+	}
+
+	private void OnMineToggled(bool toggledOn)
+	{
+		ShowOnlyMine = toggledOn;
 		CurrentPage = 1;
 		Refresh();
 	}
@@ -94,7 +158,7 @@ public sealed partial class Toolbox : Control
 	public void Refresh()
 	{
 		Clear();
-		ListItems();
+		_ = ListItems();
 	}
 
 	public void Clear()
@@ -105,37 +169,59 @@ public sealed partial class Toolbox : Control
 		}
 	}
 
-	public async void ListItems()
+	private async System.Threading.Tasks.Task ListItems()
 	{
-		_loaderView.Visible = true;
-		_noResultView.Visible = false;
-		GSB.Print("Querying Toolbox data...");
+		// A fast tab click must not let an older answer overwrite a newer one.
+		int generation = ++_generation;
 
-		// Disable the buttons
-		_pagNavNext.Disabled = true;
-		_pagNavPrev.Disabled = true;
+		SetLoaderVisible(true);
+		if (_noResultView != null) _noResultView.Visible = false;
+		if (_pagNavNext != null) _pagNavNext.Disabled = true;
+		if (_pagNavPrev != null) _pagNavPrev.Disabled = true;
+		SetStatus($"Loading {Tabs[Mathf.Max(0, _typeTabs.CurrentTab)].Label.ToLowerInvariant()} from goscriptbuild.com...");
 
-		APILibraryResponse res = await GoScriptBuildAPI.GetLibrary(QueryType, CurrentPage, SearchQuery);
-		MaxPage = res.Meta.LastPage;
-
-		_pagNavPrev.Disabled = CurrentPage == 1;
-		_pagNavNext.Disabled = CurrentPage >= MaxPage;
-
-		GSB.Print("Query Complete!");
-
-		_loaderView.Visible = false;
-
-		_noResultView.Visible = res.Data.Length == 0;
-
-		foreach (APILibraryItem item in res.Data)
+		try
 		{
-			ToolboxCard card = Globals.CreateInstanceFromScene<ToolboxCard>(ToolboxCardPath);
-			card.ItemData = item;
-			card.ItemType = QueryType;
-			card.ToolboxParent = this;
-			_resultsContainer.AddChild(card);
-		}
+			APILibraryResponse res = await GoScriptBuildAPI.GetLibrary(QueryType, CurrentPage, SearchQuery, ShowOnlyMine);
+			if (!IsInstanceValid(this) || generation != _generation) return;
 
-		UpdateNavLabel();
+			MaxPage = Mathf.Max(1, res.Meta.LastPage);
+			if (_pagNavPrev != null) _pagNavPrev.Disabled = CurrentPage <= 1;
+			if (_pagNavNext != null) _pagNavNext.Disabled = CurrentPage >= MaxPage;
+			if (_noResultView != null) _noResultView.Visible = res.Data == null || res.Data.Length == 0;
+
+			if (res.Data != null)
+			{
+				foreach (APILibraryItem item in res.Data)
+				{
+					ToolboxCard card = Globals.CreateInstanceFromScene<ToolboxCard>(ToolboxCardPath);
+					card.ItemData = item;
+					card.ItemType = QueryType;
+					card.SourceAssetType = item.AssetType;
+					card.ToolboxParent = this;
+					_resultsContainer.AddChild(card);
+				}
+			}
+
+			int count = res.Data?.Length ?? 0;
+			SetStatus(count == 0
+				? (ShowOnlyMine ? "Nothing here yet. Publish a model from the Publish menu." : "No items found.")
+				: $"{count} item{(count == 1 ? "" : "s")} from the website" + (ShowOnlyMine ? " (yours)" : ""));
+			UpdateNavLabel();
+		}
+		catch (System.Exception ex)
+		{
+			GSB.PrintErr(ex);
+			if (!IsInstanceValid(this) || generation != _generation) return;
+			SetStatus("Could not reach the website library. Check your connection.");
+			if (_noResultView != null) _noResultView.Visible = true;
+		}
+		finally
+		{
+			if (IsInstanceValid(this) && generation == _generation)
+			{
+				SetLoaderVisible(false);
+			}
+		}
 	}
 }

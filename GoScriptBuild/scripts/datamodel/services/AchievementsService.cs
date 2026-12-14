@@ -171,7 +171,7 @@ public sealed partial class AchievementsService : Instance
 		FormUrlEncodedContent formContent = new(formVariables);
 
 		using var pa = await _client.PostAsync(
-			Globals.ApiEndpoint.PathJoin("/v1/game/server/achievements/award"),
+			Globals.ApiUrl("/v1/game/server/achievements/award"),
 			formContent
 		);
 	}
@@ -180,7 +180,7 @@ public sealed partial class AchievementsService : Instance
 	{
 		SetHttpClientAuthToken();
 		APIHasAchievementResponse res = await _client.GetFromJsonAsync(
-			Globals.ApiEndpoint.PathJoin("/v1/game/server/achievements/has-achievement?userID=" + userID + "&achievementID=" + achievementID),
+			Globals.ApiUrl("/v1/game/server/achievements/has-achievement?userID=" + userID + "&achievementID=" + achievementID),
 			ServerAPIGenerationContext.Default.APIHasAchievementResponse
 		);
 		return res.HasAchievement;

@@ -21,8 +21,6 @@ public class GSBAssetProvider : IAssetProvider
 {
 	private static readonly string RootUrl = Globals.ApiEndpoint + "v1/assets/";
 	private static readonly string ServeURL = RootUrl + "serve/";
-	private static readonly string ServeMeshURL = RootUrl + "serve-mesh/";
-	private static readonly string ServeAudioURL = RootUrl + "serve-audio/";
 	private readonly GSBHttpClient _client = new();
 
 	public async Task<CacheItem> LoadResource(CacheItem item)
@@ -31,7 +29,21 @@ public class GSBAssetProvider : IAssetProvider
 		if (!string.IsNullOrWhiteSpace(item.LocalFilePath))
 		{
 			World world = World.Current ?? throw new InvalidOperationException("No active world for local asset loading.");
-			if (world.SessionType == World.SessionTypeEnum.Creator || world.Network.IsServer)
+			if (item.LocalFilePath.StartsWith("res://", StringComparison.OrdinalIgnoreCase))
+			{
+				// Built-in textures (the default guest shirt, pants and hat) ship inside the
+				// program. Read them here: the server cannot serve a res:// path, so sending
+				// them over the network left every guest without clothing.
+				if (item.LocalFilePath is "res://assets/textures/client/character/default_shirt.png" or "res://assets/textures/client/character/default_pants.png")
+				{
+					item.Resource = GD.Load<Texture2D>(item.LocalFilePath);
+					item.DirectURL = item.LocalFilePath;
+					return item;
+				}
+				buffer = Godot.FileAccess.GetFileAsBytes(item.LocalFilePath)
+					?? throw new InvalidOperationException($"Bundled asset '{item.LocalFilePath}' was not found.");
+			}
+			else if (world.SessionType == World.SessionTypeEnum.Creator || world.Network.IsServer)
 			{
 				buffer = world.IO.ReadBytesFromPath(item.LocalFilePath)
 					?? throw new InvalidOperationException($"Local project asset '{item.LocalFilePath}' was not found.");
@@ -44,12 +56,11 @@ public class GSBAssetProvider : IAssetProvider
 		}
 		else
 		{
-			if (World.Current?.Entry?.IsLanSession == true)
-			{
-				throw new InvalidOperationException("LAN sessions only load project-local assets. Use Choose Local File in the asset inspector.");
-			}
+			// LAN / dedicated players sign in with their website account, so load their hats and
+			// clothes from the site by id. If there is no connection the load fails quietly below.
 #if CREATOR
-			_client.DefaultRequestHeaders["Authorization"] = GoScriptBuildCreatorAPI.Token;
+			if (GoScriptBuildCreatorAPI.Token.Length == 0) _client.DefaultRequestHeaders.Remove("Authorization");
+			else _client.DefaultRequestHeaders["Authorization"] = "Bearer " + GoScriptBuildCreatorAPI.Token;
 #endif
 
 			// Local-first: a downloaded copy on disk is used if present; the site is only contacted once per asset.
@@ -63,7 +74,11 @@ public class GSBAssetProvider : IAssetProvider
 			{
 				string url = GetAssetServeURL(item.ID, item.Type);
 				ServeResponse response = await _client.GetFromJsonAsync(url, ServeResponseGenerationContext.Default.ServeResponse);
-				buffer = await _client.GetByteArrayAsync(response.Url);
+				var download = new Uri(new Uri(url), response.Url);
+				if (download.Scheme != Uri.UriSchemeHttps) throw new InvalidOperationException("Expected HTTPS asset delivery");
+				// Signed CDN links must never receive a site bearer token.
+				var transport = download.Authority == new Uri(url).Authority ? _client : new GSBHttpClient();
+				buffer = await transport.GetByteArrayAsync(download.AbsoluteUri);
 				item.DirectURL = response.Url;
 				buffer = MaybeGunzip(buffer);
 				TryWriteCache(cachePath, buffer);
@@ -159,10 +174,10 @@ public class GSBAssetProvider : IAssetProvider
 	{
 		string url = itemType switch
 		{
-			ResourceType.Mesh => ServeMeshURL + id,
+			ResourceType.Mesh => ServeURL + id + "/mesh",
 			ResourceType.Asset => ServeURL + id + "/asset",
 			ResourceType.Decal => ServeURL + id + "/decal",
-			ResourceType.Audio => ServeAudioURL + id,
+			ResourceType.Audio => ServeURL + id + "/audio",
 			ResourceType.AssetThumbnail => ServeURL + id + "/assetThumbnail",
 			ResourceType.PlaceThumbnail => ServeURL + id + "/placeThumbnail",
 			ResourceType.PlaceIcon => ServeURL + id + "/placeIcon",

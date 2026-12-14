@@ -26,7 +26,7 @@ albedo_color = Color(0.14760001, 0.82, 0.3941466, 1)
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_q87ol"]
 shading_mode = 0
-albedo_color = Color(0, 0.2833333, 1, 1)
+albedo_color = Color(0.16862745, 0.48235294, 0.72941176, 1)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_mv8nn"]
 
@@ -124,7 +124,7 @@ transform = Transform3D(-4.371139e-08, -1, 4.371139e-08, 1, -4.3711385e-08, 4.37
 billboard = 1
 double_sided = false
 texture_filter = 1
-modulate = Color(0, 0.28235295, 1, 1)
+modulate = Color(0.16862745, 0.48235294, 0.72941176, 1)
 text = "Z"
 font = ExtResource("2_lvvhg")
 font_size = 80

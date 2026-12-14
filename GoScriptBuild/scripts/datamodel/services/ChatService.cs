@@ -253,7 +253,7 @@ public sealed partial class ChatService : Instance
 
 		try
 		{
-			await _client.PostAsync(Globals.ApiEndpoint.PathJoin("/v1/game/server/log"), content);
+			await _client.PostAsync(Globals.ApiUrl("/v1/game/server/log"), content);
 		}
 		catch (Exception ex)
 		{

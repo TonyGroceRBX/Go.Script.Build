@@ -31,6 +31,15 @@ public sealed partial class Globals : Node
 {
 	public static readonly string MainEndpoint = BrandConfig.MainEndpoint;
 	public static readonly string ApiEndpoint = BrandConfig.ApiEndpoint;
+
+	/// <summary>
+	/// Builds a website API URL. Do not use PathJoin on the endpoint: it keeps both slashes
+	/// (https://goscriptbuild.com//v1/...), and the site answers 404/405 to those paths.
+	/// </summary>
+	public static string ApiUrl(string path) => ApiEndpoint.TrimEnd('/') + "/" + path.TrimStart('/');
+
+	/// <summary>Same rule for the main website (pages and /api/ routes).</summary>
+	public static string MainUrl(string path) => MainEndpoint.TrimEnd('/') + "/" + path.TrimStart('/');
 	public const float AlphaThreshold = 0.025f;
 
 	public const string ToolboxFolderName = "toolbox";
@@ -112,7 +121,7 @@ public sealed partial class Globals : Node
 	public static bool IsExiting => _isExiting;
 
 	public const string BuiltInFontLocation = "res://assets/fonts/built-in";
-	// CC0 (Kenney) audio only. Never add Polytoria sounds here.
+	// CC0 (Kenney) audio only.
 	public const string BuiltInAudioLocation = "res://assets/audio/cc0";
 	public const float MobileScale = 2.5f;
 	public static string AppVersion { get; private set; } = "";

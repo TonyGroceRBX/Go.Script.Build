@@ -90,7 +90,7 @@ public partial class HostLauncherWindow : Window
 		_status = new Label { Text = "" };
 		root.AddChild(_status);
 
-		Button start = new() { Text = "Start Server", CustomMinimumSize = new(0, 40) };
+		Button start = new() { Text = "Start Server", ThemeTypeVariation = "WorkshopAction", CustomMinimumSize = new(0, 40) };
 		start.Pressed += OnStart;
 		root.AddChild(start);
 

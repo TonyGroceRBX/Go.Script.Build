@@ -12,7 +12,12 @@ content_margin_left = 16.0
 content_margin_top = 16.0
 content_margin_right = 16.0
 content_margin_bottom = 16.0
-bg_color = Color(0.12, 0.12, 0.12, 1)
+bg_color = Color(0.11764706, 0.13333333, 0.16470588, 1)
+border_width_left = 1
+border_width_right = 1
+border_width_top = 1
+border_width_bottom = 1
+border_color = Color(0.16470588, 0.18823529, 0.23529412, 1)
 
 [sub_resource type="Theme" id="Theme_hi0he"]
 default_font = ExtResource("1_aql85")
@@ -25,7 +30,7 @@ content_margin_left = 8.0
 content_margin_top = 8.0
 content_margin_right = 8.0
 content_margin_bottom = 8.0
-bg_color = Color(0, 0, 0, 0.49803922)
+bg_color = Color(0.11764706, 0.13333333, 0.16470588, 0.49803922)
 
 [node name="TextEditor" type="Control" unique_id=1712163761 node_paths=PackedStringArray("CodeEditor", "_finder", "_diagLabel", "_statusBar")]
 layout_mode = 3
@@ -53,7 +58,7 @@ theme_override_constants/separation = 0
 [node name="CodeEdit" type="CodeEdit" parent="VBoxContainer" unique_id=279845131]
 layout_mode = 2
 size_flags_vertical = 3
-theme_override_colors/selection_color = Color(0.5, 0.5, 0.5, 0.30588236)
+theme_override_colors/selection_color = Color(0.16862745, 0.48235294, 0.72941176, 0.30588236)
 theme_override_colors/word_highlighted_color = Color(0.80099994, 0.9, 0.9, 0.08627451)
 text = "print(\"hi\")"
 minimap_draw = true

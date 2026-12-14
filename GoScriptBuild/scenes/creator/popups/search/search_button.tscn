@@ -5,16 +5,21 @@ content_margin_left = 4.0
 content_margin_top = 4.0
 content_margin_right = 4.0
 content_margin_bottom = 4.0
-bg_color = Color(0.12103007, 0.121030085, 0.121029995, 1)
+bg_color = Color(0.11764706, 0.13333333, 0.16470588, 1)
 corner_radius_top_left = 4
 corner_radius_top_right = 4
 corner_radius_bottom_right = 4
 corner_radius_bottom_left = 4
+border_width_left = 1
+border_width_right = 1
+border_width_top = 1
+border_width_bottom = 1
+border_color = Color(0.16470588, 0.18823529, 0.23529412, 1)
 
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_lkccc"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_dhdme"]
-bg_color = Color(0, 0, 0, 0.078431375)
+bg_color = Color(0.16862745, 0.48235294, 0.72941176, 0.078431375)
 corner_radius_top_left = 4
 corner_radius_top_right = 4
 corner_radius_bottom_right = 4
@@ -43,7 +48,7 @@ border_width_left = 2
 border_width_top = 2
 border_width_right = 2
 border_width_bottom = 2
-border_color = Color(1, 1, 1, 1)
+border_color = Color(0.16470588, 0.18823529, 0.23529412, 1)
 corner_radius_top_left = 4
 corner_radius_top_right = 4
 corner_radius_bottom_right = 4

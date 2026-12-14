@@ -83,7 +83,8 @@ public partial class PlayOptionsMenu : Control
 		_playBtn.Disabled = true;
 		_playAtCamBtn.Disabled = true;
 		_hostLanBtn.Disabled = true;
-		_joinLanBtn.Disabled = true;
+		// Joining is a separate process, so it stays available while a server or test runs.
+		// (Before, you had to open a second Creator to join your own dedicated server.)
 		_stopBtn.Disabled = false;
 	}
 
@@ -92,7 +93,6 @@ public partial class PlayOptionsMenu : Control
 		_playBtn.Disabled = false;
 		_playAtCamBtn.Disabled = false;
 		_hostLanBtn.Disabled = false;
-		_joinLanBtn.Disabled = false;
 		_stopBtn.Disabled = true;
 	}
 

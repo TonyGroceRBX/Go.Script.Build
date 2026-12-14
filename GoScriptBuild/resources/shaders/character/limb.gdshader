@@ -4,62 +4,58 @@ render_mode cull_disabled, diffuse_burley, specular_schlick_ggx, blend_mix, dept
 uniform vec4 albedo : source_color = vec4(1.0);
 uniform sampler2D albedo_texture : source_color, filter_linear_mipmap, hint_default_transparent, repeat_disable;
 
-// When true, sample albedo_texture directly at mesh UV (baked UV-space clothing texture).
-// When false, use per-direction panel remap (legacy 1024x1024 panel template workflow).
+// Sampling mode:
+//  - false: the clothing UV is read from UV2. GoScriptBuildModel bakes the panel UV
+//    from the REST pose into UV2, one panel per triangle, so the 585x559 GSB map lines
+//    up, never slides while the avatar animates, and never samples the empty space
+//    between two panels (that empty space let the skin show at the seams).
+//  - true: sample the GLB UV directly (hats, and the head face texture).
 uniform bool use_uv_clothing = false;
 
-// Per-direction panel of the shared 1024x1024 clothing template (offset_x, offset_y, scale_x, scale_y).
-// Each body part samples the sub-panel matching its fragment's face-normal direction so artists can
-// paint front/back/left/right/top/bottom independently. Only used when use_uv_clothing = false.
-uniform vec4 panel_front = vec4(0.0, 0.0, 1.0, 1.0);
-uniform vec4 panel_back  = vec4(0.0, 0.0, 1.0, 1.0);
-uniform vec4 panel_left  = vec4(0.0, 0.0, 1.0, 1.0);
-uniform vec4 panel_right = vec4(0.0, 0.0, 1.0, 1.0);
-uniform vec4 panel_top   = vec4(0.0, 0.0, 1.0, 1.0);
-uniform vec4 panel_bottom= vec4(0.0, 0.0, 1.0, 1.0);
+// Face decal mode (head only). A face PNG is a square picture of a face, so it is
+// projected flat onto the FRONT of the head instead of wrapped around the cylinder.
+// The projection uses these rest-pose bounds for X (left/right) and Y (top/bottom).
+uniform bool face_planar = false;
+uniform vec3 face_min = vec3(-0.26, 1.561, -0.26);
+uniform vec3 face_max = vec3(0.26, 2.021, 0.26);
+// How far the decal fades at the side of the head (0 = hard edge, 1 = soft).
+uniform float face_edge = 0.35;
 
-// Half-texel inset (1024px template) so mip/bilinear sampling never bleeds into
-// an adjacent panel at panel boundaries.
-const float PANEL_INSET = 0.0005;
-
-// Model-space normal passed from vertex shader. Using view-space NORMAL in fragment caused
-// panel selection to rotate with the camera (flicker + UV misalignment).
 varying vec3 local_normal;
+varying vec3 local_pos;
 
 void vertex() {
 	local_normal = NORMAL;
+	local_pos = VERTEX;
 }
 
-// Select a panel from the dominant axis of the model-space normal. A small epsilon deadzone
-// keeps panel selection stable at dominant-axis boundaries (grazing normals on curved surfaces)
-// instead of chattering between adjacent panels.
-vec4 select_panel(vec3 n) {
-	n = normalize(n);
-	vec3 an = abs(n);
-	// Deadzone: require the dominant axis to exceed the runner-up by at least PANEL_INSET
-	// before committing to a panel; otherwise keep the previously-implied axis order.
-	if (an.z > an.x + PANEL_INSET && an.z > an.y + PANEL_INSET) {
-		return n.z > 0.0 ? panel_front : panel_back;
-	} else if (an.x > an.y + PANEL_INSET) {
-		return n.x > 0.0 ? panel_right : panel_left;
-	} else {
-		return n.y > 0.0 ? panel_top : panel_bottom;
-	}
+// Flat face decal. The avatar looks down +Z, so the front has normal.z > 0.
+// The head is not skinned, so local_pos and local_normal stay in the rest pose.
+vec4 face_sample(vec3 p, vec3 n) {
+	float spanX = max(face_max.x - face_min.x, 0.0001);
+	float spanY = max(face_max.y - face_min.y, 0.0001);
+	float u = clamp((p.x - face_min.x) / spanX, 0.0, 1.0);
+	float v = 1.0 - clamp((p.y - face_min.y) / spanY, 0.0, 1.0);
+	// Fade out towards the side and back of the head so the decal never wraps.
+	float front = smoothstep(0.02, max(face_edge, 0.03), n.z);
+	vec4 c = texture(albedo_texture, vec2(u, v));
+	c.a *= front;
+	return c;
 }
 
 void fragment() {
 	vec4 sample;
-	if (use_uv_clothing) {
-		// Baked UV-space clothing texture: sample directly at mesh UV.
+	if (face_planar) {
+		sample = face_sample(local_pos, normalize(local_normal));
+	} else if (use_uv_clothing) {
 		sample = texture(albedo_texture, UV);
 	} else {
-		// Legacy panel-template workflow: select panel by face normal, then remap UV.
-		vec4 panel = select_panel(local_normal);
-		// Clamp the mapped UV inside the panel by a half-texel inset so filtering can't
-		// sample the neighboring panel at edges.
-		vec2 panelUV = UV * panel.zw + panel.xy;
-		panelUV = clamp(panelUV, panel.xy + PANEL_INSET, panel.xy + panel.zw - PANEL_INSET);
-		sample = texture(albedo_texture, panelUV);
+		// UV2 holds the clothing panel UV from the rest pose. Godot applies the bone
+		// pose to VERTEX and NORMAL before vertex() runs, so a UV built from VERTEX
+		// moved over the body during animations; UV2 is a vertex attribute and cannot
+		// move. Every triangle keeps its own panel, so a triangle never samples the
+		// empty space between two panels.
+		sample = texture(albedo_texture, UV2);
 	}
 	ALBEDO = mix(albedo.rgb, sample.rgb, sample.a);
 	ALPHA = albedo.a;

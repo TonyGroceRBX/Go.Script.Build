@@ -22,7 +22,7 @@ public partial class GSBImageAsset : ImageAsset
 		return asset;
 	}
 
-	[ScriptProperty]
+	[ScriptProperty, SyncVar]
 	public uint ImageID
 	{
 		get => _imageID;
@@ -34,7 +34,7 @@ public partial class GSBImageAsset : ImageAsset
 		}
 	}
 
-	[ScriptProperty]
+	[ScriptProperty, SyncVar]
 	public ImageTypeEnum ImageType
 	{
 		get => _imageType;
@@ -80,6 +80,9 @@ public partial class GSBImageAsset : ImageAsset
 
 	private void OnResourceLoaded(CacheItem cacheItem)
 	{
+		if (string.IsNullOrEmpty(LocalFilePath)
+			? cacheItem.ID != ImageID || !string.IsNullOrEmpty(cacheItem.LocalFilePath)
+			: cacheItem.LocalFilePath != LocalFilePath) return;
 		DirectImageURL = cacheItem.DirectURL;
 		InvokeResourceLoaded(cacheItem.Resource);
 	}

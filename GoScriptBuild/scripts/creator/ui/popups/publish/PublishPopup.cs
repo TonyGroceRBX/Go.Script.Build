@@ -28,7 +28,9 @@ public partial class PublishPopup : PopupWindowBase
 	[Export] private Button _cancelButton = null!;
 	[Export] private Button _publishButton = null!;
 	private ButtonGroup _itemItemGroup = new();
+	private Label _statusLabel = null!;
 	private int _targetID = 0;
+	private string _targetName = "";
 
 	public PublishTypeEnum PublishType;
 	public Instance Target = null!;
@@ -42,41 +44,54 @@ public partial class PublishPopup : PopupWindowBase
 		_itemInfoView.Visible = false;
 		_itemItemGroup.Pressed += OnPlaceItemPressed;
 		_newButton.Pressed += OnCreateNew;
-		_publishButton.Pressed += OnPublish;
 		_cancelButton.Pressed += QueueFree;
+
+		_statusLabel = new Label { Visible = false, AutowrapMode = TextServer.AutowrapMode.WordSmart };
+		_listContainer.AddChild(_statusLabel);
 
 		if (PublishType == PublishTypeEnum.Project)
 		{
+			// A world on the website is a listing: metadata only, the world files stay on
+			// the creator's own server. Publish opens the listing form instead of packing.
+			_publishButton.Text = "Publish listing...";
+			_publishButton.Pressed += () => OpenListingDetails(_targetID, _targetName);
 			ListPublishedWorlds();
-			AddListingDetailsButton();
+		}
+		else
+		{
+			_publishButton.Pressed += OnPublish;
 		}
 	}
 
-	/// <summary>File &gt; Publish now holds the listing form that used to be a side dock.</summary>
-	private void AddListingDetailsButton()
-	{
-		if (_cancelButton.GetParent() is not Node row) return;
-		Button details = new() { Text = "Listing details", TooltipText = "Server address, genre, player limit and thumbnail" };
-		row.AddChild(details);
-		details.Pressed += OpenListingDetails;
-	}
-
-	private void OpenListingDetails()
+	/// <summary>File &gt; Publish opens the listing form that used to be a side dock.</summary>
+	public void OpenListingDetails(int placeID = 0, string title = "")
 	{
 		Window window = new()
 		{
-			Title = "Publish Listing", Exclusive = true, Transient = true,
+			// Not exclusive: a form that fails to load must never block the editor or its
+			// own close button. Esc and the Close button inside the form both free it.
+			Title = "Publish Listing", Exclusive = false, Transient = false,
 			Size = new Vector2I(560, 660), MinSize = new Vector2I(460, 480)
 		};
 		window.CloseRequested += window.QueueFree;
 		AddChild(window);
-		WebPublishUi ui = new() { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ExpandFill };
+		WebPublishUi ui = new()
+		{
+			SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+			SizeFlagsVertical = Control.SizeFlags.ExpandFill,
+			PrefillPlaceId = placeID > 0 ? placeID.ToString() : "",
+			PrefillTitle = title,
+		};
+		ui.ListingPublished += ReloadWorlds;
 		window.AddChild(ui);
 		ui.SetAnchorsPreset(Control.LayoutPreset.FullRect);
 		ui.Modulate = new Color(1, 1, 1, 0);
 		Tween fade = ui.CreateTween();
 		fade.TweenProperty(ui, "modulate:a", 1f, 0.18);
-		window.PopupCentered();
+		// The window is native (embed_subwindows=false), so it takes its size from the
+		// content minimum. Pass the size too, so the form can never open 1 px tall.
+		window.Size = window.Size;
+		window.PopupCentered(window.Size);
 	}
 
 	private void OnPublish()
@@ -96,23 +111,56 @@ public partial class PublishPopup : PopupWindowBase
 	{
 		_itemInfoView.Visible = true;
 		_targetID = item.Id;
+		_targetName = item.Name;
 		_itemNameLabel.Text = item.Name;
 		_itemCreatedAtLabel.Text = item.CreatedAt.ToLongDateString();
-		_itemLastUpdatedLabel.Text = item.UpdatedAt.Humanize();
+		_itemLastUpdatedLabel.Text = item.UpdatedAt?.Humanize() ?? "Not updated yet";
 
+		if (string.IsNullOrEmpty(item.IconUrl)) return;
 		WebAssetLoader.Singleton.GetResource(new() { URL = item.IconUrl }, r =>
 		{
+			if (!IsInstanceValid(this)) return;
 			_itemIconRect.Texture = (Texture2D)r;
 		});
+	}
+
+	/// <summary>Drops the old cards and loads the list again after a publish.</summary>
+	private void ReloadWorlds()
+	{
+		foreach (Node child in _listContainer.GetChildren())
+		{
+			if (child is PublishPlaceItemUI card) card.Free();
+		}
+		_itemInfoView.Visible = false;
+		_targetID = 0;
+		_targetName = "";
+		ListPublishedWorlds();
 	}
 
 	private async void ListPublishedWorlds()
 	{
 		_loadingView.Visible = true;
+		_statusLabel.Visible = false;
+
+		if (!GoScriptBuildCreatorAPI.IsUserAuthenticated)
+		{
+			_loadingView.Visible = false;
+			_statusLabel.Visible = true;
+			_statusLabel.Text = "Sign in with the Account panel to see your published listings.";
+			return;
+		}
 
 		CreatorPlaceItem[] items = await GoScriptBuildCreatorAPI.GetPublishedWorlds();
+		if (!IsInstanceValid(this)) return;
 
 		_loadingView.Visible = false;
+
+		if (items.Length == 0)
+		{
+			_statusLabel.Visible = true;
+			_statusLabel.Text = "No published places yet. Press Publish listing... to create one.";
+			return;
+		}
 
 		bool isFirst = true;
 
@@ -130,21 +178,39 @@ public partial class PublishPopup : PopupWindowBase
 		}
 	}
 
-	private async void OnCreateNew()
+	private void OnCreateNew()
 	{
+		if (PublishType == PublishTypeEnum.Project)
+		{
+			OpenListingDetails();
+			return;
+		}
 		Publish();
 	}
 
+	private bool _publishing;
+
 	private async void Publish(int id = 0)
 	{
-		QueueFree();
-		if (Target is World game)
+		if (_publishing) return;
+		_publishing = true;
+		_publishButton.Disabled = true;
+		try
 		{
-			await PublishManager.PublishProject(game.LinkedSession.ProjectFolderPath, id);
+			if (Target is World game)
+			{
+				await PublishManager.PublishProject(game.LinkedSession.ProjectFolderPath, id);
+			}
+			else
+			{
+				await PublishManager.PublishModel(Target, id);
+			}
 		}
-		else
+		finally
 		{
-			await PublishManager.PublishModel(Target, id);
+			// Free the popup only after the upload ends, so the window cannot block the editor.
+			_publishing = false;
+			if (IsInstanceValid(this)) QueueFree();
 		}
 	}
 

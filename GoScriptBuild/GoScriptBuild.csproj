@@ -42,6 +42,7 @@
 	</ItemGroup>
 
 	<ItemGroup>
+		<EmbeddedResource Include="assets/goscriptbuild/avatar/legacy.uvmap" LogicalName="legacy.uvmap" Condition="Exists('assets/goscriptbuild/avatar/legacy.uvmap')" />
 		<!-- Trimmer ignores, this is currently required for Godot NativeAOT projects -->
 		<TrimmerRootAssembly Include="$(TargetName)" />
 		<TrimmerRootAssembly Include="GodotSharp" />

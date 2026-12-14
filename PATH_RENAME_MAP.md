@@ -3,6 +3,10 @@ Old -> new, so commands and scripts don't use stale paths. Append newest first.
 
 | Date | Old | New / Note |
 |---|---|---|
+| 2026-12-14 | `UploadWorld` wrote `user://exports/place.gsbpacked` only | `POST /api/creator/worlds` (R2 + `places.r2_key`); read back with `GET /v1/worlds/:id` |
+| 2026-12-14 | Create page one dropdown, `model` took `.glb/.gltf/.obj` | type tabs; `model` = `.gsbpacked` only, `mesh` = `.glb/.gltf/.obj`, new `script` = `.luau/.lua` (10 GSB Bucks) |
+| 2026-12-14 | face PNG sampled with the GLB head UVs | flat front projection (`face_planar` in `limb.gdshader` / `CharacterPreview`), head attachment scale 1, accessory size 1, mesh offset 0 |
+| 2026-12-14 | `v1/assets/serve-mesh/:id`, `serve-audio/:id` | `/v1/assets/serve/:id/mesh` and `/v1/assets/serve/:id/audio`; bundled logo source `GoScriptBuild/assets/goscriptbuild/brand/logo.svg` mirrors site `public/brand/logo.svg` |
 | 2026-12-10 | `builds/linux/GoScriptBuild{Creator,Client,Server}` (one shared folder) | `builds/linux/{Creator,Client,Server}/GoScriptBuild<App>` |
 | 2026-12-10 | `.gsb_build_one.sh <T> <preset> <outfile>` | `.gsb_build_one.sh <T> <preset> <AppFolderName>` |
 | 2026-12-10 | `https://api.www.goscriptbuild.com/` | site origin `https://www.goscriptbuild.com/` (BrandConfig.ApiEndpoint) |

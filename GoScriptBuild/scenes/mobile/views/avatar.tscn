@@ -22,14 +22,14 @@ texture = SubResource("GradientTexture2D_vtc8j")
 
 [sub_resource type="Environment" id="Environment_j26d1"]
 background_mode = 1
-background_color = Color(0.56825703, 0.72225475, 0.8017857, 1)
+background_color = Color(0.16862745, 0.48235294, 0.72941176, 1)
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_sschr"]
 content_margin_left = 12.0
 content_margin_top = 8.0
 content_margin_right = 12.0
 content_margin_bottom = 8.0
-bg_color = Color(0.15686275, 0.29411766, 0.45882353, 1)
+bg_color = Color(0.16862745, 0.48235294, 0.72941176, 1)
 corner_radius_top_left = 8
 corner_radius_top_right = 8
 corner_radius_bottom_right = 8
@@ -41,7 +41,7 @@ content_margin_left = 12.0
 content_margin_top = 8.0
 content_margin_right = 12.0
 content_margin_bottom = 8.0
-bg_color = Color(0, 0.5921569, 1, 1)
+bg_color = Color(0.16862745, 0.48235294, 0.72941176, 1)
 corner_radius_top_left = 8
 corner_radius_top_right = 8
 corner_radius_bottom_right = 8
@@ -59,7 +59,7 @@ Button/styles/pressed = SubResource("StyleBoxFlat_txyea")
 resource_name = "AvatarGroup"
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_jus44"]
-bg_color = Color(0.15686275, 0.29411766, 0.45882353, 1)
+bg_color = Color(0.16862745, 0.48235294, 0.72941176, 1)
 corner_radius_top_left = 8
 corner_radius_top_right = 8
 corner_radius_bottom_right = 8

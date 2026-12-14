@@ -4,7 +4,7 @@
 [ext_resource type="Script" uid="uid://daact75hxc4t" path="res://scripts/client/ui/core/console/tabs/DebugConsoleTab.cs" id="2_3c44x"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_gg42m"]
-bg_color = Color(0.07, 0.07, 0.07, 0.78431374)
+bg_color = Color(0.08627451, 0.098039216, 0.11764706, 0.78431374)
 
 [node name="DebugConsole" type="Panel" unique_id=1996622576]
 anchors_preset = 15
