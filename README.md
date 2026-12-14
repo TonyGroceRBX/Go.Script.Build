@@ -57,7 +57,7 @@ This repository is the public **MPL-2.0 source export** of the engine: proprieta
 ## Community
 
 - Website: [goscriptbuild.com](https://goscriptbuild.com) — play, create, avatar editor, docs
-- Discord: [discord.gg/rqd3BjUQ8k](https://discord.gg/rqd3BjUQ8k)
+- Discord: [discord.gg/qacaDXMhn](https://discord.gg/qacaDXMhn)
 - Matrix: [#goscriptbuild:matrix.org](https://matrix.to/#/#goscriptbuild:matrix.org) (Element or any Matrix client)
 
 ## License
