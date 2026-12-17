@@ -136,7 +136,8 @@ public sealed partial class NetworkService : Instance
 	// Only a server the platform started for one join stops once it is empty. A listed
 	// server is started by its owner and waits for players, so this stays false for it.
 	public bool StopWhenEmpty = false;
-	internal MultiplayerPeer? HostedPeer;
+	// Started by the website's hosting (GSB_SERVER_ID): it sends its own heartbeat, and players join with website tickets.
+	internal bool IsHostedServer;
 	public NetworkModeEnum NetworkMode { get; set; } = NetworkModeEnum.Client;
 
 	/// <summary>Place/world ID this server is hosting (set when server starts via SendServerListen). Null for LAN-only servers.</summary>
@@ -450,8 +451,7 @@ public sealed partial class NetworkService : Instance
 		NetInstance.PeerConnected += OnPeerConnected;
 		NetInstance.PeerDisconnected += OnPeerDisconnected;
 
-		if (HostedPeer != null) NetInstance.AttachHosted(HostedPeer,true);
-		else NetInstance.CreateServer(port);
+		NetInstance.CreateServer(port);
 		if (LocalAccountMode)
 		{
 			_localFriends ??= new LocalFriendService(ServerDataDir);
@@ -489,7 +489,7 @@ public sealed partial class NetworkService : Instance
 			DisplayServer.WindowSetTitle("GoScriptBuild - Server");
 		}
 
-		if (IsProd && HostedPeer == null)
+		if (IsProd && !IsHostedServer)
 		{
 			_heartbeatTimer = new() { OneShot = true };
 			Globals.Singleton.AddChild(_heartbeatTimer);
@@ -515,8 +515,7 @@ public sealed partial class NetworkService : Instance
 		NetInstance.ClientError += ConnectionFailed;
 		NetInstance.ClientDisconnected += ServerDisconnected;
 
-		if (HostedPeer != null) NetInstance.AttachHosted(HostedPeer,false);
-		else await NetInstance.CreateClient(address, port);
+		await NetInstance.CreateClient(address, port);
 
 		SetupPeer();
 		OnSessionStarted();
@@ -926,7 +925,7 @@ public sealed partial class NetworkService : Instance
 		try
 		{
 			validateRes = new() { CanChat = true, UserID = testUserID, IsCreator = false, IsAgeRestricted = false };
-			if (HostedPeer != null)
+			if (IsHostedServer)
 			{
 				validateRes = await GoScriptBuildServerAPI.ValidatePlayer(userToken, PlaceId);
 				userData = await GoScriptBuildAPI.GetUserFromID(validateRes.UserID);

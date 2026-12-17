@@ -108,8 +108,7 @@ public sealed partial class ClientEntry : Node3D
 		string? deeplinkAddress = joinTicket == null ? null : data?.ConnectAddress;
 		int deeplinkPort = data?.ConnectPort ?? 0;
 		int deeplinkPlaceId = 0;
-		var hostedJoin = data == null ? Globals.ParseHostedJoin(deeplinkUri) : null;
-		if (data == null && deeplinkUri != null && hostedJoin == null)
+		if (data == null && deeplinkUri != null)
 		{
 			var parsed = Globals.ParseDeeplink(deeplinkUri);
 			if (parsed is not { Action: "join" } join)
@@ -442,9 +441,9 @@ public sealed partial class ClientEntry : Node3D
 #endif
 
 		GSB.Print("World setup!");
-		if (hosted || hostedJoin != null)
+		if (hosted)
 		{
-			try { await StartHosted(hosted ? null : hostedJoin); }
+			try { await StartHosted(); }
 			catch (Exception e)
 			{
 				GD.PushError("GoScriptBuild hosted session failed: " + e.GetType().Name);
@@ -619,27 +618,28 @@ public sealed partial class ClientEntry : Node3D
 		}
 	}
 
-	private async Task StartHosted((Guid Server, int Place, string Lobby, string Ticket)? join)
+	// A server the website's hosting started (GSB_SERVER_ID / GSB_PLACE_ID). It downloads the
+	// world, listens on GSB_SERVER_PORT (default 24221) like any other server, reports to the
+	// website every minute and stops after 5 minutes without players or on SIGTERM.
+	private async Task StartHosted()
 	{
-		bool server = join == null;
 		var clock = Stopwatch.StartNew();
-		var eos = GetNode<EOSNetworkManager>("/root/EOSNetworkManager");
-		var wrapper = GetNode("/root/EOSWrapper");
-		string id = join?.Server.ToString() ?? OS.GetEnvironment("GSB_SERVER_ID");
-		string place = join?.Place.ToString() ?? OS.GetEnvironment("GSB_PLACE_ID");
+		string id = OS.GetEnvironment("GSB_SERVER_ID");
+		string place = OS.GetEnvironment("GSB_PLACE_ID");
 		if (!Guid.TryParseExact(id,"D",out _) || !int.TryParse(place,out int world) || world <= 0) throw new ArgumentException();
+		int port = int.TryParse(OS.GetEnvironment("GSB_SERVER_PORT"), out int p) && p is > 0 and <= 65535 ? p : 24221;
 		Root.WorldID = world;
 		var net = Root.Network;
 		net.IsProd = true;
+		net.IsHostedServer = true;
 		using System.Net.Http.HttpClient http = new(new HttpClientHandler { AllowAutoRedirect=false }) { Timeout=TimeSpan.FromSeconds(20) };
-		if (server)
+		Engine.MaxFps = 30;
+		GameServerCredentials.UseHosted(Guid.ParseExact(id,"D"),OS.GetEnvironment("GSB_SERVER_SECRET"));
+		http.BaseAddress = new Uri(OS.GetEnvironment("GSB_API_BASE_URL").TrimEnd('/')+"/api/servers/");
+		if (http.BaseAddress.Scheme != "https" && !http.BaseAddress.IsLoopback) throw new ArgumentException();
+		http.DefaultRequestHeaders.Authorization = new("Bearer",OS.GetEnvironment("GSB_SERVER_SECRET"));
+		using (var response = await http.GetAsync(id+"/bundle"))
 		{
-			Engine.MaxFps = 30;
-			GameServerCredentials.UseHosted(Guid.ParseExact(id,"D"),OS.GetEnvironment("GSB_SERVER_SECRET"));
-			http.BaseAddress = new Uri(OS.GetEnvironment("GSB_API_BASE_URL").TrimEnd('/')+"/api/servers/");
-			if (http.BaseAddress.Scheme != "https" && !http.BaseAddress.IsLoopback) throw new ArgumentException();
-			http.DefaultRequestHeaders.Authorization = new("Bearer",OS.GetEnvironment("GSB_SERVER_SECRET"));
-			using var response = await http.GetAsync(id+"/bundle");
 			response.EnsureSuccessStatusCode();
 			using var gzip = new System.IO.Compression.GZipStream(await response.Content.ReadAsStreamAsync(),System.IO.Compression.CompressionMode.Decompress);
 			using var packed = new System.IO.MemoryStream();
@@ -652,58 +652,34 @@ public sealed partial class ClientEntry : Node3D
 			}
 			await DatamodelLoader.LoadWorldBytes(Root,packed.ToArray());
 		}
-		if (!await eos.InitializeEOSAsync(server) || !await eos.LoginDeviceIdAsync(server ? "GoScriptBuild" : "Player")) throw new InvalidOperationException();
-		if (server)
-		{
-			if (!await eos.CreateLobbyAsync(OS.GetEnvironment("GSB_SERVER_NAME"),place,"GoScriptBuild",net.MaxPlayers)) throw new InvalidOperationException();
-		}
-		else
-		{
-			if (join is not { } destination || !await eos.JoinLobbyAsync(destination.Lobby)) throw new ArgumentException();
-			net.JoinTicket = destination.Ticket;
-		}
-		net.HostedPeer = wrapper.Call("hosted_peer",id,place).AsGodotObject() as MultiplayerPeer ?? throw new InvalidOperationException();
-		if (!server) { net.CreateClient("EOS",0); return; }
-		net.CreateServer(0);
-		string lobbyId = wrapper.Get("current_lobby_id").AsString();
+		net.CreateServer(port);
 		long last = 0, occupied = clock.ElapsedMilliseconds/1000;
 		bool registered = false;
 		var shutdown = new System.Threading.CancellationTokenSource();
 		using var signal = OperatingSystem.IsLinux() ? System.Runtime.InteropServices.PosixSignalRegistration.Create(
 			System.Runtime.InteropServices.PosixSignal.SIGTERM, context => { context.Cancel=true; shutdown.Cancel(); }) : null;
-		try
+		while (true)
 		{
-			while (true)
+			long seconds = clock.ElapsedMilliseconds/1000;
+			int count = Root.Players.AbsolutePlayersCount;
+			if (count>0) occupied=seconds;
+			bool stop = seconds-occupied>=300 || shutdown.IsCancellationRequested;
+			if (stop)
+				await GoScriptBuild.Providers.Datastore.GSBDatastoreProvider.FlushHosted().WaitAsync(TimeSpan.FromSeconds(5));
+			if (!registered || seconds-last>=60 || stop)
 			{
-				long seconds = clock.ElapsedMilliseconds/1000;
-				int count = Root.Players.AbsolutePlayersCount;
-				if (count>0) occupied=seconds;
-				bool stop = seconds-occupied>=300 || shutdown.IsCancellationRequested;
-				if (stop)
-				{
-					await GoScriptBuild.Providers.Datastore.GSBDatastoreProvider.FlushHosted().WaitAsync(TimeSpan.FromSeconds(5));
-					await eos.LeaveLobbyAsync().WaitAsync(TimeSpan.FromSeconds(6));
-				}
-				if (!registered || seconds-last>=60 || stop)
-				{
-					int delta = (int)Math.Min(seconds-last,60);
-					var beat = new System.Text.Json.Nodes.JsonObject {
-						["serverId"]=id,["eosLobbyId"]=lobbyId,["playerCount"]=count,["heartbeatId"]=Guid.NewGuid().ToString(),
-						["activeSecondsDelta"]=delta,["stopping"]=stop && seconds-last<=60 };
-					wrapper.Call("update_hosted_player_count",count);
-					using var result = await http.PostAsync("heartbeat",new StringContent(beat.ToJsonString(),Encoding.UTF8,"application/json"));
-					result.EnsureSuccessStatusCode();
-					last+=delta;
-					registered=true;
-					continue;
-				}
-				if (stop) break;
-				await Task.Delay(1000);
+				int delta = (int)Math.Min(seconds-last,60);
+				var beat = new System.Text.Json.Nodes.JsonObject {
+					["serverId"]=id,["playerCount"]=count,["heartbeatId"]=Guid.NewGuid().ToString(),
+					["activeSecondsDelta"]=delta,["stopping"]=stop && seconds-last<=60 };
+				using var result = await http.PostAsync("heartbeat",new StringContent(beat.ToJsonString(),Encoding.UTF8,"application/json"));
+				result.EnsureSuccessStatusCode();
+				last+=delta;
+				registered=true;
+				continue;
 			}
-		}
-		finally
-		{
-			await eos.LeaveLobbyAsync().WaitAsync(TimeSpan.FromSeconds(6));
+			if (stop) break;
+			await Task.Delay(1000);
 		}
 		GetTree().Quit(0);
 	}

@@ -36,24 +36,6 @@ public static class SiteAccount
 		return IsSignedIn;
 	}
 
-	public static async Task<string?> RequestHostedJoinAsync(Guid server, int place, string lobby, string session, HttpMessageHandler handler)
-	{
-		using HttpClient client = new(handler) { Timeout = TimeSpan.FromSeconds(20) };
-		using HttpRequestMessage request = new(HttpMethod.Post, Globals.ApiUrl($"/api/servers/{server:D}/join"));
-		request.Headers.Authorization = new("Bearer", session);
-		request.Content = new StringContent("{}", Encoding.UTF8, "application/json");
-		using var response = await client.SendAsync(request);
-		if (response.StatusCode == System.Net.HttpStatusCode.Accepted) return null;
-		response.EnsureSuccessStatusCode();
-		using var doc = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync());
-		var root = doc.RootElement;
-		if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("uri", out var uri) ||
-			uri.ValueKind != JsonValueKind.String || Globals.ParseHostedJoin(uri.GetString()) is not { } target ||
-			target.Server != server || target.Place != place || target.Lobby != lobby)
-			throw new JsonException("Invalid hosted join destination.");
-		return uri.GetString();
-	}
-
 	/// <summary>
 	/// Buys a catalog item for the signed-in player, from the player's own Client, at the price the
 	/// in-game prompt showed (Coins; Bucks items are priced at 100 Coins each). Game servers never

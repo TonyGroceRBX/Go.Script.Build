@@ -90,7 +90,7 @@ Requirements: **Godot 4.7.2 Mono** and the **.NET 10 SDK**. With the full source
 
 See [`STRUCTURE_MAP.md`](STRUCTURE_MAP.md) for the project layout and the site↔engine API contract.
 
-This repository is the public **MPL-2.0 source export** of the engine: proprietary EOS/platform services, terrain, animation tools and avatar assets are stripped out. The full engine source is maintained in a private repository; the release downloads above are built from it.
+This repository is the public **MPL-2.0 source export** of the engine: proprietary platform services, terrain, animation tools and avatar assets are stripped out. The full engine source is maintained in a private repository; the release downloads above are built from it.
 
 **Note:** because those parts are missing, this export does not compile into a working game on its own yet (some MPL files still call the stripped code). It is published so the MPL-licensed code can be read, reused and improved; use the release downloads to play or create.
 

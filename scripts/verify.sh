@@ -115,21 +115,7 @@ stage_server() {
 app_target() { echo "$1" | tr '[:lower:]' '[:upper:]'; }
 
 stage_export() {
-  # EOS native libraries are required for Creator export (and Client/Server too).
-  # On a fresh clone they are missing because bin/ is gitignored.
-  # Run scripts/setup-linux.sh with EOS_LIB_URL_BASE set to install them.
   local app
-  for app in "${APP_LIST[@]}"; do
-    if [ "$app" = "Creator" ] || [ "$app" = "Client" ] || [ "$app" = "Server" ]; then
-      local eos_dir="$ROOT/GoScriptBuild/addons/epic-online-services-godot/bin/linux"
-      if [ ! -s "$eos_dir/libEOSSDK-Linux-Shipping.so" ] || [ ! -s "$eos_dir/libeosg.linux.template_release.x86_64.so" ]; then
-        echo "ERROR: EOS native libraries missing in $eos_dir" >&2
-        echo "Run: EOS_LIB_URL_BASE=<your-private-url> scripts/setup-linux.sh" >&2
-        echo "Or manually place libEOSSDK-Linux-Shipping.so and libeosg.linux.template_release.x86_64.so in that directory." >&2
-        return 1
-      fi
-    fi
-  done
   for app in "${APP_LIST[@]}"; do
     echo "--- export $app"
     timeout -k 5 "${GSB_EXPORT_TIMEOUT:-150}s" "$ROOT/.gsb_build_one.sh" "$(app_target "$app")"

@@ -1,27 +1,25 @@
 #!/usr/bin/env bash
 # export_public_mpl.sh — Export an MPL-2.0-only copy of GoScriptBuild
-# Strips all proprietary folders and files (EOSConfig.cs, GSB Avatar assets,
+# Strips all proprietary folders and files (GSB Avatar assets,
 # platform services) before exporting.
 #
 # Usage: ./tools/export_public_mpl.sh [output_dir]
 #   output_dir defaults to ../.gsb_stage/GoScriptBuild_public_mpl (next to the repo; /tmp is a small RAM disk)
 #
 # Exports the committed tree (HEAD) only: untracked and gitignored files such as .env,
-# .dev.vars, eos_config.cfg, keys, logs and node_modules never reach the export.
-# Reject committed EOS credentials before archiving, then scan the stripped export.
+# .dev.vars, keys, logs and node_modules never reach the export. The stripped export is
+# scanned for secrets with gitleaks before it may be published.
 
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUTPUT_DIR="${1:-$REPO_ROOT/../.gsb_stage/GoScriptBuild_public_mpl}"
 REVISION=$(git -C "$REPO_ROOT" rev-parse --verify HEAD)
-python3 "$REPO_ROOT/tools/check_eos_export.py" "$REPO_ROOT" "$REVISION"
 
 # Proprietary paths to strip (relative to repo root)
 PROPRIETARY_PATHS=(
   "GoScriptBuild/scripts/goscriptbuild"
   "GoScriptBuild/assets/goscriptbuild"
-  "GoScriptBuild/scripts/goscriptbuild/EOSConfig.cs"
   "GoScriptBuild/scripts/networking"
   "GoScriptBuild/scripts/creator/ui/docks/AnimationBrowserDock.cs"
   "GoScriptBuild/scripts/creator/ui/docks/AnimationClipImporter.cs"
@@ -118,12 +116,6 @@ for path in "${PROPRIETARY_PATHS[@]}"; do
   fi
 done
 
-# Also remove the EOSWrapper.gd.bak backup if present
-if [ -f "$OUTPUT_DIR/GoScriptBuild/scripts/networking/EOSWrapper.gd.bak" ]; then
-  echo "Removing backup: GoScriptBuild/scripts/networking/EOSWrapper.gd.bak"
-  rm -f "$OUTPUT_DIR/GoScriptBuild/scripts/networking/EOSWrapper.gd.bak"
-fi
-
 # Agent and build logs (gitignored now, but older commits still carry some)
 find "$OUTPUT_DIR" -maxdepth 1 -type f \( -name "LAST_*.txt" -o -name "APPIMAGE_LOG.txt" \) -delete
 rm -rf "$OUTPUT_DIR/logs"
@@ -148,10 +140,7 @@ if [ -n "$INTERNAL_LEFT" ]; then
 fi
 echo "Leak check: no private documents in the export."
 
-# Leak check 1: compare optional local credentials without exposing them in argv.
-python3 "$REPO_ROOT/tools/check_eos_export.py" "$REPO_ROOT" "$REVISION" "$OUTPUT_DIR"
-
-# Leak check 2: gitleaks with its default rules and only public-identifier exceptions
+# Leak check 1: gitleaks with its default rules and only public-identifier exceptions
 # (tools/public-export.gitleaks.toml), none of the private repo's.
 if command -v gitleaks >/dev/null; then
   if ! gitleaks dir "$OUTPUT_DIR" --config "$REPO_ROOT/tools/public-export.gitleaks.toml" --redact --no-banner; then

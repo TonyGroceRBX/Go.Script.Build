@@ -24,7 +24,7 @@ public sealed partial class Toolbox : Control
 	[
 		("Models", LibraryQueryTypeEnum.Model),
 		("Meshes", LibraryQueryTypeEnum.Mesh),
-		("Images", LibraryQueryTypeEnum.Image),
+		("Decals", LibraryQueryTypeEnum.Image),
 		("Sounds", LibraryQueryTypeEnum.Audio),
 		("Animations", LibraryQueryTypeEnum.Addon),
 		("Shirts", LibraryQueryTypeEnum.Shirt),

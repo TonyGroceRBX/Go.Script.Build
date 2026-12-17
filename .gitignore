@@ -36,8 +36,6 @@ APPIMAGE_LOG.txt
 # Agent handoff/status notes (see AGENTS.md)
 .agent/
 
-# EOSG credentials (paste your Epic Developer Portal keys here)
-eos_config.cfg
 _wip_patches/
 
 # Secrets & local env

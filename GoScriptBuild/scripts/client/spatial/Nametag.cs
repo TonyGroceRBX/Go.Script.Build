@@ -4,7 +4,6 @@
 
 using Godot;
 using GoScriptBuild.Datamodel;
-using GoScriptBuild.Networking;
 
 namespace GoScriptBuild.Client;
 
@@ -37,27 +36,6 @@ public partial class Nametag : Node3D
 	}
 
 	private string _baseName = "";
-
-	public override void _Process(double delta)
-	{
-		var mgr = GetNodeOrNull<EOSNetworkManager>("/root/EOSNetworkManager");
-		int level = 0;
-		if (mgr != null)
-		{
-			bool isLocal = Target is Player plr && plr.IsLocal;
-			string name = isLocal ? mgr.LocalPlayerName : Target.Name;
-			level = mgr.GetPlayerVoiceLevel(name);
-		}
-		string suffix = level switch
-		{
-			3 => " .!!!",
-			2 => " .!!",
-			1 => " .!",
-			_ => ""
-		};
-		var fullText = _baseName + suffix;
-		if (_titleLabel.Text != fullText) { _titleLabel.Text = _outlineLabel.Text = fullText; }
-	}
 
 	public void UpdateNameTag()
 	{

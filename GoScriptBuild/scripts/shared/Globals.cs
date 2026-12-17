@@ -571,18 +571,6 @@ public sealed partial class Globals : Node
 		return ("join", placeId, query["ticket"], query["address"], port);
 	}
 
-	public static (Guid Server, int Place, string Lobby, string Ticket)? ParseHostedJoin(string? link)
-	{
-		if (link == null || !link.StartsWith("goscriptbuild://join?", StringComparison.OrdinalIgnoreCase) ||
-			!Uri.TryCreate(link, UriKind.Absolute, out var uri) || uri.Fragment.Length != 0) return null;
-		var query = System.Web.HttpUtility.ParseQueryString(uri.Query);
-		if (query.Count != 4 || !Guid.TryParseExact(query["serverId"], "D", out var id) ||
-			!int.TryParse(query["placeId"], out int place) || place <= 0 || !IsJoinTicket(query["ticket"]) ||
-			query.GetValues("eosLobbyId") is not [string lobby] || lobby.Length is < 1 or > 128 ||
-			string.IsNullOrWhiteSpace(lobby) || System.Text.RegularExpressions.Regex.IsMatch(lobby, @"\p{C}")) return null;
-		return (id, place, lobby, query["ticket"]!);
-	}
-
 	public static bool IsJoinTicket(string? value) => value is { Length: 69 } &&
 		System.Text.RegularExpressions.Regex.IsMatch(value, @"\Agsbj_[a-f0-9]{64}\z");
 

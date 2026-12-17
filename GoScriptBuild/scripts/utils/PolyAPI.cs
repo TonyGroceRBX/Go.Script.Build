@@ -265,7 +265,7 @@ public static class GoScriptBuildAPI
 		string queryType = type switch
 		{
 			LibraryQueryTypeEnum.Model => "model",
-			LibraryQueryTypeEnum.Image => "face",
+			LibraryQueryTypeEnum.Image => "decal",
 			LibraryQueryTypeEnum.Audio => "audio",
 			LibraryQueryTypeEnum.Mesh => "mesh",
 			LibraryQueryTypeEnum.Addon => "addon",

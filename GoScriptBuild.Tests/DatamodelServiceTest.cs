@@ -84,34 +84,15 @@ public class DatamodelServiceTest
     }
 
     [Fact]
-    public async Task HostedJoinBindsTicketToSelectedLobby()
+    public async Task OldHostedLobbyLinksNoLongerJoinAndHostedServersStillCheckTickets()
     {
+        // Hosted servers no longer use EOS lobbies: a lobby link carries no address, so it never joins.
         var id = Guid.NewGuid();
         string ticket = "gsbj_" + new string('b', 64);
-        string link = $"goscriptbuild://join?serverId={id}&placeId=281&eosLobbyId=room";
-        Assert.Null(Globals.ParseHostedJoin(link));
-        Assert.Null(Globals.ParseHostedJoin(link + "&token=website-session"));
-        link += "&ticket=" + ticket;
-        Assert.Null(Globals.ParseHostedJoin(link + "&ticket=" + ticket));
-        Assert.Null(Globals.ParseHostedJoin(link + "&token=website-session"));
-        Assert.Null(Globals.ParseHostedJoin(link.Replace("281&", "0&")));
-        Task<string?> Request(string room) => SiteAccount.RequestHostedJoinAsync(id, 281, room, "website-session", new LauncherHandler(id, link));
-        await Assert.ThrowsAsync<JsonException>(() => Request("different"));
-        var destination = Globals.ParseHostedJoin(await Request("room"));
-        Assert.Equal(ticket, destination?.Ticket);
+        Assert.Null(Globals.ParseDeeplink($"goscriptbuild://join?serverId={id}&placeId=281&eosLobbyId=room&ticket={ticket}"));
+        // A hosted server still proves itself to the website when it checks a player's ticket.
         var server = new GSBSiteServerInterface(new TicketHandler(ticket, id), id.ToString(), "https://example.invalid", "machine-key");
-        Assert.Equal(1001, (await server.ValidatePlayer(destination!.Value.Ticket, 281)).UserID);
-    }
-
-    private sealed class LauncherHandler(Guid id, string link) : HttpMessageHandler
-    {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
-        {
-            Assert.Equal(HttpMethod.Post, request.Method);
-            Assert.Equal(Globals.ApiUrl($"/api/servers/{id}/join"), request.RequestUri!.AbsoluteUri);
-            Assert.Equal("Bearer website-session", request.Headers.Authorization?.ToString());
-            return Task.FromResult(new HttpResponseMessage { Content = new StringContent(JsonSerializer.Serialize(new { uri = link })) });
-        }
+        Assert.Equal(1001, (await server.ValidatePlayer(ticket, 281)).UserID);
     }
 
     private sealed class TicketHandler(string ticket, Guid? server = null) : HttpMessageHandler

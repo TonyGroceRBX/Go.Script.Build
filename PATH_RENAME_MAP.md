@@ -22,6 +22,7 @@ Old -> new, so commands and scripts don't use stale paths. Append newest first.
 | 2026-12-10 | `https://api.www.goscriptbuild.com/` | site origin `https://www.goscriptbuild.com/` (BrandConfig.ApiEndpoint) |
 | 2026-12-10 | place world upload / `edit` deeplink download | removed: places are server listings; Creator edit deeplink only starts the Creator |
 | 2026-12-10 | `scripts/networking/EOSWrapper.gd` (full impl) | stub; full copy kept outside the repo (`EOSWrapper.gd.full-backup` in the workspace root) |
+| 2026-12-17 | `scripts/networking/EOSWrapper.gd`, `EOSNetworkManager.cs`, `scripts/goscriptbuild/EOSConfig.cs`, `addons/epic-online-services-godot/` | removed (EOS dropped; hosted servers listen on `GSB_SERVER_PORT`) |
 | 2026-12-10 | `creator/ui/docks/Web{Account,Toolbox,Publish}Dock.cs` always compiled | excluded unless `-p:GSB_WEB_DOCKS=TRUE` |
 | 2026-12-10 | gsb-web `public/templates/gsb_{shirt,pants}_template.png` | also `*_outline_only.png`; copies in `docs/templates/` |
 | 2026-12-11 | Site guild API only list/create/detail | added members, roles, requests, wall, invites, audit sub-endpoints under `gsb-web/functions/api/guilds/[id]/` |
