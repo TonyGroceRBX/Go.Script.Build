@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-SRC="/home/tony/Dev/Go.Script.Build/builds/"
-SHARED_MOUNT="/run/media/tony/SHARED"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SRC="$ROOT/builds/"
+# Override for another machine: GSB_SHARED_MOUNT=/path/to/mount ./sync-builds.sh
+SHARED_MOUNT="${GSB_SHARED_MOUNT:-/run/media/tony/SHARED}"
 DEST="$SHARED_MOUNT/GoScriptBuild-Builds/"
 
 if [[ ! -d "$SHARED_MOUNT" ]]; then

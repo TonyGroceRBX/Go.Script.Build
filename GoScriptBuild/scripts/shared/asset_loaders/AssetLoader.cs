@@ -116,6 +116,12 @@ public partial class AssetLoader : Node
 		catch (OperationCanceledException) when (Globals.IsExiting)
 		{
 		}
+		catch (System.Net.Http.HttpRequestException exception) when (exception.StatusCode == System.Net.HttpStatusCode.NotFound)
+		{
+			// The site has no such file or picture (a world without a picture, a deleted
+			// item, a player without an avatar picture). The caller keeps its default image.
+			Callable.From(() => GSB.PrintWarn("Not on the website (Type: " + item.Type + ", ID: " + item.ID + "); keeping the default.")).CallDeferred();
+		}
 		catch (Exception exception)
 		{
 			Callable.From(() => GSB.PrintErr("Failed to load resource (Type: " + item.Type + ", ID: " + item.ID + "): " + exception.Message)).CallDeferred();

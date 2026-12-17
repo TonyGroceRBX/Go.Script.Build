@@ -1,0 +1,23 @@
+# Known, harmless log lines that scripts/check-log.sh must not treat as errors.
+#
+# One extended regex per line, matched anywhere in the line (case-sensitive).
+# Every pattern needs a comment above it saying why it is harmless.
+# Each pattern hides errors, so adding or widening one needs the user's approval (AGENTS.md).
+
+# MSBuild's summary line after a successful build.
+\b0 Error\(s\)
+
+# Godot headless export reads an Android editor setting before EditorSettings exists.
+# Printed on every headless export; the export still finishes.
+EditorSettings not instantiated yet when getting setting "export/android/
+
+# Godot import: mesh LOD simplification stats ("LOD 3: 150 triangles, error 0.0004") report
+# geometric error, not a failure.
+^[[:space:]]*LOD [0-9]+: [0-9]+ triangles, error [0-9.]+ \(step error [0-9.]+\)$
+
+# Godot engine leak reports printed during shutdown, after the smoke run stops the app.
+# They come from engine internals at exit, not from a feature that is running.
+ERROR: BUG: Unreferenced static string to [0-9]+:
+ERROR: Pages in use exist at exit in PagedAllocator
+^Orphan StringName: [A-Za-z0-9_.]+ \(static: [0-9]+, total: [0-9]+\)$
+ERROR: [0-9]+ RID allocations of type '[A-Za-z0-9_]+' were leaked at exit

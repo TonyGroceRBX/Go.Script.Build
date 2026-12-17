@@ -23,6 +23,23 @@ public class GSBDatastoreProvider : IDatastoreProvider
 
 	private string _dsKey = "";
 	private readonly GSBHttpClient _client = new();
+	private static readonly System.Net.Http.HttpClient Hosted = new(new HttpClientHandler {AllowAutoRedirect=false}) {Timeout=TimeSpan.FromSeconds(10)};
+	private static int _writing;
+	internal static async Task FlushHosted()
+	{
+		while (System.Threading.Volatile.Read(ref _writing)>0) await Task.Delay(25);
+	}
+	private static async Task<string> HostedRequest(string path, HttpContent? content = null)
+	{
+		using var req = new HttpRequestMessage(content == null ? HttpMethod.Get : HttpMethod.Post,
+			OS.GetEnvironment("GSB_API_BASE_URL").TrimEnd('/') + "/v1/game/server/datastore/"+path);
+		req.Headers.Authorization = new("Bearer",OS.GetEnvironment("GSB_SERVER_SECRET"));
+		req.Headers.Add("X-GSB-Server", OS.GetEnvironment("GSB_SERVER_ID"));
+		req.Content = content;
+		using var response = await Hosted.SendAsync(req);
+		response.EnsureSuccessStatusCode();
+		return await response.Content.ReadAsStringAsync();
+	}
 	private readonly Dictionary<string, DatastoreEntry> _data = [];
 	private static int _readRequestsThisMinute = 0, _writeRequestThisMinute = 0, _currentMinute = 0;
 	private Datamodel.Data.Datastore _ds = null!;
@@ -31,7 +48,7 @@ public class GSBDatastoreProvider : IDatastoreProvider
 	{
 		_dsKey = key;
 		_ds = ds;
-		_client.DefaultRequestHeaders["Authorization"] = GoScriptBuildServerAPI.AuthToken;
+		GoScriptBuild.Client.WebAPI.GameServerCredentials.Apply(_client);
 	}
 
 	public bool UseReadRequest()
@@ -116,6 +133,7 @@ public class GSBDatastoreProvider : IDatastoreProvider
 		}
 
 		json.Add(key, valueNode);
+		if (value is int or float) json[key] = Convert.ToDouble(value);
 
 		List<KeyValuePair<string, string>> formVariables =
 		[
@@ -123,12 +141,26 @@ public class GSBDatastoreProvider : IDatastoreProvider
 			new("data", json.ToJsonString()),
 		];
 		FormUrlEncodedContent formContent = new(formVariables);
+		if (OS.HasEnvironment("GSB_SERVER_ID"))
+		{
+			System.Threading.Interlocked.Increment(ref _writing);
+			try { await HostedRequest("set-data",formContent); }
+			finally { System.Threading.Interlocked.Decrement(ref _writing); }
+			return;
+		}
 
 		using var req = await _client.PostAsync(Globals.ApiUrl("/v1/game/server/datastore/set-data"), formContent);
 	}
 
 	private async Task LoadDatastore()
 	{
+		if (OS.HasEnvironment("GSB_SERVER_ID"))
+		{
+			string json = await HostedRequest("get-data?key="+Uri.EscapeDataString(_dsKey));
+			_data.Clear();
+			LoadDatastoreJSON(json);
+			return;
+		}
 		using var req = await _client.GetAsync(Globals.ApiUrl("/v1/game/server/datastore/get-data?key=" + Uri.EscapeDataString(_dsKey)));
 		LoadDatastoreJSON(await req.Content.ReadAsStringAsync());
 	}

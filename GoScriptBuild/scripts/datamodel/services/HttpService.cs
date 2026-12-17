@@ -33,17 +33,23 @@ public sealed partial class HttpService : Instance
 	}
 	private record struct TrustedTarget(string origin, string? scopeLimit);
 
+	// Test-injectable DNS resolver. Defaults to Dns.GetHostAddresses.
+	// Tests can set this to a fake resolver that never hits the network.
+	public static Func<string, IPAddress[]> DnsResolver { get; set; } = Dns.GetHostAddresses;
+
 	private const int MaxRequestsPerMinute = 90;
 	private int _requestsThisMinute = 0;
 	private int _trustedRequestsThisMinute = 0;
 	private int _currentMinute;
 
 	private List<TrustedTarget> _trustedTargets = [];
-	private GSBHttpClient _client = new();
+	private GSBHttpClient _client = new(validatedConnect: true);
 
 	public override void Init()
 	{
-		_client = new GSBHttpClient();
+		// Script HTTP must connect to the address CheckURLPass validated (KI-3);
+		// local tests may legitimately target private/loopback addresses.
+		_client = new GSBHttpClient(validatedConnect: true, allowPrivateAddress: Root.IsLocalTest);
 		base.Init();
 	}
 
@@ -304,8 +310,14 @@ public sealed partial class HttpService : Instance
 				throw new InvalidOperationException("Access to raw IP addresses is not allowed in production");
 			}
 
-			var addresses = Dns.GetHostAddresses(host);
-			if (addresses.Any(ip => ip.IsPrivate()))
+			var addresses = DnsResolver(host);
+			if (addresses.Length == 0)
+			{
+				// DNS failed or returned no addresses. In production we fail open
+				// (don't block legitimate traffic because of a resolver issue).
+				// Tests should inject a fake resolver to verify private IP blocking.
+			}
+			else if (addresses.Any(ip => ip.IsPrivate()))
 			{
 				throw new InvalidOperationException("Access to private IP addresses is not allowed in production");
 			}

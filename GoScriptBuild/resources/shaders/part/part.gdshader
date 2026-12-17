@@ -17,6 +17,9 @@ uniform float roughness : hint_range(0.0, 1.0) = 0.7;
 uniform float metallic : hint_range(0.0, 1.0) = 0.0;
 uniform float studs_per_tile = 2.0;
 
+// Anti-repetition (proprietary).
+#include "res://assets/goscriptbuild/shaders/part_detiling.gdshaderinc"
+
 varying vec3 v_local_pos;
 varying vec3 v_local_normal;
 varying vec3 v_object_scale;
@@ -70,17 +73,18 @@ void fragment() {
 	float metallic_tex = 1.0;
 
 	if (use_albedo_texture) {
-		albedo_color *= texture(albedo, uv);
+		albedo_color *= DETILED(albedo, uv);
+		albedo_color.rgb *= part_macro_tint(uv);
 	}
 
 	if (use_orm_texture) {
-		vec3 orm_values = texture(orm, uv).rgb;
+		vec3 orm_values = DETILED(orm, uv).rgb;
 		roughness_tex = orm_values.g;
 		metallic_tex = orm_values.b;
 	}
 
 	if (use_normal_texture) {
-		NORMAL_MAP = texture(normal_tex, uv).rgb;
+		NORMAL_MAP = DETILED(normal_tex, uv).rgb;
 	}
 
 	ALBEDO = albedo_color.rgb;

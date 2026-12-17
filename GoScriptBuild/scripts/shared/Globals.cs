@@ -110,7 +110,7 @@ public sealed partial class Globals : Node
 	private static readonly Dictionary<string, (Mesh, Shape3D)> _shapesCache = [];
 	private static readonly Dictionary<string, Material> _skyboxesCache = [];
 
-	private static readonly Dictionary<(Part.PartMaterialEnum, bool), Material> _materialCache = [];
+	private static readonly Dictionary<(Part.PartMaterialEnum, bool, string), Material> _materialCache = [];
 	private static readonly HashSet<string> _missingResources = [];
 	private readonly PriorityQueue<ScheduledWait, (ulong Target, ulong Order)> _waitQueue = new();
 	private ulong _nextWaitOrder;
@@ -125,7 +125,7 @@ public sealed partial class Globals : Node
 	public const string BuiltInAudioLocation = "res://assets/audio/cc0";
 	public const float MobileScale = 2.5f;
 	public static string AppVersion { get; private set; } = "";
-	public static string MajorAppVersion { get; private set; } = "2";
+	public static string MajorAppVersion { get; private set; } = "1";
 	public static Node? CurrentAppEntryNode { get; private set; }
 	public static AppEntryEnum CurrentAppEntry { get; private set; }
 
@@ -396,21 +396,24 @@ public sealed partial class Globals : Node
 		return loadedShape;
 	}
 
-	public static Material LoadMaterial(Part.PartMaterialEnum material, float alpha)
+	public static Material LoadMaterial(Part.PartMaterialEnum material, float alpha, string variant = "")
 	{
 		bool isOpaque = alpha >= 1.0f - AlphaThreshold;
+		variant = GoScriptBuild.Materials.MaterialVariants.Resolve(material, variant);
 
-		if (_materialCache.TryGetValue((material, isOpaque), out Material? mat))
+		if (_materialCache.TryGetValue((material, isOpaque, variant), out Material? mat))
 		{
 			return mat;
 		}
+
+		if (variant != "") return _materialCache[(material, isOpaque, variant)] = GoScriptBuild.Materials.MaterialVariants.MakeMaterial(LoadMaterial(material, alpha), material, variant, isOpaque);
 
 		mat = ResourceLoader.Load<Material>($"res://resources/materials/parts/{material}.tres", cacheMode: ResourceLoader.CacheMode.Ignore);
 		if (!isOpaque && mat is ShaderMaterial shadMat && shadMat.Shader.ResourcePath.EndsWith("part.gdshader"))
 		{
 			shadMat.Shader = ResourceLoader.Load<Shader>("res://resources/shaders/part/part_transparent.gdshader");
 		}
-		_materialCache[(material, isOpaque)] = mat;
+		_materialCache[(material, isOpaque, "")] = mat;
 		return mat;
 	}
 
@@ -542,7 +545,7 @@ public sealed partial class Globals : Node
 			}
 			else if (arg.StartsWith("goscriptbuild://", StringComparison.OrdinalIgnoreCase))
 			{
-				// Positional deeplink URI: goscriptbuild://join/123?token=... or goscriptbuild://edit/123?token=...
+				// Positional website join or edit link.
 				result["deeplink"] = arg;
 			}
 		}
@@ -551,41 +554,41 @@ public sealed partial class Globals : Node
 	}
 
 	/// <summary>
-	/// Parses a goscriptbuild:// deeplink URI into action (join/edit), placeId, token and the creator's server address/port.
+	/// Join links carry a one-use game ticket. Edit links carry no credentials.
 	/// Returns null if URI is not a valid deeplink.
 	/// </summary>
-	public static (string Action, uint PlaceId, string? Token, string? Address, int Port)? ParseDeeplink(string uri)
+	public static (string Action, uint PlaceId, string? Ticket, string? Address, int Port)? ParseDeeplink(string uri)
 	{
-		if (!uri.StartsWith("goscriptbuild://", StringComparison.OrdinalIgnoreCase)) return null;
-
-		try
-		{
-			var u = new Uri(uri);
-			string path = u.AbsolutePath.Trim('/'); // "join/1234" or "edit/1234"
-			string[] parts = path.Split('/', 2);
-			if (parts.Length != 2) return null;
-
-			string action = parts[0].ToLowerInvariant(); // "join" or "edit"
-			if (!uint.TryParse(parts[1], out uint placeId)) return null;
-
-			// Parse query string for token
-			string? token = null;
-			string? address = null;
-			int port = 24221;
-			if (!string.IsNullOrEmpty(u.Query))
-			{
-				var query = System.Web.HttpUtility.ParseQueryString(u.Query);
-				token = query["token"];
-				address = query["address"];
-				if (int.TryParse(query["port"], out int p) && p is > 0 and <= 65535) port = p;
-				// Only plain hostnames / IPs are accepted: never a path, scheme, credentials or whitespace.
-				if (address != null && !System.Text.RegularExpressions.Regex.IsMatch(address, @"^[A-Za-z0-9]([A-Za-z0-9.\-]{0,251}[A-Za-z0-9])?$")) address = null;
-			}
-
-			return (action, placeId, token, address, port);
-		}
-		catch { return null; }
+		if (!Uri.TryCreate(uri, UriKind.Absolute, out var u) || u.Scheme != "goscriptbuild" ||
+			u.UserInfo.Length != 0 || u.Port != -1 || u.Fragment.Length != 0 ||
+			!uint.TryParse(u.AbsolutePath.Trim('/'), out uint placeId) || placeId is 0 or > int.MaxValue) return null;
+		// In goscriptbuild://join/123 the action is the authority, not part of the path.
+		if (u.Host == "edit") return ("edit", placeId, null, null, 0);
+		if (u.Host != "join") return null;
+		var query = System.Web.HttpUtility.ParseQueryString(u.Query);
+		if (query["token"] != null || !int.TryParse(query["port"], out int port) ||
+			!ValidJoin(query["ticket"], query["address"], port)) return null;
+		return ("join", placeId, query["ticket"], query["address"], port);
 	}
+
+	public static (Guid Server, int Place, string Lobby, string Ticket)? ParseHostedJoin(string? link)
+	{
+		if (link == null || !link.StartsWith("goscriptbuild://join?", StringComparison.OrdinalIgnoreCase) ||
+			!Uri.TryCreate(link, UriKind.Absolute, out var uri) || uri.Fragment.Length != 0) return null;
+		var query = System.Web.HttpUtility.ParseQueryString(uri.Query);
+		if (query.Count != 4 || !Guid.TryParseExact(query["serverId"], "D", out var id) ||
+			!int.TryParse(query["placeId"], out int place) || place <= 0 || !IsJoinTicket(query["ticket"]) ||
+			query.GetValues("eosLobbyId") is not [string lobby] || lobby.Length is < 1 or > 128 ||
+			string.IsNullOrWhiteSpace(lobby) || System.Text.RegularExpressions.Regex.IsMatch(lobby, @"\p{C}")) return null;
+		return (id, place, lobby, query["ticket"]!);
+	}
+
+	public static bool IsJoinTicket(string? value) => value is { Length: 69 } &&
+		System.Text.RegularExpressions.Regex.IsMatch(value, @"\Agsbj_[a-f0-9]{64}\z");
+
+	internal static bool ValidJoin(string? ticket, string? address, int port) =>
+		IsJoinTicket(ticket) && port is > 0 and <= 65535 && address != null &&
+		System.Text.RegularExpressions.Regex.IsMatch(address, @"\A[A-Za-z0-9]([A-Za-z0-9.\-]{0,251}[A-Za-z0-9])?\z");
 
 	public override void _Notification(int what)
 	{

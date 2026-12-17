@@ -188,7 +188,7 @@ public sealed partial class AchievementsService : Instance
 
 	private void SetHttpClientAuthToken()
 	{
-		_client.DefaultRequestHeaders["Authorization"] = GoScriptBuildServerAPI.AuthToken;
+		GoScriptBuild.Client.WebAPI.GameServerCredentials.Apply(_client);
 	}
 
 	private void ServerGuard()

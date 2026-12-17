@@ -31,6 +31,8 @@ public partial class PublishPopup : PopupWindowBase
 	private Label _statusLabel = null!;
 	private int _targetID = 0;
 	private string _targetName = "";
+	private WebPublishUi? _form;
+	private bool _firstListLoad = true;
 
 	public PublishTypeEnum PublishType;
 	public Instance Target = null!;
@@ -51,47 +53,39 @@ public partial class PublishPopup : PopupWindowBase
 
 		if (PublishType == PublishTypeEnum.Project)
 		{
-			// A world on the website is a listing: metadata only, the world files stay on
-			// the creator's own server. Publish opens the listing form instead of packing.
-			_publishButton.Text = "Publish listing...";
-			_publishButton.Pressed += () => OpenListingDetails(_targetID, _targetName);
+			// A world on the website is a listing. One window: saved listings on the left,
+			// the listing form on the right (it used to open in a second, empty window).
+			Size = (Vector2I)(new Vector2(980, 680) * ContentScaleFactor);
+			MinSize = (Vector2I)(new Vector2(780, 520) * ContentScaleFactor);
+			GetNode<Control>("HBoxContainer/Control").Visible = false;
+			_form = new WebPublishUi
+			{
+				World = Target as World,
+				SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+				SizeFlagsVertical = Control.SizeFlags.ExpandFill,
+			};
+			_form.ListingPublished += ReloadWorlds;
+			_form.Cancelled += QueueFree;
+			var formMargin = new MarginContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+			foreach (string side in new[] { "margin_left", "margin_right", "margin_top", "margin_bottom" })
+				formMargin.AddThemeConstantOverride(side, 16);
+			formMargin.AddChild(_form);
+			GetNode("HBoxContainer").AddChild(formMargin);
+			_newButton.Text = "New listing";
+			GetNode<Control>("HBoxContainer/Panel").CustomMinimumSize = new Vector2(260, 0);
+			var listHeading = new Label { Text = "YOUR LISTINGS" };
+			listHeading.AddThemeColorOverride("font_color", new Color("76C3FF"));
+			listHeading.AddThemeFontSizeOverride("font_size", 13);
+			Node leftColumn = GetNode("HBoxContainer/Panel/Control2/VBoxContainer");
+			leftColumn.AddChild(listHeading);
+			leftColumn.MoveChild(listHeading, 0);
+			_form.StartNew();
 			ListPublishedWorlds();
 		}
 		else
 		{
 			_publishButton.Pressed += OnPublish;
 		}
-	}
-
-	/// <summary>File &gt; Publish opens the listing form that used to be a side dock.</summary>
-	public void OpenListingDetails(int placeID = 0, string title = "")
-	{
-		Window window = new()
-		{
-			// Not exclusive: a form that fails to load must never block the editor or its
-			// own close button. Esc and the Close button inside the form both free it.
-			Title = "Publish Listing", Exclusive = false, Transient = false,
-			Size = new Vector2I(560, 660), MinSize = new Vector2I(460, 480)
-		};
-		window.CloseRequested += window.QueueFree;
-		AddChild(window);
-		WebPublishUi ui = new()
-		{
-			SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
-			SizeFlagsVertical = Control.SizeFlags.ExpandFill,
-			PrefillPlaceId = placeID > 0 ? placeID.ToString() : "",
-			PrefillTitle = title,
-		};
-		ui.ListingPublished += ReloadWorlds;
-		window.AddChild(ui);
-		ui.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-		ui.Modulate = new Color(1, 1, 1, 0);
-		Tween fade = ui.CreateTween();
-		fade.TweenProperty(ui, "modulate:a", 1f, 0.18);
-		// The window is native (embed_subwindows=false), so it takes its size from the
-		// content minimum. Pass the size too, so the form can never open 1 px tall.
-		window.Size = window.Size;
-		window.PopupCentered(window.Size);
 	}
 
 	private void OnPublish()
@@ -101,10 +95,9 @@ public partial class PublishPopup : PopupWindowBase
 
 	private void OnPlaceItemPressed(BaseButton button)
 	{
-		if (button is PublishPlaceItemUI item)
-		{
-			ShowPlaceInfo(item.Target);
-		}
+		if (button is not PublishPlaceItemUI item) return;
+		if (_form != null) _form.LoadListing(item.Target);
+		else ShowPlaceInfo(item.Target);
 	}
 
 	private void ShowPlaceInfo(CreatorPlaceItem item)
@@ -158,11 +151,14 @@ public partial class PublishPopup : PopupWindowBase
 		if (items.Length == 0)
 		{
 			_statusLabel.Visible = true;
-			_statusLabel.Text = "No published places yet. Press Publish listing... to create one.";
+			_statusLabel.Text = _form != null
+				? "No listings yet. Fill in the form to publish your first one."
+				: "No published places yet. Press Create New to publish one.";
 			return;
 		}
 
 		bool isFirst = true;
+		string projectName = (Target as World)?.LinkedSession?.Metadata.ProjectName ?? "";
 
 		foreach (CreatorPlaceItem item in items)
 		{
@@ -170,19 +166,37 @@ public partial class PublishPopup : PopupWindowBase
 			card.Target = item;
 			card.ButtonGroup = _itemItemGroup;
 			_listContainer.AddChild(card);
-			if (isFirst)
+			if (_form == null)
 			{
+				if (isFirst)
+				{
+					isFirst = false;
+					card.ButtonPressed = true;
+				}
+			}
+			else if (_form.PlaceId > 0 && item.Id == _form.PlaceId)
+			{
+				// After a publish: mark the listing being edited without reloading the form.
+				card.SetPressedNoSignal(true);
+			}
+			else if (_firstListLoad && _form.PlaceId == 0 && isFirst
+				&& string.Equals(item.Name, projectName, System.StringComparison.OrdinalIgnoreCase))
+			{
+				// This world was listed before under the same name: open that listing to update it.
+				// Never pick a listing otherwise, so a new world cannot overwrite an old listing.
 				isFirst = false;
 				card.ButtonPressed = true;
 			}
 		}
+		_firstListLoad = false;
 	}
 
 	private void OnCreateNew()
 	{
-		if (PublishType == PublishTypeEnum.Project)
+		if (_form != null)
 		{
-			OpenListingDetails();
+			_itemItemGroup.GetPressedButton()?.SetPressedNoSignal(false);
+			_form.StartNew();
 			return;
 		}
 		Publish();

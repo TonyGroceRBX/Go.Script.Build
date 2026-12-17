@@ -14,8 +14,7 @@ using System.Threading.Tasks;
 namespace GoScriptBuild.Client.WebAPI;
 
 /// <summary>
-/// The player's goscriptbuild.com account as seen by the engine: one saved token shared by the Client, Creator and any
-/// server they join. Servers never see the password. They receive the token and ask the website who it belongs to.
+/// Client and Creator share a website session. Game servers receive only one-use tickets.
 /// Token file: user://site_account.cfg
 /// </summary>
 public static class SiteAccount
@@ -35,6 +34,63 @@ public static class SiteAccount
 		Token = (string)cfg.GetValue("account", "token", "");
 		Username = (string)cfg.GetValue("account", "username", "");
 		return IsSignedIn;
+	}
+
+	public static async Task<string?> RequestHostedJoinAsync(Guid server, int place, string lobby, string session, HttpMessageHandler handler)
+	{
+		using HttpClient client = new(handler) { Timeout = TimeSpan.FromSeconds(20) };
+		using HttpRequestMessage request = new(HttpMethod.Post, Globals.ApiUrl($"/api/servers/{server:D}/join"));
+		request.Headers.Authorization = new("Bearer", session);
+		request.Content = new StringContent("{}", Encoding.UTF8, "application/json");
+		using var response = await client.SendAsync(request);
+		if (response.StatusCode == System.Net.HttpStatusCode.Accepted) return null;
+		response.EnsureSuccessStatusCode();
+		using var doc = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync());
+		var root = doc.RootElement;
+		if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("uri", out var uri) ||
+			uri.ValueKind != JsonValueKind.String || Globals.ParseHostedJoin(uri.GetString()) is not { } target ||
+			target.Server != server || target.Place != place || target.Lobby != lobby)
+			throw new JsonException("Invalid hosted join destination.");
+		return uri.GetString();
+	}
+
+	/// <summary>
+	/// Buys a catalog item for the signed-in player, from the player's own Client, at the price the
+	/// in-game prompt showed (Coins; Bucks items are priced at 100 Coins each). Game servers never
+	/// spend a player's money: the server only checks ownership afterwards. Returns null on success
+	/// (or when the item is already owned), otherwise a message for the player.
+	/// </summary>
+	public static async Task<string?> BuyForGameAsync(int assetId, int expectedPrice, string? session = null, HttpMessageHandler? handler = null)
+	{
+		session ??= Token;
+		if (string.IsNullOrEmpty(session)) return "Sign in to the Client with your GoScriptBuild account to buy items.";
+		using HttpClient client = handler == null ? new() { Timeout = TimeSpan.FromSeconds(20) } : new(handler) { Timeout = TimeSpan.FromSeconds(20) };
+		using HttpRequestMessage request = new(HttpMethod.Post, Globals.ApiUrl("/api/catalog/buy"));
+		request.Headers.Authorization = new("Bearer", session);
+		string body = "{\"asset_id\":" + assetId.ToString(System.Globalization.CultureInfo.InvariantCulture) +
+			",\"currency\":\"auto\",\"expected_price\":" + expectedPrice.ToString(System.Globalization.CultureInfo.InvariantCulture) + "}";
+		request.Content = new StringContent(body, Encoding.UTF8, "application/json");
+		try
+		{
+			using var response = await client.SendAsync(request);
+			if (response.IsSuccessStatusCode) return null;
+			string text = await response.Content.ReadAsStringAsync();
+			string? error = null;
+			try
+			{
+				using var doc = JsonDocument.Parse(text);
+				if (doc.RootElement.ValueKind == JsonValueKind.Object && doc.RootElement.TryGetProperty("error", out var e) && e.ValueKind == JsonValueKind.String)
+					error = e.GetString();
+			}
+			catch (JsonException) { }
+			if (response.StatusCode == System.Net.HttpStatusCode.Conflict && error == "Already owned") return null;
+			if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized) return "Your sign-in expired. Sign in to the Client again to buy items.";
+			return string.IsNullOrWhiteSpace(error) ? "The purchase did not go through." : error;
+		}
+		catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
+		{
+			return "Could not reach goscriptbuild.com. Try again.";
+		}
 	}
 
 	public static void SetToken(string token, string username)

@@ -249,7 +249,7 @@ public sealed partial class ChatService : Instance
 
 		FormUrlEncodedContent content = new(form);
 
-		_client.DefaultRequestHeaders["Authorization"] = GoScriptBuildServerAPI.AuthToken;
+		GoScriptBuild.Client.WebAPI.GameServerCredentials.Apply(_client);
 
 		try
 		{

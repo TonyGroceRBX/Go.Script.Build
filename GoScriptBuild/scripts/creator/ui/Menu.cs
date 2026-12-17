@@ -468,7 +468,7 @@ public sealed partial class Menu : PanelContainer
 				new MenuButtonItem() {
 					Text = "Report a Bug",
 					Pressed = () => {
-						OS.ShellOpen($"{BrandConfig.MainEndpoint}forum/category/2");
+						OS.ShellOpen($"{BrandConfig.MainEndpoint}forums");
 					}
 				},
 			]

@@ -35,10 +35,28 @@ public struct CreatorPlaceItem
 
 	[JsonPropertyName("iconUrl")]
 	public string IconUrl { get; set; }
+
+	// The saved listing, so the publish form opens filled in for an update.
+	[JsonPropertyName("description")]
+	public string Description { get; set; }
+
+	[JsonPropertyName("genre")]
+	public string Genre { get; set; }
+
+	[JsonPropertyName("maxPlayers")]
+	public int MaxPlayers { get; set; }
+
+	[JsonPropertyName("address")]
+	public string Address { get; set; }
+
+	[JsonPropertyName("port")]
+	public int Port { get; set; }
 }
 
 public struct CreatorPublishResponse
 {
+	[JsonPropertyName("restarting")]
+	public bool Restarting { get; set; }
 	[JsonPropertyName("link")]
 	public string Link { get; set; }
 

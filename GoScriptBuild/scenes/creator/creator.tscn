@@ -36,6 +36,7 @@
 [ext_resource type="Texture2D" uid="uid://cma54623spmlg" path="res://assets/textures/ui-icons/search.svg" id="29_4fw2t"]
 [ext_resource type="PackedScene" uid="uid://ca8ul4i0eiuch" path="res://scenes/creator/splash/startup_splash.tscn" id="30_8cbqn"]
 [ext_resource type="Script" uid="uid://c5celm4bxr4vy" path="res://scripts/creator/ui/docks/bottombar/console/DebugConsole.cs" id="30_bc04q"]
+[ext_resource type="Script" path="res://scripts/creator/ui/docks/bottombar/CommandBarTab.cs" id="60_cmdb"]
 [ext_resource type="PackedScene" uid="uid://msq1k3h4a75p" path="res://scenes/creator/wizard/new_project/new_project.tscn" id="31_87ukk"]
 [ext_resource type="PackedScene" uid="uid://cvxoyotxeotax" path="res://scenes/creator/docks/explorer/explorer.tscn" id="32_4fw2t"]
 [ext_resource type="PackedScene" uid="uid://duq8icfg2fwo0" path="res://scenes/creator/docks/properties/properties.tscn" id="34_bc04q"]
@@ -1320,6 +1321,61 @@ expand_icon = true
 
 [node name="ConsoleFilters" parent="GUI/Splitter/Center/BottomTabs/Tabs/Console" unique_id=1370024561 instance=ExtResource("40_console_filters")]
 visible = false
+
+[node name="CommandBar" type="VBoxContainer" parent="GUI/Splitter/Center/BottomTabs/Tabs" unique_id=999999999]
+custom_minimum_size = Vector2(0, 220)
+layout_mode = 2
+theme_override_constants/margin_left = 8
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 8
+theme_override_constants/margin_bottom = 8
+script = ExtResource("60_cmdb")
+metadata/_tab_index = 1
+
+[node name="InputArea" type="HBoxContainer" parent="GUI/Splitter/Center/BottomTabs/Tabs/CommandBar" unique_id=999999998]
+custom_minimum_size = Vector2(0, 32)
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="PromptLabel" type="Label" parent="GUI/Splitter/Center/BottomTabs/Tabs/CommandBar/InputArea" unique_id=999999997]
+layout_mode = 2
+custom_minimum_size = Vector2(60, 0)
+text = "Luau >"
+theme_override_fonts/font = ExtResource("21_je108")
+theme_override_font_sizes/font_size = 14
+
+[node name="CommandInput" type="TextEdit" parent="GUI/Splitter/Center/BottomTabs/Tabs/CommandBar/InputArea" unique_id=999999996]
+layout_mode = 2
+size_flags_horizontal = 3
+custom_minimum_size = Vector2(0, 120)
+placeholder_text = "Enter Luau code to execute in the DataModel..."
+theme_override_fonts/font = ExtResource("21_je108")
+theme_override_font_sizes/font_size = 14
+syntax_highlighter = ExtResource("21_je108")
+highlight_all_occurrences = true
+
+[node name="ExecuteBtn" type="Button" parent="GUI/Splitter/Center/BottomTabs/Tabs/CommandBar/InputArea" unique_id=999999995]
+custom_minimum_size = Vector2(80, 0)
+layout_mode = 2
+text = "Execute"
+theme_override_fonts/font = ExtResource("21_je108")
+theme_override_font_sizes/font_size = 14
+
+[node name="OutputArea" type="RichTextLabel" parent="GUI/Splitter/Center/BottomTabs/Tabs/CommandBar" unique_id=999999994]
+layout_mode = 2
+size_flags_vertical = 3
+size_flags_horizontal = 3
+focus_mode = 2
+theme_override_fonts/normal_font = ExtResource("21_je108")
+theme_override_fonts/mono_font = ExtResource("21_je108")
+theme_override_font_sizes/normal_font_size = 13
+theme_override_font_sizes/mono_font_size = 13
+theme_override_styles/normal = SubResource("StyleBoxFlat_8cbqn")
+bbcode_enabled = true
+text = "[color=#888]Command Bar ready. Type Luau code and press Execute (or Enter).[/color]\n[color=#888]Example: print(\"Hello World\")[/color]\n[color=#888]Example: local s = Instance.new(\"Script\"); s.Source = \"print('hi')\"; s.Parent = game.ScriptService[/color]"
+scroll_following = true
+vertical_alignment = 2
+selection_enabled = true
 
 [node name="Right" type="PanelContainer" parent="GUI/Splitter" unique_id=528512110]
 custom_minimum_size = Vector2(320, 0)

@@ -46,6 +46,7 @@ public partial class InsertMenuPopup : PopupPanel
 			"Image3D",
 			"Decal",
 			"Camera",
+			"Terrain",
 		},
 		[new() { Title = "Lighting" }] = new()
 		{

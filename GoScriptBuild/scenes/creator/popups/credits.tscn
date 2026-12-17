@@ -77,7 +77,7 @@ layout_mode = 2
 
 [node name="Label" type="Label" parent="MarginContainer/Control2/HBoxContainer/VBoxContainer/VBoxContainer" unique_id=223210583]
 layout_mode = 2
-text = "Lead Developer"
+text = "Lead Dev / Owner"
 horizontal_alignment = 1
 
 [node name="VBoxContainer" type="VBoxContainer" parent="MarginContainer/Control2/HBoxContainer/VBoxContainer/VBoxContainer" unique_id=1347061609]
@@ -86,7 +86,7 @@ theme_override_constants/separation = 0
 
 [node name="Label3" type="Label" parent="MarginContainer/Control2/HBoxContainer/VBoxContainer/VBoxContainer/VBoxContainer" unique_id=1040590629]
 layout_mode = 2
-text = "Tony Groce"
+text = "TonyGroce"
 horizontal_alignment = 1
 
 [node name="HSeparator" type="HSeparator" parent="MarginContainer/Control2/HBoxContainer/VBoxContainer" unique_id=1326937033]
@@ -99,7 +99,7 @@ layout_mode = 2
 
 [node name="Label" type="Label" parent="MarginContainer/Control2/HBoxContainer/VBoxContainer/VBoxContainer2" unique_id=1879321661]
 layout_mode = 2
-text = "Open Source Credits"
+text = "Lead Dev / Co-Owner"
 horizontal_alignment = 1
 
 [node name="VBoxContainer" type="VBoxContainer" parent="MarginContainer/Control2/HBoxContainer/VBoxContainer/VBoxContainer2" unique_id=1926214732]
@@ -108,12 +108,7 @@ theme_override_constants/separation = 0
 
 [node name="Label2" type="Label" parent="MarginContainer/Control2/HBoxContainer/VBoxContainer/VBoxContainer2/VBoxContainer" unique_id=946923703]
 layout_mode = 2
-text = "Upstream engine contributors"
-horizontal_alignment = 1
-
-[node name="Label3" type="Label" parent="MarginContainer/Control2/HBoxContainer/VBoxContainer/VBoxContainer2/VBoxContainer" unique_id=722425681]
-layout_mode = 2
-text = "Upstream MPL-2.0 license in licenses/"
+text = "Decemus"
 horizontal_alignment = 1
 
 [node name="HSeparator2" type="HSeparator" parent="MarginContainer/Control2/HBoxContainer/VBoxContainer" unique_id=491463537]
@@ -126,7 +121,7 @@ layout_mode = 2
 
 [node name="Label" type="Label" parent="MarginContainer/Control2/HBoxContainer/VBoxContainer/VBoxContainer3" unique_id=1855634677]
 layout_mode = 2
-text = "Developers"
+text = "Open Source (MPL-2.0)"
 horizontal_alignment = 1
 
 [node name="VBoxContainer" type="VBoxContainer" parent="MarginContainer/Control2/HBoxContainer/VBoxContainer/VBoxContainer3" unique_id=1472051401]
@@ -135,51 +130,6 @@ theme_override_constants/separation = 0
 
 [node name="Label2" type="Label" parent="MarginContainer/Control2/HBoxContainer/VBoxContainer/VBoxContainer3/VBoxContainer" unique_id=998991175]
 layout_mode = 2
-text = "Crunchitect"
+text = "github.com/TonyGroceRBX/Go.Script.Build"
 horizontal_alignment = 1
 
-[node name="HSeparator3" type="HSeparator" parent="MarginContainer/Control2/HBoxContainer/VBoxContainer" unique_id=961737622]
-custom_minimum_size = Vector2(36, 0)
-layout_mode = 2
-size_flags_horizontal = 4
-
-[node name="VBoxContainer4" type="VBoxContainer" parent="MarginContainer/Control2/HBoxContainer/VBoxContainer" unique_id=580367727]
-layout_mode = 2
-
-[node name="Label" type="Label" parent="MarginContainer/Control2/HBoxContainer/VBoxContainer/VBoxContainer4" unique_id=152062519]
-layout_mode = 2
-text = "Animators"
-horizontal_alignment = 1
-
-[node name="VBoxContainer" type="VBoxContainer" parent="MarginContainer/Control2/HBoxContainer/VBoxContainer/VBoxContainer4" unique_id=552534021]
-layout_mode = 2
-theme_override_constants/separation = 0
-
-[node name="Label2" type="Label" parent="MarginContainer/Control2/HBoxContainer/VBoxContainer/VBoxContainer4/VBoxContainer" unique_id=1716799543]
-layout_mode = 2
-text = "Tsuwuki"
-horizontal_alignment = 1
-
-[node name="HSeparator4" type="HSeparator" parent="MarginContainer/Control2/HBoxContainer/VBoxContainer" unique_id=1923886537]
-visible = false
-custom_minimum_size = Vector2(36, 0)
-layout_mode = 2
-size_flags_horizontal = 4
-
-[node name="VBoxContainer5" type="VBoxContainer" parent="MarginContainer/Control2/HBoxContainer/VBoxContainer" unique_id=461871513]
-visible = false
-layout_mode = 2
-
-[node name="Label" type="Label" parent="MarginContainer/Control2/HBoxContainer/VBoxContainer/VBoxContainer5" unique_id=825259475]
-layout_mode = 2
-text = "Splash Screen Art"
-horizontal_alignment = 1
-
-[node name="VBoxContainer" type="VBoxContainer" parent="MarginContainer/Control2/HBoxContainer/VBoxContainer/VBoxContainer5" unique_id=1273951956]
-layout_mode = 2
-theme_override_constants/separation = 0
-
-[node name="Label3" type="Label" parent="MarginContainer/Control2/HBoxContainer/VBoxContainer/VBoxContainer5/VBoxContainer" unique_id=805639270]
-layout_mode = 2
-text = "Ferum"
-horizontal_alignment = 1

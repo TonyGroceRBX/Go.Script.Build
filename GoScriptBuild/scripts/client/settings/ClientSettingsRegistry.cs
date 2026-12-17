@@ -134,17 +134,7 @@ public static class ClientSettingsRegistry
 				Step = 1f
 			});
 
-		defs.Add(ClientSettingKeys.General.PushToTalk,
-			new SettingDef<bool>
-			{
-				Key = ClientSettingKeys.General.PushToTalk,
-				SectionKey = "general",
-				Label = "Push to Talk",
-				Description = "Hold V to transmit voice.",
-				ValueKind = SettingValueKind.Bool,
-				ControlKind = SettingControlKind.Toggle,
-				DefaultValue = true
-			});
+		GoScriptBuild.Voice.VoiceSettings.Register(defs); // push-to-talk key (proprietary)
 
 		defs.Add(ClientSettingKeys.General.CameraSensitivity,
 			new SettingDef<float>

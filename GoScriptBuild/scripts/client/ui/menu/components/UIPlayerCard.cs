@@ -24,8 +24,6 @@ public partial class UIPlayerCard : Node
 	{
 		_plrIconAsset = new();
 		GetNode<Label>("Layout/Label").Text = TargetPlayer.Name;
-		RefreshEmojiBadge();
-		FriendEmojiService.Changed += OnFriendEmojiChanged;
 
 		_plrIconAsset.ResourceLoaded += OnIconLoaded;
 		_plrIconAsset.ImageType = ImageTypeEnum.UserAvatarHeadshot;
@@ -41,30 +39,6 @@ public partial class UIPlayerCard : Node
 		TargetPlayer.MutedChanged += UpdateMuteButton;
 		_muteButton.Visible = !TargetPlayer.IsLocal;
 		UpdateMuteButton();
-	}
-
-	private TextureRect? _emojiBadge;
-
-	private void OnFriendEmojiChanged(int userID)
-	{
-		if (userID == TargetPlayer.UserID) RefreshEmojiBadge();
-	}
-
-	private void RefreshEmojiBadge()
-	{
-		if (_emojiBadge != null)
-		{
-			_emojiBadge.QueueFree();
-			_emojiBadge = null;
-		}
-		Label nameLabel = GetNode<Label>("Layout/Label");
-		Node? parent = nameLabel.GetParent();
-		if (parent == null) return;
-		TextureRect? badge = FriendEmojiService.CreateBadge(TargetPlayer.UserID, 28);
-		if (badge == null) return;
-		parent.AddChild(badge);
-		parent.MoveChild(badge, nameLabel.GetIndex());
-		_emojiBadge = badge;
 	}
 
 	private void OnMute()
@@ -136,7 +110,6 @@ public partial class UIPlayerCard : Node
 		_reportButton.Pressed -= OnReport;
 		_muteButton.Pressed -= OnMute;
 		TargetPlayer.MutedChanged -= UpdateMuteButton;
-		FriendEmojiService.Changed -= OnFriendEmojiChanged;
 		base._ExitTree();
 	}
 

@@ -18,12 +18,7 @@ public partial class UILeaderboardUserItem : Button
 	[Export] private Label _usernameLabel = null!;
 	[Export] private Control _statsBox = null!;
 	[Export] private TextureRect _badgeRect = null!;
-	[Export] private TextureRect _micIcon = null!;
 
-	private Texture2D _mic0 = null!;
-	private Texture2D _mic1 = null!;
-	private Texture2D _mic2 = null!;
-	private Texture2D _mic3 = null!;
 
 	public Player TargetPlayer = null!;
 	public UILeaderboard Leaderboard = null!;
@@ -31,7 +26,6 @@ public partial class UILeaderboardUserItem : Button
 	public override void _Ready()
 	{
 		_usernameLabel.Text = TargetPlayer.Name;
-		RefreshEmojiBadge();
 
 		if (TargetPlayer.UserInfo.HasValue)
 		{
@@ -43,21 +37,8 @@ public partial class UILeaderboardUserItem : Button
 		}
 
 		TargetPlayer.StatChanged.Connect(OnStatChanged);
-		FriendEmojiService.Changed += OnFriendEmojiChanged;
 
 		UpdateBadge();
-		UpdateMicIcon();
-
-		_mic0 = GD.Load<Texture2D>("res://assets/textures/client/ui/playerlist/mic_0.png");
-		_mic1 = GD.Load<Texture2D>("res://assets/textures/client/ui/playerlist/mic_1.png");
-		_mic2 = GD.Load<Texture2D>("res://assets/textures/client/ui/playerlist/mic_2.png");
-		_mic3 = GD.Load<Texture2D>("res://assets/textures/client/ui/playerlist/mic_3.png");
-	}
-
-	public override void _Process(double delta)
-	{
-		base._Process(delta);
-		UpdateMicIcon();
 	}
 
 	private void OnStatChanged(Stat s, object? _)
@@ -69,7 +50,6 @@ public partial class UILeaderboardUserItem : Button
 	{
 		TargetPlayer.UserInfoReady -= UpdateUserInfo;
 		TargetPlayer.StatChanged.Disconnect(OnStatChanged);
-		FriendEmojiService.Changed -= OnFriendEmojiChanged;
 		base._ExitTree();
 	}
 
@@ -105,70 +85,6 @@ public partial class UILeaderboardUserItem : Button
 		string badgePath = Player.GetBadgeIconPath(TargetPlayer);
 		if (badgePath.Length > 0)
 			_badgeRect.Texture = GD.Load<Texture2D>(badgePath);
-	}
-
-	private void UpdateMicIcon()
-	{
-		if (_micIcon == null) return;
-
-		var mgr = GetNodeOrNull<EOSNetworkManager>("/root/EOSNetworkManager");
-		if (mgr == null)
-		{
-			_micIcon.Visible = false;
-			return;
-		}
-
-		// Determine if this player has a mic enabled
-		bool playerHasMicEnabled;
-		if (TargetPlayer.Name == mgr.LocalPlayerName)
-		{
-			// Local player: check mic muted/enabled state
-			playerHasMicEnabled = mgr.HasMicEnabled && !mgr.IsMicMuted;
-		}
-		else
-		{
-			// Remote player: check if they have voice enabled / active voice state
-			playerHasMicEnabled = mgr.GetPlayerVoiceLevel(TargetPlayer.Name) > 0 || mgr.VoiceEnabled;
-		}
-
-		if (!playerHasMicEnabled)
-		{
-			_micIcon.Visible = false;
-			return;
-		}
-
-		_micIcon.Visible = true;
-		int level = mgr.GetPlayerVoiceLevel(TargetPlayer.Name);
-		switch (level)
-		{
-			case 1: _micIcon.Texture = _mic1; break;
-			case 2: _micIcon.Texture = _mic2; break;
-			case 3: _micIcon.Texture = _mic3; break;
-			default: _micIcon.Texture = _mic0; break;
-		}
-	}
-
-	private TextureRect? _emojiBadge;
-
-	private void OnFriendEmojiChanged(int userID)
-	{
-		if (userID == TargetPlayer.UserID) RefreshEmojiBadge();
-	}
-
-	private void RefreshEmojiBadge()
-	{
-		if (_emojiBadge != null)
-		{
-			_emojiBadge.QueueFree();
-			_emojiBadge = null;
-		}
-		Node? parent = _usernameLabel.GetParent();
-		if (parent == null) return;
-		TextureRect? badge = FriendEmojiService.CreateBadge(TargetPlayer.UserID, 16);
-		if (badge == null) return;
-		parent.AddChild(badge);
-		parent.MoveChild(badge, _usernameLabel.GetIndex());
-		_emojiBadge = badge;
 	}
 
 	public override void _Pressed()

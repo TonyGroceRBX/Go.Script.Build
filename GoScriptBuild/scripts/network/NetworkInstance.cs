@@ -52,7 +52,79 @@ public class NetworkInstance
 	private int _mainThreadDrainScheduled = 0;
 	private Task? _networkTask;
 
-	public ICollection<int> PeerIds => IdToPeer.Keys;
+	public ICollection<int> PeerIds => _hosted == null ? IdToPeer.Keys : _members;
+	private MultiplayerPeer? _hosted;
+	private bool _hostedClientFailed;
+	private DateTime _hostedAttachedAt;
+	private readonly HashSet<int> _members = [];
+	private readonly Dictionary<int, System.IO.MemoryStream> _parts = [];
+
+	internal void AttachHosted(MultiplayerPeer peer, bool server)
+	{
+		_hosted = peer;
+		_hostedAttachedAt = DateTime.UtcNow;
+		IsServer = server;
+		peer.PeerConnected += id =>
+		{
+			if (id <= 0 || id > int.MaxValue || (server ? id == 1 : id != 1) || !_members.Add((int)id)) return;
+			if (server) PeerConnected?.Invoke((int)id); else ClientConnected?.Invoke();
+		};
+		peer.PeerDisconnected += id =>
+		{
+			_parts.Remove((int)id);
+			if (!_members.Remove((int)id)) return;
+			if (server) PeerDisconnected?.Invoke((int)id); else ClientDisconnected?.Invoke();
+		};
+		Globals.Singleton.GetTree().ProcessFrame += PumpHosted;
+	}
+
+	// EOS packets are smaller than replicated worlds. Split large messages on a
+	// single ordered channel; never allocate a length supplied by a peer.
+	private void SendHosted(int id, PendingNetworkAction action)
+	{
+		if (!_members.Contains(id)) return;
+		var peer = _hosted!;
+		var data = action.Data!;
+		peer.SetTargetPeer(id);
+		peer.TransferMode = MultiplayerPeer.TransferModeEnum.Reliable;
+		peer.TransferChannel = action.TransferChannel;
+		for (int i=0; i<Math.Max(data.Length,1); i+=900)
+		{
+			int end = Math.Min(i+900, data.Length);
+			byte[] packet = [(byte)action.TransferMode, (byte)(end == data.Length ? 1 : 0), ..data.AsSpan(i,end-i)];
+			if (peer.PutPacket(packet) != Error.Ok) { peer.DisconnectPeer(id); break; }
+		}
+	}
+
+	private void PumpHosted()
+	{
+		var peer = _hosted!;
+		peer.Poll();
+		if (!IsServer && !_hostedClientFailed && DateTime.UtcNow-_hostedAttachedAt > TimeSpan.FromSeconds(15) && peer.GetConnectionStatus() == MultiplayerPeer.ConnectionStatus.Disconnected)
+		{
+			_hostedClientFailed = true;
+			ClientError?.Invoke(NetInstanceErrorEnum.NetworkError);
+		}
+		for (int i=0; !_shutdownd && i<256 && peer.GetAvailablePacketCount()>0; i++)
+		{
+			int id = peer.GetPacketPeer();
+			byte[] data = peer.GetPacket();
+			if (!_members.Contains(id) || data.Length is <3 or >902) continue;
+			var mode = (TransferMode)data[0];
+			if (!Enum.IsDefined(mode)) continue;
+			if (!_parts.TryGetValue(id, out var stream)) _parts[id] = stream = new();
+			if (stream.Length + data.Length > (IsServer ? 256*1024 : 64*1024*1024))
+			{
+				peer.DisconnectPeer(id);
+				continue;
+			}
+			stream.Write(data,2,data.Length-2);
+			if (data[1] == 0) continue;
+			_parts.Remove(id);
+			MessageReceived?.Invoke(id,stream.ToArray(),mode);
+		}
+		if (!_shutdownd) ProcessActionQueue();
+	}
 
 	private int _peerCounter = 1;
 
@@ -112,6 +184,7 @@ public class NetworkInstance
 	/// <param name="_">used to be player count</param>
 	public void AdaptBandwidth(int _)
 	{
+		if (_hosted != null) return;
 		// TODO: TEMP FIX, unlimit out bandwidth
 		_peer.BandwidthLimit(0, 0);
 	}
@@ -160,6 +233,13 @@ public class NetworkInstance
 	{
 		if (_shutdownd) return;
 		_shutdownd = true;
+		if (_hosted != null)
+		{
+			Globals.Singleton.GetTree().ProcessFrame -= PumpHosted;
+			_hosted.Close();
+			_members.Clear();
+			_parts.Clear();
+		}
 
 		try
 		{
@@ -176,7 +256,7 @@ public class NetworkInstance
 			{
 				if (GodotObject.IsInstanceValid(pk)) pk.PeerDisconnect();
 			}
-			if (GodotObject.IsInstanceValid(_peer))
+			if (_hosted == null && GodotObject.IsInstanceValid(_peer))
 			{
 				_peer.Flush();
 				_peer.Destroy();
@@ -236,7 +316,7 @@ public class NetworkInstance
 
 	public double PopStatistic(ENetConnection.HostStatistic hs)
 	{
-		if (_shutdownd || !GodotObject.IsInstanceValid(_peer)) return 0;
+		if (_hosted != null || _shutdownd || !GodotObject.IsInstanceValid(_peer)) return 0;
 		return _peer.PopStatistic(hs);
 	}
 
@@ -366,6 +446,14 @@ public class NetworkInstance
 		{
 			try
 			{
+				if (_hosted != null)
+				{
+					if (action.Kind == NetworkActionKind.Disconnect) _hosted.DisconnectPeer(action.TargetID);
+					else if (action.Kind == NetworkActionKind.Send) SendHosted(action.TargetID,action);
+					else foreach (int id in new List<int>(_members))
+						if (id != action.ExceptPeer && (action.ExceptPeers == null || Array.IndexOf(action.ExceptPeers,id)<0)) SendHosted(id,action);
+					continue;
+				}
 				if (action.Kind == NetworkActionKind.Broadcast)
 				{
 					foreach ((int id, ENetPacketPeer broadcastPeer) in IdToPeer)
@@ -518,7 +606,7 @@ public class NetworkInstance
 
 	public bool IsPeerConnected(int peerID)
 	{
-		return IdToPeer.ContainsKey(peerID);
+		return _hosted != null ? _members.Contains(peerID) : IdToPeer.ContainsKey(peerID);
 	}
 
 	public delegate void MessageReceivedHandler(int peerID, byte[] data, TransferMode transferMode);

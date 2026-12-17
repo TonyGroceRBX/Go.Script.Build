@@ -42,7 +42,6 @@ public static class GoScriptBuildMobileAuthAPI
 			if (auth != null)
 			{
 				GSB.Print("Existing auth data exists, using");
-				GSB.Print(_authData.Token);
 				_authData = auth.Value;
 			}
 		}

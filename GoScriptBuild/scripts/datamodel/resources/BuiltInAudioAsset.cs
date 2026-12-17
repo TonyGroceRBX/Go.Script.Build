@@ -34,7 +34,9 @@ public partial class BuiltInAudioAsset : AudioAsset
 
 	public override void LoadResource()
 	{
-		InvokeResourceLoaded(GD.Load<AudioStream>(Globals.BuiltInAudioLocation.PathJoin(AudioMapping[_audioPreset])));
+		// GoScriptBuild's own sounds when the build has them, else the CC0 default.
+		InvokeResourceLoaded(GoScriptBuild.Audio.BuiltInSounds.For(_audioPreset)
+			?? GD.Load<AudioStream>(Globals.BuiltInAudioLocation.PathJoin(AudioMapping[_audioPreset])));
 	}
 
 	[ScriptEnum]

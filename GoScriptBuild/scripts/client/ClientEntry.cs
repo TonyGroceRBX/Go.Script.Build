@@ -95,40 +95,34 @@ public sealed partial class ClientEntry : Node3D
 		bool isSubWorld = cmdargs.ContainsKey("subworld");
 
 		cmdargs.TryGetValue("network", out string? networkMode);
+		bool hosted = OS.HasEnvironment("GSB_SERVER_ID") && OS.HasEnvironment("GSB_PLACE_ID");
+		if (hosted) networkMode = "server";
 		cmdargs.TryGetValue("entry", out string? pathEntry);
 		cmdargs.TryGetValue("token", out string? token);
-		// Saved goscriptbuild.com account (shared by Client/Creator); an explicit -token/deeplink token wins.
+		// Website sessions are never game-server credentials.
 		GoScriptBuild.Client.WebAPI.SiteAccount.Load();
 
 		// Handle goscriptbuild:// deeplink (join/edit)
 		cmdargs.TryGetValue("deeplink", out string? deeplinkUri);
-		uint? deeplinkPlaceId = null;
-		string? deeplinkToken = null;
-		string? deeplinkAddress = null;
-		int deeplinkPort = 24221;
-		if (!string.IsNullOrWhiteSpace(deeplinkUri))
+		string? joinTicket = data?.JoinTicket;
+		string? deeplinkAddress = joinTicket == null ? null : data?.ConnectAddress;
+		int deeplinkPort = data?.ConnectPort ?? 0;
+		int deeplinkPlaceId = 0;
+		var hostedJoin = data == null ? Globals.ParseHostedJoin(deeplinkUri) : null;
+		if (data == null && deeplinkUri != null && hostedJoin == null)
 		{
 			var parsed = Globals.ParseDeeplink(deeplinkUri);
-			if (parsed != null)
+			if (parsed is not { Action: "join" } join)
 			{
-				deeplinkPlaceId = parsed.Value.PlaceId;
-				deeplinkToken = parsed.Value.Token;
-				if (parsed.Value.Action == "join")
-				{
-					// Join flow: the website only advertises the world; the creator runs the server. Connect straight to it.
-					if (string.IsNullOrWhiteSpace(token)) token = deeplinkToken;
-					deeplinkAddress = parsed.Value.Address;
-					deeplinkPort = parsed.Value.Port;
-				}
-				else if (parsed.Value.Action == "edit")
-				{
-					// Edit flow: would need Creator build, ignore in Client
-					GD.Print($"Deeplink 'edit' received in Client build; opening place #{deeplinkPlaceId} in play mode");
-					token ??= deeplinkToken;
-				}
+				GD.PushError("Invalid join link. Use Play on the website to get a new ticket.");
+				Globals.Singleton.Quit(true);
+				return;
 			}
+			joinTicket = join.Ticket;
+			deeplinkAddress = join.Address;
+			deeplinkPort = join.Port;
+			deeplinkPlaceId = (int)join.PlaceId;
 		}
-		if (string.IsNullOrWhiteSpace(token) && GoScriptBuild.Client.WebAPI.SiteAccount.IsSignedIn) token = GoScriptBuild.Client.WebAPI.SiteAccount.Token;
 		cmdargs.TryGetValue("debug", out string? debugAddress);
 		cmdargs.TryGetValue("debug-id", out string? debugID);
 #if ALLOW_SELFHOST
@@ -247,10 +241,6 @@ public sealed partial class ClientEntry : Node3D
 				connectAddress = data.Value.ConnectAddress;
 			}
 #endif
-			if (data.Value.Token != null)
-			{
-				token = data.Value.Token;
-			}
 		}
 
 		if (!IsContained)
@@ -427,6 +417,7 @@ public sealed partial class ClientEntry : Node3D
 			Root.Environment.CameraOverride = freeLook;
 
 			GSB.Print($"World loaded in {sw.ElapsedMilliseconds}ms");
+			GoScriptBuild.Diagnostics.PerfReport.MaybeStart(Root);
 		}
 
 		if (IsSoloTest && !isSubWorld)
@@ -451,6 +442,16 @@ public sealed partial class ClientEntry : Node3D
 #endif
 
 		GSB.Print("World setup!");
+		if (hosted || hostedJoin != null)
+		{
+			try { await StartHosted(hosted ? null : hostedJoin); }
+			catch (Exception e)
+			{
+				GD.PushError("GoScriptBuild hosted session failed: " + e.GetType().Name);
+				GetTree().Quit(1);
+			}
+			return;
+		}
 
 		if (OS.HasFeature("lowfps"))
 		{
@@ -469,6 +470,7 @@ public sealed partial class ClientEntry : Node3D
 			if (token != null && !IsLanSession && !IsSoloTest)
 			{
 				networkService.IsProd = true;
+				networkService.StopWhenEmpty = true;
 				GSB.Print("Server Authenticating...");
 				GoScriptBuildAuthAPI.SetAuthToken(token);
 				GoScriptBuildServerAPI.SetAuthToken(token);
@@ -527,11 +529,16 @@ public sealed partial class ClientEntry : Node3D
 					{
 						if (!int.TryParse(sitePlaceIdStr, out int sitePlaceId) || sitePlaceId <= 0)
 							throw new ArgumentException("-place-id must be a positive website listing ID.");
-						string? ownerToken = System.Environment.GetEnvironmentVariable("GSB_SITE_TOKEN") ?? token;
+						if (networkService.LocalAccountMode || !string.IsNullOrEmpty(networkService.ServerAccountEndpoint))
+							throw new InvalidOperationException("Listed servers require website join tickets, not server-local accounts.");
+						string? ownerToken = System.Environment.GetEnvironmentVariable("GSB_SITE_TOKEN") ?? token ?? SiteAccount.Token;
 						if (string.IsNullOrWhiteSpace(ownerToken))
 							throw new InvalidOperationException("A published server requires its owner's sign-in or GSB_SITE_TOKEN.");
 						Root.WorldID = sitePlaceId;
 						GoScriptBuild.Utils.GoScriptBuildAPI.SetAuthToken(ownerToken);
+						// Achievements, purchase checks, friends, chat log and datastores speak for this world.
+						GameServerCredentials.UseListed(sitePlaceId, ownerToken);
+						networkService.IsProd = true;
 					}
 					GSB.Print("Starting local server on " + port);
 					networkService.CreateServer(port);
@@ -597,23 +604,11 @@ public sealed partial class ClientEntry : Node3D
 #if ALLOW_SELFHOST
 			else if (IsLanSession)
 			{
-				// Present the website token so the creator's server loads this player's real account + avatar.
-				string joinAddress = connectAddress; int joinPort = port;
-				if (string.IsNullOrWhiteSpace(token) && !GoScriptBuild.Client.WebAPI.SiteAccount.IsSignedIn)
-				{
-					// No saved account: sign in with goscriptbuild.com (or continue as a guest), then connect.
-					PromptSiteLogin(() =>
-					{
-						if (GoScriptBuild.Client.WebAPI.SiteAccount.IsSignedIn) GoScriptBuildAuthAPI.SetAuthToken(GoScriptBuild.Client.WebAPI.SiteAccount.Token);
-						networkService.CreateClient(joinAddress, joinPort);
-					});
-				}
-				else
-				{
-					if (string.IsNullOrWhiteSpace(token)) token = GoScriptBuild.Client.WebAPI.SiteAccount.Token;
-					GoScriptBuildAuthAPI.SetAuthToken(token!);
-					networkService.CreateClient(joinAddress, joinPort);
-				}
+				// A website join names its world. The ticket only works on a server for that
+				// world, so the title, icon, achievements and game.GameID can use it.
+				if (joinTicket != null && deeplinkPlaceId > 0) Root.WorldID = deeplinkPlaceId;
+				networkService.JoinTicket = joinTicket;
+				networkService.CreateClient(connectAddress, port);
 			}
 			else
 			{
@@ -622,6 +617,95 @@ public sealed partial class ClientEntry : Node3D
 			}
 #endif
 		}
+	}
+
+	private async Task StartHosted((Guid Server, int Place, string Lobby, string Ticket)? join)
+	{
+		bool server = join == null;
+		var clock = Stopwatch.StartNew();
+		var eos = GetNode<EOSNetworkManager>("/root/EOSNetworkManager");
+		var wrapper = GetNode("/root/EOSWrapper");
+		string id = join?.Server.ToString() ?? OS.GetEnvironment("GSB_SERVER_ID");
+		string place = join?.Place.ToString() ?? OS.GetEnvironment("GSB_PLACE_ID");
+		if (!Guid.TryParseExact(id,"D",out _) || !int.TryParse(place,out int world) || world <= 0) throw new ArgumentException();
+		Root.WorldID = world;
+		var net = Root.Network;
+		net.IsProd = true;
+		using System.Net.Http.HttpClient http = new(new HttpClientHandler { AllowAutoRedirect=false }) { Timeout=TimeSpan.FromSeconds(20) };
+		if (server)
+		{
+			Engine.MaxFps = 30;
+			GameServerCredentials.UseHosted(Guid.ParseExact(id,"D"),OS.GetEnvironment("GSB_SERVER_SECRET"));
+			http.BaseAddress = new Uri(OS.GetEnvironment("GSB_API_BASE_URL").TrimEnd('/')+"/api/servers/");
+			if (http.BaseAddress.Scheme != "https" && !http.BaseAddress.IsLoopback) throw new ArgumentException();
+			http.DefaultRequestHeaders.Authorization = new("Bearer",OS.GetEnvironment("GSB_SERVER_SECRET"));
+			using var response = await http.GetAsync(id+"/bundle");
+			response.EnsureSuccessStatusCode();
+			using var gzip = new System.IO.Compression.GZipStream(await response.Content.ReadAsStreamAsync(),System.IO.Compression.CompressionMode.Decompress);
+			using var packed = new System.IO.MemoryStream();
+			byte[] buffer = new byte[65536];
+			int length;
+			while ((length = await gzip.ReadAsync(buffer)) > 0)
+			{
+				if (packed.Length+length > 96*1024*1024) throw new System.IO.InvalidDataException();
+				packed.Write(buffer,0,length);
+			}
+			await DatamodelLoader.LoadWorldBytes(Root,packed.ToArray());
+		}
+		if (!await eos.InitializeEOSAsync(server) || !await eos.LoginDeviceIdAsync(server ? "GoScriptBuild" : "Player")) throw new InvalidOperationException();
+		if (server)
+		{
+			if (!await eos.CreateLobbyAsync(OS.GetEnvironment("GSB_SERVER_NAME"),place,"GoScriptBuild",net.MaxPlayers)) throw new InvalidOperationException();
+		}
+		else
+		{
+			if (join is not { } destination || !await eos.JoinLobbyAsync(destination.Lobby)) throw new ArgumentException();
+			net.JoinTicket = destination.Ticket;
+		}
+		net.HostedPeer = wrapper.Call("hosted_peer",id,place).AsGodotObject() as MultiplayerPeer ?? throw new InvalidOperationException();
+		if (!server) { net.CreateClient("EOS",0); return; }
+		net.CreateServer(0);
+		string lobbyId = wrapper.Get("current_lobby_id").AsString();
+		long last = 0, occupied = clock.ElapsedMilliseconds/1000;
+		bool registered = false;
+		var shutdown = new System.Threading.CancellationTokenSource();
+		using var signal = OperatingSystem.IsLinux() ? System.Runtime.InteropServices.PosixSignalRegistration.Create(
+			System.Runtime.InteropServices.PosixSignal.SIGTERM, context => { context.Cancel=true; shutdown.Cancel(); }) : null;
+		try
+		{
+			while (true)
+			{
+				long seconds = clock.ElapsedMilliseconds/1000;
+				int count = Root.Players.AbsolutePlayersCount;
+				if (count>0) occupied=seconds;
+				bool stop = seconds-occupied>=300 || shutdown.IsCancellationRequested;
+				if (stop)
+				{
+					await GoScriptBuild.Providers.Datastore.GSBDatastoreProvider.FlushHosted().WaitAsync(TimeSpan.FromSeconds(5));
+					await eos.LeaveLobbyAsync().WaitAsync(TimeSpan.FromSeconds(6));
+				}
+				if (!registered || seconds-last>=60 || stop)
+				{
+					int delta = (int)Math.Min(seconds-last,60);
+					var beat = new System.Text.Json.Nodes.JsonObject {
+						["serverId"]=id,["eosLobbyId"]=lobbyId,["playerCount"]=count,["heartbeatId"]=Guid.NewGuid().ToString(),
+						["activeSecondsDelta"]=delta,["stopping"]=stop && seconds-last<=60 };
+					wrapper.Call("update_hosted_player_count",count);
+					using var result = await http.PostAsync("heartbeat",new StringContent(beat.ToJsonString(),Encoding.UTF8,"application/json"));
+					result.EnsureSuccessStatusCode();
+					last+=delta;
+					registered=true;
+					continue;
+				}
+				if (stop) break;
+				await Task.Delay(1000);
+			}
+		}
+		finally
+		{
+			await eos.LeaveLobbyAsync().WaitAsync(TimeSpan.FromSeconds(6));
+		}
+		GetTree().Quit(0);
 	}
 
 	private async void PollServerStatus()
@@ -739,12 +823,6 @@ public sealed partial class ClientEntry : Node3D
 	internal void PromptServerAccount(string endpoint, bool localMode, Action<string> tokenReceived)
 	{
 		IsServerAccountSession = true;
-		// Website account first: a saved goscriptbuild.com sign-in is used automatically, no per-server registration.
-		if (GoScriptBuild.Client.WebAPI.SiteAccount.IsSignedIn)
-		{
-			tokenReceived(GoScriptBuild.Client.WebAPI.SiteAccount.Token);
-			return;
-		}
 
 		if (localMode)
 		{
@@ -1002,7 +1080,7 @@ public sealed partial class ClientEntry : Node3D
 	{
 		public string? ConnectAddress;
 		public int? ConnectPort;
-		public string? Token;
+		public string? JoinTicket;
 		public int? TestUserID;
 		public bool? TestIsServer;
 		public string? TestWorldPath;

@@ -8,7 +8,7 @@ content_margin_left = 16.0
 content_margin_top = 16.0
 content_margin_right = 16.0
 content_margin_bottom = 16.0
-bg_color = Color(0.11764706, 0.13333333, 0.16470588, 1)
+bg_color = Color(1, 1, 1, 1)
 corner_radius_top_left = 24
 corner_radius_top_right = 24
 corner_radius_bottom_right = 24
@@ -18,7 +18,7 @@ border_width_left = 1
 border_width_right = 1
 border_width_top = 1
 border_width_bottom = 1
-border_color = Color(0.16470588, 0.18823529, 0.23529412, 1)
+border_color = Color(0.81960785, 0.84313726, 0.8862745, 1)
 
 [sub_resource type="Animation" id="Animation_w0x3w"]
 length = 0.001
@@ -128,7 +128,7 @@ vertical_alignment = 1
 visible_characters_behavior = 1
 
 [node name="TextureRect" type="TextureRect" parent="Pivot/Layout" unique_id=2033239195]
-modulate = Color(0.89411765, 0.89411765, 0.89411765, 1)
+modulate = Color(1, 1, 1, 1)
 custom_minimum_size = Vector2(0, 20)
 layout_mode = 2
 texture = ExtResource("2_osey8")

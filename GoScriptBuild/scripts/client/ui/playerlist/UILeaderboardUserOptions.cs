@@ -19,7 +19,6 @@ public partial class UILeaderboardUserOptions : Control
 	[Export] private Button _viewProfileBtn = null!;
 	[Export] private Button _muteBtn = null!;
 	[Export] private Control _loaderView = null!;
-	private Button _emojiBtn = null!;
 	public bool Active { get; private set; } = false;
 	public UILeaderboardUserItem? Target;
 	private World _root = null!;
@@ -31,9 +30,6 @@ public partial class UILeaderboardUserOptions : Control
 		_viewProfileBtn.Pressed += OnViewProfile;
 		_viewProfileBtn.Visible = true;
 		_viewProfileBtn.Text = "Bio";
-		_emojiBtn = new Button { Text = "Set Emoji" };
-		_optionsLayout.AddChild(_emojiBtn);
-		_emojiBtn.Pressed += OnSetEmoji;
 		_addFriendBtn.Pressed += OnAddFriend;
 		_removeFriendBtn.Pressed += OnRemoveFriend;
 		_muteBtn.Pressed += OnMute;
@@ -124,29 +120,6 @@ public partial class UILeaderboardUserOptions : Control
 		viewDialog.AddChild(scroll);
 		AddChild(viewDialog);
 		viewDialog.PopupCentered();
-		Disappear();
-	}
-
-	private void OnSetEmoji()
-	{
-		if (Target == null) return;
-		Player plr = Target.TargetPlayer;
-		AcceptDialog dialog = new()
-		{
-			Title = "Set Emoji for " + plr.Name,
-			OkButtonText = "Done"
-		};
-		UIEmojiPicker picker = GD.Load<PackedScene>("res://scenes/client/ui/chat/emoji_picker.tscn").Instantiate<UIEmojiPicker>();
-		dialog.AddChild(picker);
-		picker.Initialize();
-		picker.ShowFullPicker(340);
-		picker.EmojiPicked += (emojiName) =>
-		{
-			FriendEmojiService.Set(plr.UserID, emojiName);
-		};
-		AddChild(dialog);
-		picker.Visible = true;
-		dialog.PopupCentered();
 		Disappear();
 	}
 

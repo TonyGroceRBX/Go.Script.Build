@@ -25,7 +25,12 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 	private double _lastNetUpdateTime = 0.0;
 
 	private static readonly BoxShape3D _collisionBox = new() { Size = new(2f, 5.8f, 1f) };
+	// The body box stops below the head (top at 2.8 * NodeSize, head top at 4 * NodeSize).
+	// A second box covers the head so raises rays, touch and bullets hit it too.
+	private static readonly BoxShape3D _headCollisionBox = new() { Size = new(1.5f, 1.5f, 1.5f) };
+	private const float HeadCollisionOffsetY = 6.24f; // from the pivot at -3: centre = 3.24 * NodeSize
 	internal Node3D? CollisionPivot;
+	internal CollisionShape3D? HeadCollisionShape;
 	internal CollisionShape3D? CollisionShape;
 	private Physical? _oldPhyParent;
 
@@ -51,13 +56,18 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 	private static readonly Color _cobaltBlue = new Color(0.12f, 0.44f, 0.92f);
 	private static readonly Color _charcoalGray = new Color(0.20f, 0.22f, 0.25f);
 
-	// Size of the GSB clothing map (docs/templates/README.md). Keep in sync with that guide.
+	// Logical size of the GSB clothing designer sheet (docs/templates/README.md).
 	private const int ClothingWidth = 585;
 	private const int ClothingHeight = 559;
+	// New high-resolution sheets are 1170 x 1118 (2x). The old 585 x 559 sheets still
+	// load and are scaled up into the same fixed atlas, so UV2 never changes.
+	private const int ClothingScale = 2;
+	private const int ClothingSheetWidth = ClothingWidth * ClothingScale;
+	private const int ClothingSheetHeight = ClothingHeight * ClothingScale;
 	// Old GSB uploads are 1024x1024 in model UV space and keep working in legacy mode.
 	private const int LegacyClothingSize = 1024;
 	private const Image.Format ClothingFormat = Image.Format.Rgba8;
-	private static readonly Rect2I _clothingRect = new(0, 0, ClothingWidth, ClothingHeight);
+	private static readonly Rect2I _clothingRect = new(0, 0, ClothingSheetWidth, ClothingSheetHeight);
 
 	private int _loadAppearanceCount = 0;
 	private float _handClampTarget = 0f;
@@ -385,12 +395,12 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 			{
 				switch (m3d.Name.ToString())
 				{
-					case "Surface_1": LeftLegMeshInstance = m3d; break;
-					case "Surface_2": RightLegMeshInstance = m3d; break;
+					case "Surface_1": RightLegMeshInstance = m3d; break;
+					case "Surface_2": LeftLegMeshInstance = m3d; break;
 					case "Surface_3": TorsoMeshInstance = m3d; break;
 					case "Surface_4": HeadMeshInstance = m3d; break;
-					case "Surface_5": LeftArmMeshInstance = m3d; break;
-					case "Surface_8": RightArmMeshInstance = m3d; break;
+					case "Surface_5": RightArmMeshInstance = m3d; break;
+					case "Surface_8": LeftArmMeshInstance = m3d; break;
 				}
 			}
 
@@ -419,7 +429,7 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 				}
 
 				_glbIdleClip = FindClip("Idle", "Idle 01", "Idling", "Standing 01", "Stand");
-				_glbDeathClip = FindClip("Death 01", "Death 02", "Death");
+				_glbDeathClip = FindClip("Death 02", "Death 01", "Death");
 				_glbWalkClip = FindClip("Walk", "Walk 01", "Walking");
 				_glbRunClip = FindClip("Sprint", "Run", "Run 01", "Running");
 				_glbJumpClip = FindClip("Jump", "Jump 01", "Falling", "Fall");
@@ -437,10 +447,6 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 				_glbToolIdleClip = FindClip("Fish Overhand Idle", "FishOverhandIdle", "Tool Idle", "ToolIdle");
 				_glbIdleTalkingClip = FindClip("Idle Talking", "IdleTalking", "Talking", "Chat");
 
-				// Cache right-arm hold rotations from Fish Overhand Idle track 0.0 so the
-				// right arm stays raised holding the tool during Walk/Sprint/Jump.
-				CacheRightArmIdleRotations();
-
 				// Force LoopMode.Linear on ALL locomotion/idle clips so none can ever freeze at the end
 				foreach (var name in new[] { _glbIdleClip, _glbWalkClip, _glbRunClip, _glbSitClip, _glbSprintLeftClip, _glbSprintRightClip, _glbJumpClip, _glbStrafeLeftClip, _glbStrafeRightClip, _glbWalkForwardLeftClip, _glbWalkForwardRightClip, _glbWalkBackwardLeftClip, _glbWalkBackwardRightClip, _glbToolIdleClip, _glbIdleTalkingClip })
 				{
@@ -455,6 +461,10 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 				// Strip mixamorigNeck/mixamorigHead tracks from every animation so head never warps;
 				// head stays rigidly attached under mixamorigSpine2 and leans naturally with torso.
 				StripNeckHeadTracks(AnimPlayer);
+
+				// Cache right-arm hold rotations from Fish Overhand Idle track 0.0 so the
+				// right arm stays raised holding the tool during Walk/Sprint/Jump.
+				CacheRightArmIdleRotations();
 
 				GD.Print($"[GSB Avatar] Scale=7.0, MappedClips: Idle={_glbIdleClip ?? "(none)"}, Sprint={_glbRunClip ?? "(none)"}, SprintLeft={_glbSprintLeftClip ?? "(none)"}, SprintRight={_glbSprintRightClip ?? "(none)"}, JumpStart={_glbJumpStartClip ?? "(none)"}, Jump={_glbJumpClip ?? "(none)"}, JumpLand={_glbJumpLandClip ?? "(none)"}, Sit={_glbSitClip ?? "(none)"}, StrafeL={_glbStrafeLeftClip ?? "(none)"}, StrafeR={_glbStrafeRightClip ?? "(none)"}");
 
@@ -731,8 +741,17 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 			GDNode.AddChild(CollisionPivot);
 			CollisionPivot.Position = new(0, -3f, 0);
 
+			HeadCollisionShape = new()
+			{
+				Shape = _headCollisionBox
+			};
+			Physical.SetRemoteLinkOffset(HeadCollisionShape, new(0, HeadCollisionOffsetY, 0));
+			Physical.SetRemoteLinkTarget(HeadCollisionShape, CollisionPivot);
+
 			phy.GDNode.AddChild(CollisionShape);
 			phy.AddCollisionShape(CollisionShape);
+			phy.GDNode.AddChild(HeadCollisionShape);
+			phy.AddCollisionShape(HeadCollisionShape);
 			phy.UpdateCollision();
 		}
 		base.EnterTree();
@@ -743,6 +762,11 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 		if (_oldPhyParent != null)
 		{
 			_oldPhyParent.RemoveCollisionShape(CollisionShape!);
+			if (HeadCollisionShape != null)
+			{
+				_oldPhyParent.RemoveCollisionShape(HeadCollisionShape);
+				if (Node.IsInstanceValid(HeadCollisionShape)) HeadCollisionShape.QueueFree();
+			}
 			if (Node.IsInstanceValid(CollisionPivot))
 			{
 				CollisionPivot.QueueFree();
@@ -750,6 +774,7 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 
 			CollisionPivot = null;
 			CollisionShape = null;
+			HeadCollisionShape = null;
 		}
 		base.ExitTree();
 	}
@@ -899,7 +924,7 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 			Vector3 localVel = GDNode3D != null ? GDNode3D.GlobalTransform.Basis.Inverse() * horizVel : Vector3.Zero;
 
 			// Compute turn rate for lean
-			float currentYaw = GDNode3D.RotationDegrees.Y;
+			float currentYaw = GDNode3D?.RotationDegrees.Y ?? _lastYaw;
 			float yawDelta = currentYaw - _lastYaw;
 			while (yawDelta > 180f) yawDelta -= 360f;
 			while (yawDelta < -180f) yawDelta += 360f;
@@ -1035,6 +1060,10 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 				_debugLogTimer = 0f;
 			}
 
+			// Footsteps and landings for every character (proprietary).
+			GoScriptBuild.Audio.CharacterFootsteps.Animate(this, isGrounded, speed, _glbCurrentClip, _glbWalkClip,
+				_glbRunClip, _glbSprintLeftClip, _glbSprintRightClip, Animator?.IsDirectAnimationPlaying == true);
+
 			// Sync animation playback speed (SpeedScale) to real player ground speed via config.
 			// Walk/Sprint scale proportionally to horizSpeed so footstep stride matches actual movement (no foot sliding).
 			if (_glbAnimPlayer != null && _glbAnimPlayer.IsInsideTree() && !string.IsNullOrEmpty(_glbCurrentClip) && Animator?.IsDirectAnimationPlaying != true)
@@ -1134,16 +1163,12 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 		_chatCooldown = 2.5f;
 	}
 
-	// Clothing template layout (1024x1024, see docs/templates). Each body part has 6 per-direction
-	// panels (FRONT, BACK, LEFT, RIGHT, TOP, BOTTOM) so artists can paint each side independently.
-	// The limb.gdshader selects the sub-panel based on the fragment's face-normal direction.
-	// Pixel rects measured from new-branding/templates/shirt_template.png / pants_template.png.
-	private static Rect2 Panel(float x, float y, float w, float h) =>
-		new(x / ClothingWidth, y / ClothingHeight, w / ClothingWidth, h / ClothingHeight);
+	// Pixel coordinates on the 585x559 designer sheet, not the private GPU atlas.
+	private static Rect2I Panel(int x, int y, int w, int h) => new(x, y, w, h);
 
 	// Shirt panels on the 585x559 GSB shirt map (x, y, w, h in pixels).
 	// The map is drawn by tools/make_clothing_templates.py from these same numbers.
-	private static readonly Dictionary<string, Rect2> _shirtPanels = new()
+	private static readonly Dictionary<string, Rect2I> _shirtPanels = new()
 	{
 		// Torso
 		["Torso.Top"]   = Panel(231, 8, 128, 64),
@@ -1167,15 +1192,9 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 		["LeftArm.Right"] = Panel(506, 355, 64, 128),
 		["LeftArm.Bottom"]= Panel(308, 485, 64, 64),
 	};
-	// Pants use the same sheet. The torso block becomes the hips, the arm blocks become legs.
-	private static readonly Dictionary<string, Rect2> _pantsPanels = new()
+	// The pants sheet only paints the two legs.
+	private static readonly Dictionary<string, Rect2I> _pantsPanels = new()
 	{
-		["Torso.Top"]   = Panel(231, 8, 128, 64),
-		["Torso.Right"] = Panel(165, 74, 64, 128),
-		["Torso.Front"] = Panel(231, 74, 128, 128),
-		["Torso.Left"]  = Panel(361, 74, 64, 128),
-		["Torso.Back"]  = Panel(427, 74, 128, 128),
-		["Torso.Bottom"]= Panel(231, 204, 128, 64),
 		["RightLeg.Top"]   = Panel(217, 289, 64, 64),
 		["RightLeg.Left"]  = Panel(19, 355, 64, 128),
 		["RightLeg.Back"]  = Panel(85, 355, 64, 128),
@@ -1194,8 +1213,14 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 	private static readonly StringName _useUVClothingParam = "use_uv_clothing";
 	private static readonly StringName _facePlanarParam = "face_planar";
 
-	// Half-texel inset so filtering never bleeds into a neighbouring panel.
-	private const float PanelInset = 0.0009f;
+	// Six faces per row. The 32px guard survives through the extra mip of the 2x atlas in limb.gdshader.
+	private const int Cell = 320, Guard = 32, AtlasWidth = Cell * 6, AtlasHeight = Cell * 3;
+	private static Vector2I PanelOrigin(string key)
+	{
+		int row = key.StartsWith("Torso", StringComparison.Ordinal) ? 0 : key.StartsWith("Right", StringComparison.Ordinal) ? 1 : 2;
+		int column = key.Split('.')[1] switch { "Front" => 0, "Back" => 1, "Left" => 2, "Right" => 3, "Top" => 4, "Bottom" => 5, _ => throw new ArgumentException(nameof(key)) };
+		return new(column * Cell + Guard, row * Cell + Guard);
+	}
 
 
 	private static readonly StringName _faceMinParam = "face_min";
@@ -1216,43 +1241,32 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 		_headMat.SetShaderParameter(_faceMaxParam, box.End);
 	}
 
-	// Widens every painted clothing panel into the empty gap around it. Without this,
-	// mip filtering mixes the transparent gap into the panel edge and a light seam
-	// shows between two faces. 10 px of bleed covers the mip levels used in play.
-	private static void BleedPanels(Image image, IEnumerable<Rect2> panels, int bleed = 10)
+	// Never infer a gutter from alpha: transparent artwork belongs to its own face.
+	public static class ClothingAtlas
 	{
-		int w = image.GetWidth(), h = image.GetHeight();
-		foreach (Rect2 norm in panels)
+	// `rgba` is the 1170 x 1118 sheet (2x the logical 585 x 559 layout).
+	public static byte[] Pack(byte[] rgba, IReadOnlyDictionary<string, Rect2I> panels)
+	{
+		var source = System.Runtime.InteropServices.MemoryMarshal.Cast<byte, uint>(rgba.AsSpan());
+		byte[] data = new byte[AtlasWidth * AtlasHeight * 4];
+		var pixels = System.Runtime.InteropServices.MemoryMarshal.Cast<byte, uint>(data.AsSpan());
+		foreach (var (key, rect) in panels)
 		{
-			int x0 = Mathf.Clamp(Mathf.RoundToInt(norm.Position.X * w), 0, w - 1);
-			int y0 = Mathf.Clamp(Mathf.RoundToInt(norm.Position.Y * h), 0, h - 1);
-			int x1 = Mathf.Clamp(Mathf.RoundToInt(norm.End.X * w), x0 + 1, w);
-			int y1 = Mathf.Clamp(Mathf.RoundToInt(norm.End.Y * h), y0 + 1, h);
-			for (int d = 1; d <= bleed; d++)
+			var origin = PanelOrigin(key);
+			int sx0 = rect.Position.X * ClothingScale, sy0 = rect.Position.Y * ClothingScale;
+			int w = rect.Size.X * ClothingScale, h = rect.Size.Y * ClothingScale;
+			for (int y = -Guard; y < h + Guard; y++)
 			{
-				int ty = y0 - d, by = y1 - 1 + d, lx = x0 - d, rx = x1 - 1 + d;
-				for (int x = x0 - d; x < x1 + d; x++)
-				{
-					if (x < 0 || x >= w) continue;
-					Blit(image, Mathf.Clamp(x, x0, x1 - 1), y0, x, ty);
-					Blit(image, Mathf.Clamp(x, x0, x1 - 1), y1 - 1, x, by);
-				}
-				for (int y = y0 - d; y < y1 + d; y++)
-				{
-					if (y < 0 || y >= h) continue;
-					Blit(image, x0, Mathf.Clamp(y, y0, y1 - 1), lx, y);
-					Blit(image, x1 - 1, Mathf.Clamp(y, y0, y1 - 1), rx, y);
-				}
+				int sy = sy0 + Math.Clamp(y, 0, h - 1);
+				var src = source.Slice(sy * ClothingSheetWidth + sx0, w);
+				var dst = pixels.Slice((origin.Y + y) * AtlasWidth + origin.X - Guard, src.Length + Guard * 2);
+				dst[..Guard].Fill(src[0]);
+				src.CopyTo(dst[Guard..]);
+				dst[^Guard..].Fill(src[^1]);
 			}
 		}
+		return data;
 	}
-
-	// Copies one pixel into an empty spot only, so a panel never paints over another.
-	private static void Blit(Image image, int fromX, int fromY, int toX, int toY)
-	{
-		if (toX < 0 || toY < 0 || toX >= image.GetWidth() || toY >= image.GetHeight()) return;
-		if (image.GetPixel(toX, toY).A > 0f) return;
-		image.SetPixel(toX, toY, image.GetPixel(fromX, fromY));
 	}
 
 	// ---- Clothing panel UV bake -------------------------------------------------
@@ -1400,8 +1414,11 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 			string dir = "Front";
 			for (int k = 0; k + 2 < order.Length; k += 3)
 			{
-				// One panel for the whole triangle, from its summed normal.
-				dir = PanelDir(norms[order[k]] + norms[order[k + 1]] + norms[order[k + 2]]);
+				// Match CharacterPreview's geometric normal, accounting for Godot winding.
+				var a = verts[order[k]];
+				var normal = (verts[order[k + 1]] - a).Cross(verts[order[k + 2]] - a);
+				var outward = norms[order[k]] + norms[order[k + 1]] + norms[order[k + 2]];
+				dir = PanelDir(normal.Dot(outward) < 0 ? -normal : normal);
 				for (int c = 0; c < 3; c++)
 					uv2[k + c] = ClothPanelUv(partPrefix, verts[order[k + c]], dir, min, max);
 			}
@@ -1436,8 +1453,7 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 	private static Vector2 ClothPanelUv(string part, Vector3 pos, string dir, Vector3 min, Vector3 max)
 	{
 		string key = part + "." + dir;
-		if (!_shirtPanels.TryGetValue(key, out Rect2 panel) && !_pantsPanels.TryGetValue(key, out panel))
-			panel = new Rect2(0, 0, 1, 1);
+		if (!_shirtPanels.TryGetValue(key, out Rect2I panel)) panel = _pantsPanels[key];
 
 		Vector3 span = new(
 			Mathf.Max(max.X - min.X, 0.0001f),
@@ -1459,10 +1475,10 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 			default: face = new(t.X, 1f - t.Y); break;
 		}
 
-		Vector2 uv = panel.Position + face * panel.Size;
-		return new(
-			Mathf.Clamp(uv.X, panel.Position.X + PanelInset, panel.End.X - PanelInset),
-			Mathf.Clamp(uv.Y, panel.Position.Y + PanelInset, panel.End.Y - PanelInset));
+		var origin = PanelOrigin(key);
+		float pw = panel.Size.X * ClothingScale, ph = panel.Size.Y * ClothingScale;
+		return new((origin.X + Math.Clamp(face.X * pw, 0.5f, pw - 0.5f)) / AtlasWidth,
+			(origin.Y + Math.Clamp(face.Y * ph, 0.5f, ph - 0.5f)) / AtlasHeight);
 	}
 
 	// Copies every vertex attribute into one copy per triangle corner, in `order`.
@@ -1587,7 +1603,7 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 			string name = mi.Name;
 			if (name is "Surface_6" or "Surface_7" or "Surface_9" or "Surface_10")
 			{
-				var skin = name is "Surface_6" or "Surface_7" ? _clawSkinMat : _rightClawSkinMat;
+				var skin = name is "Surface_9" or "Surface_10" ? _clawSkinMat : _rightClawSkinMat;
 				mi.MaterialOverride = skin;
 				for (int s = 0; s < mi.GetSurfaceOverrideMaterialCount(); s++)
 					mi.SetSurfaceOverrideMaterial(s, skin);
@@ -1644,9 +1660,9 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 		}
 		else
 		{
-			_torsoMat.SetShaderParameter(_albedoTexParam, (Texture2D?)null);
-			_leftArmMat.SetShaderParameter(_albedoTexParam, (Texture2D?)null);
-			_rightArmMat.SetShaderParameter(_albedoTexParam, (Texture2D?)null);
+			_torsoMat.SetShaderParameter(_albedoTexParam, default);
+			_leftArmMat.SetShaderParameter(_albedoTexParam, default);
+			_rightArmMat.SetShaderParameter(_albedoTexParam, default);
 		}
 
 		// Apply Pants composite to leg materials
@@ -1657,8 +1673,8 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 		}
 		else
 		{
-			_leftLegMat.SetShaderParameter(_albedoTexParam, (Texture2D?)null);
-			_rightLegMat.SetShaderParameter(_albedoTexParam, (Texture2D?)null);
+			_leftLegMat.SetShaderParameter(_albedoTexParam, default);
+			_rightLegMat.SetShaderParameter(_albedoTexParam, default);
 		}
 
 		// Refresh the panel rects and part bounds now that the meshes are bound.
@@ -1700,7 +1716,7 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 
 		static bool IsAtlas(Image image) => image.GetWidth() == 1024 && image.GetHeight() == 1024;
 		bool legacy = IsAtlas(images[0]);
-		int width = legacy ? 1024 : ClothingWidth, height = legacy ? 1024 : ClothingHeight;
+		int width = legacy ? 1024 : ClothingSheetWidth, height = legacy ? 1024 : ClothingSheetHeight;
 		Image result = Image.CreateEmpty(width, height, false, ClothingFormat);
 		Rect2I rect = new(0, 0, width, height);
 		// the loop draws from back to front, like a painter
@@ -1715,9 +1731,13 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 				image.Resize(width, height, Image.Interpolation.Lanczos);
 			result.BlendRect(image, rect, Vector2I.Zero);
 		}
-		// Fill the gap around every panel, then build mipmaps. The bleed keeps the
-		// mip chain from mixing the transparent gap into the panel edge.
-		if (!legacy) BleedPanels(result, pants ? _pantsPanels.Values : _shirtPanels.Values);
+		if (!legacy)
+		{
+			using var sheet = result;
+			byte[] pixels = ClothingAtlas.Pack(sheet.GetData(), pants ? _pantsPanels : _shirtPanels);
+			result = Image.CreateFromData(AtlasWidth, AtlasHeight, false, ClothingFormat, pixels);
+			result.FixAlphaEdges();
+		}
 		result.GenerateMipmaps();
 		return ImageTexture.CreateFromImage(result);
 	}
@@ -1793,7 +1813,7 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 
 	private static void ApplyBodyPart(Node source, MeshInstance3D target, string sourceName)
 	{
-		MeshInstance3D m3d = null;
+		MeshInstance3D? m3d = null;
 
 		// Try new path (mesh nested under BoneAttachment3D, e.g. Poly/Skeleton3D/O_Head/Head)
 		var boneAttachMap = new Dictionary<string, string>

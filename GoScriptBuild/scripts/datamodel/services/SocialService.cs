@@ -99,7 +99,7 @@ public sealed partial class SocialService : Instance
 		};
 
 		HttpRequestMessage msg = new(HttpMethod.Post, url);
-		_client.DefaultRequestHeaders["Authorization"] = GoScriptBuildServerAPI.AuthToken;
+		GoScriptBuild.Client.WebAPI.GameServerCredentials.Apply(_client);
 		msg.Content = new StringContent(data, new MediaTypeHeaderValue("application/json"));
 		await _client.SendAsync(msg);
 	}

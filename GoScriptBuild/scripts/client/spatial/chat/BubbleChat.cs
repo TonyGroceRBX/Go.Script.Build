@@ -14,7 +14,7 @@ public partial class BubbleChat : Node3D
 {
 	public string BubbleItemPath = "res://scenes/client/spatial/chat/bubble_item.tscn";
 	private const int BubbleCountLimit = 5;
-	public const float BubbleHeightPlus = 4f;
+	public const float BubbleHeightPlus = 4.6f;
 	private readonly List<BubbleItem> _activeBubbles = [];
 
 	[Export] private Control _itemContainer = null!;

@@ -6,8 +6,8 @@ uniform sampler2D albedo_texture : source_color, filter_linear_mipmap, hint_defa
 
 // Sampling mode:
 //  - false: the clothing UV is read from UV2. GoScriptBuildModel bakes the panel UV
-//    from the REST pose into UV2, one panel per triangle, so the 585x559 GSB map lines
-//    up, never slides while the avatar animates, and never samples the empty space
+//    from the REST pose into UV2, one panel per triangle, so the GSB map
+//    (585x559 logical, 1170x1118 high-res) lines up, never slides while the avatar animates, and never samples the empty space
 //    between two panels (that empty space let the skin show at the seams).
 //  - true: sample the GLB UV directly (hats, and the head face texture).
 uniform bool use_uv_clothing = false;
@@ -55,7 +55,10 @@ void fragment() {
 		// moved over the body during animations; UV2 is a vertex attribute and cannot
 		// move. Every triangle keeps its own panel, so a triangle never samples the
 		// empty space between two panels.
-		sample = texture(albedo_texture, UV2);
+		// Each face has 32 replicated edge texels in the 2x atlas. Coarser levels cross into other faces.
+		vec2 px = UV2 * vec2(textureSize(albedo_texture, 0));
+		float footprint = max(length(dFdx(px)), length(dFdy(px)));
+		sample = textureLod(albedo_texture, UV2, log2(clamp(footprint, 1.0, 32.0)));
 	}
 	ALBEDO = mix(albedo.rgb, sample.rgb, sample.a);
 	ALPHA = albedo.a;

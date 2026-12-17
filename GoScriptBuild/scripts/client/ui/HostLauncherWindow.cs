@@ -157,7 +157,7 @@ public partial class HostLauncherWindow : Window
 			return;
 		}
 
-		string zipPath = await PackWorld(projectFolder);
+		string? zipPath = await PackWorld(projectFolder);
 		if (zipPath == null) return;
 
 		HostServerConfig config = CurrentConfig();
@@ -178,7 +178,7 @@ public partial class HostLauncherWindow : Window
 			_status.Text = "That folder has no project.gsbproj.";
 			return;
 		}
-		string zipPath = await PackWorld(projectFolder);
+		string? zipPath = await PackWorld(projectFolder);
 		if (zipPath == null) return;
 		HostServerSave.Save(CurrentConfig(), zipPath);
 		_restart.Disabled = false;

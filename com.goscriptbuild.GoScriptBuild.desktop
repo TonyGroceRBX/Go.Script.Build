@@ -4,3 +4,4 @@ Exec=GoScriptBuildClient
 Icon=com.goscriptbuild.GoScriptBuild
 Type=Application
 Categories=Game;
+MimeType=x-scheme-handler/goscriptbuild;

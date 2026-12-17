@@ -472,6 +472,9 @@ public sealed partial class Gizmos : Node
 		if (!Root.CreatorContext.IsViewportFocused) { return; }
 		ToolModeEnum toolMode = CreatorService.Interface.ToolMode;
 
+		// The Terrain tool sculpts and paints the ground instead of selecting.
+		if (GoScriptBuild.Terrain.TerrainBrush.Route(toolMode == ToolModeEnum.Terrain, Root, _camera, @event, GetViewport())) return;
+
 		Vector2 mousePos = _camera.GetViewport().GetMousePosition();
 
 		Vector3 rayOrigin = _camera.ProjectRayOrigin(mousePos);
@@ -757,15 +760,18 @@ public sealed partial class Gizmos : Node
 			Part.PartMaterialEnum newC = CreatorService.Interface.TargetPartMaterial;
 			Dictionary<Part, Part.PartMaterialEnum> oldMaterials = [];
 			foreach (Part p in parts) oldMaterials[p] = p.Material;
+			GoScriptBuild.Materials.MaterialBrush textures = new(parts);
 
 			history.NewAction("Brush Part");
 			history.AddDoCallback(new((_) =>
 			{
 				foreach (Part p in parts) p.Material = newC;
+				textures.Apply();
 			}));
 			history.AddUndoCallback(new((_) =>
 			{
 				foreach (Part p in parts) p.Material = oldMaterials[p];
+				textures.Undo();
 			}));
 			history.CommitAction();
 		}

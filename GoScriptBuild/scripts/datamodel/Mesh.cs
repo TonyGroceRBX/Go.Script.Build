@@ -46,6 +46,20 @@ public sealed partial class Mesh : Entity
 	private static readonly ConditionalWeakTable<Godot.Mesh, Shape3D> _concaveShapesCache = [];
 	private static readonly ConditionalWeakTable<StandardMaterial3D, (StringName Name, Variant Value)[]> _materialPropsCache = [];
 
+	// Starter hats are authored in head model units (Y = 0 at the crown). The same
+	// per-hat correction the website uses (gsb-web/src/hatMesh.ts mounts) moves them
+	// onto the crown, visor, forehead or brim without a database ID lookup. Key used:
+	// triangleCount:extentXmm:extentYmm:extentZmm.
+	private static readonly Dictionary<string, Vector3> _hatMountOffsets = new()
+	{
+		["4096:530:63:530"] = new(0, -0.22f, 0), // Halo: halve the gap above the crown.
+		["248:610:230:580"] = new(0, -0.29f, 0.044f), // Visor: lenses at eye level, forward of face.
+		["192:840:261:840"] = new(0, 0.051f, 0), // Fedora brim.
+		["812:1037:465:564"] = new(0, -0.11f, 0), // Helmet rim, not the nose guard.
+		["440:600:282:655"] = new(0, -0.287f, 0.01f), // Bandana across forehead.
+		["656:612:280:714"] = new(0, 0, 0.079f), // Cap dome, excluding projecting brim.
+	};
+
 	[Editable, ScriptProperty, SyncVar]
 	public MeshAsset? Asset
 	{
@@ -644,6 +658,35 @@ public sealed partial class Mesh : Entity
 		}
 	}
 
+	private Vector3 ResolveLoadedHatMountOffset()
+	{
+		if (_meshNode == null) return Vector3.Zero;
+		int triangles = 0;
+		Aabb? bounds = null;
+		foreach (MeshInstance3D item in _meshInstances)
+		{
+			Godot.Mesh? mesh = item.Mesh;
+			if (mesh == null) continue;
+			Aabb aabb = mesh.GetAabb();
+			bounds = bounds == null ? aabb : bounds.Value.Merge(aabb);
+			if (mesh is ArrayMesh arrayMesh)
+			{
+				for (int surface = 0; surface < arrayMesh.GetSurfaceCount(); surface++)
+				{
+					int count = arrayMesh.SurfaceGetArrayIndexLen(surface);
+					triangles += (count > 0 ? count : arrayMesh.SurfaceGetArrayLen(surface)) / 3;
+				}
+			}
+		}
+		return bounds == null ? Vector3.Zero : ResolveHatMountOffset(triangles, bounds.Value.Size);
+	}
+
+	public static Vector3 ResolveHatMountOffset(int triangles, Vector3 size)
+	{
+		string key = $"{triangles}:{Mathf.RoundToInt(size.X * 1000f)}:{Mathf.RoundToInt(size.Y * 1000f)}:{Mathf.RoundToInt(size.Z * 1000f)}";
+		return _hatMountOffsets.TryGetValue(key, out Vector3 offset) ? offset : Vector3.Zero;
+	}
+
 	private void UpdateMeshOffset()
 	{
 		if (_meshNode == null)
@@ -652,7 +695,7 @@ public sealed partial class Mesh : Entity
 		}
 		if (IncludeOffset)
 		{
-			_meshNode.Position = Vector3.Zero;
+			_meshNode.Position = ResolveLoadedHatMountOffset();
 		}
 		else
 		{

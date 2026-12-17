@@ -16,6 +16,14 @@ namespace GoScriptBuild.Shared;
 
 public partial class AppEntry : Node
 {
+	public static bool NeedsDestination(IReadOnlyDictionary<string, string> args)
+	{
+		foreach (string key in args.Keys)
+			if (key is "deeplink" or "lan-join" or "lan-host" or "lan-dedicated" or "network" or "address" or "port"
+				or "solo" or "ltchild" or "subworld" or "entry" or "world" or "place-id") return false;
+		return true;
+	}
+
 	public async override void _Ready()
 	{
 		Dictionary<string, string> cmdargs = ReadCmdArgs();
@@ -28,6 +36,9 @@ public partial class AppEntry : Node
 		{
 			await Singleton.WaitAsync(float.Parse(waitTime));
 		}
+
+		// Shortcuts and goscriptbuild:// links pass --launcher: it picks which installed version runs.
+		if (GoScriptBuild.Launcher.LauncherMode.TryStart(cmdargs)) { QueueFree(); return; }
 
 		if (isApiRefGen && IsInGDEditor)
 		{
@@ -59,9 +70,10 @@ public partial class AppEntry : Node
 #endif
 
 		AppEntryEnum entry = AppEntryEnum.Client;
-		if (OS.HasFeature("client"))
+		// Starting the desktop app without a destination must not connect to localhost.
+		if (OS.HasFeature("client") && !OS.HasFeature("server") && NeedsDestination(cmdargs))
 		{
-			entry = AppEntryEnum.Client;
+			entry = AppEntryEnum.Launcher;
 		}
 		if (OS.HasFeature("creator") || isCreator)
 		{
@@ -98,7 +110,9 @@ public partial class AppEntry : Node
 
 		// LAUNCHER-ADD: children spawned by the launchers (lan-join / lan-dedicated)
 		// must always run the normal Client entry, even in a creator-based host build.
-		if (cmdargs.ContainsKey("lan-join") || cmdargs.ContainsKey("lan-dedicated"))
+		if (cmdargs.ContainsKey("lan-join") || cmdargs.ContainsKey("lan-dedicated") ||
+			(OS.HasEnvironment("GSB_SERVER_ID") && OS.HasEnvironment("GSB_PLACE_ID")) ||
+			(cmdargs.TryGetValue("deeplink",out var link) && link.StartsWith("goscriptbuild://join?", System.StringComparison.OrdinalIgnoreCase)))
 		{
 			entry = AppEntryEnum.Client;
 		}

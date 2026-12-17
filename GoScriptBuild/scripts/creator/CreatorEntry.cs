@@ -13,6 +13,7 @@ using GoScriptBuild.Datamodel.Creator;
 using GoScriptBuild.Shared;
 using GoScriptBuild.Shared.AssetLoaders;
 using GoScriptBuild.Shared.Settings;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Threading.Tasks;
@@ -39,7 +40,6 @@ public partial class CreatorEntry : Node
 			if (parsed != null)
 			{
 				deeplinkPlaceId = parsed.Value.PlaceId;
-				launchToken ??= parsed.Value.Token;
 				if (parsed.Value.Action == "edit")
 				{
 					// Worlds are not hosted by the website (creators keep their own project files), so there is
@@ -55,6 +55,29 @@ public partial class CreatorEntry : Node
 
 		CreatorService creatorService = new();
 		AddChild(creatorService);
+
+		// Handle -script command line argument for headless script execution
+		cmdargs.TryGetValue("script", out string? scriptPath);
+		if (scriptPath != null)
+		{
+			// Subscribe to session ready event
+			Action<CreatorSession> handler = null!;
+			handler = (session) =>
+			{
+				CreatorService.SessionReady -= handler;
+				session.RunScript(scriptPath);
+				GD.Print($"Executed script: {scriptPath}");
+			};
+			CreatorService.SessionReady += handler;
+			
+			// Timeout fallback
+			_ = Task.Run(async () =>
+			{
+				await Task.Delay(30000);
+				CreatorService.SessionReady -= handler;
+				GD.PrintErr("Script execution timed out waiting for session");
+			});
+		}
 
 		CreatorSettingsService creatorSettingsService = new()
 		{
@@ -123,7 +146,7 @@ public partial class CreatorEntry : Node
 		tabs.SetTabTitle(index, "Animations");
 		tabs.SetTabIcon(index, Globals.LoadUIIcon("play"));
 		tabs.SetTabTooltip(index, "Browse and preview rig clips. This tab sits above the console in the bottom dock.");
-		var split = gui.GetNodeOrNull<VSplitContainer>("Splitter/Center");
+		var split = gui?.GetNodeOrNull<VSplitContainer>("Splitter/Center");
 		tabs.TabChanged += which => AnimateBottomDock(split, which == index);
 		AnimatePanelIn(dock);
 	}

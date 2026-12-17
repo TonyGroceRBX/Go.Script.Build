@@ -133,10 +133,15 @@ public sealed partial class NetworkService : Instance
 	public bool IsClientScriptReplicateDone = false;
 	// Is production
 	public bool IsProd = false;
+	// Only a server the platform started for one join stops once it is empty. A listed
+	// server is started by its owner and waits for players, so this stays false for it.
+	public bool StopWhenEmpty = false;
+	internal MultiplayerPeer? HostedPeer;
 	public NetworkModeEnum NetworkMode { get; set; } = NetworkModeEnum.Client;
 
 	/// <summary>Place/world ID this server is hosting (set when server starts via SendServerListen). Null for LAN-only servers.</summary>
 	public int? PlaceId { get; private set; }
+	internal string? JoinTicket;
 	private long _siteStartedAt;
 	private int _sitePlayersPeak;
 
@@ -423,6 +428,7 @@ public sealed partial class NetworkService : Instance
 
 	public void CreateServer(int port = 24221)
 	{
+		var world = Root ?? throw new InvalidOperationException("Attach a world before starting the server.");
 		CurrentPort = port;
 		Engine.MaxPhysicsStepsPerFrame = MaxServerPhysicsSteps;
 		SetupNetwork();
@@ -444,16 +450,17 @@ public sealed partial class NetworkService : Instance
 		NetInstance.PeerConnected += OnPeerConnected;
 		NetInstance.PeerDisconnected += OnPeerDisconnected;
 
-		NetInstance.CreateServer(port);
+		if (HostedPeer != null) NetInstance.AttachHosted(HostedPeer,true);
+		else NetInstance.CreateServer(port);
 		if (LocalAccountMode)
 		{
 			_localFriends ??= new LocalFriendService(ServerDataDir);
 		}
-		if (Root.Entry?.IsLanSession == true)
+		if (world.Entry?.IsLanSession == true)
 		{
 			string serverName = ServerName;
 #if CREATOR
-			if (string.IsNullOrWhiteSpace(serverName)) serverName = Root.WorldFilePath?.GetFile().GetBaseName() ?? "LAN Server";
+			if (string.IsNullOrWhiteSpace(serverName)) serverName = world.WorldFilePath?.GetFile().GetBaseName() ?? "LAN Server";
 #endif
 			if (string.IsNullOrWhiteSpace(serverName)) serverName = "LAN Server";
 			try
@@ -482,15 +489,15 @@ public sealed partial class NetworkService : Instance
 			DisplayServer.WindowSetTitle("GoScriptBuild - Server");
 		}
 
-		if (IsProd)
+		if (IsProd && HostedPeer == null)
 		{
 			_heartbeatTimer = new() { OneShot = true };
 			Globals.Singleton.AddChild(_heartbeatTimer);
 			_heartbeatTimer.Timeout += ServerSendHeartbeat;
 			ServerSendHeartbeat();
 		}
-		Root.Players.PlayerAdded.Connect(OnPlayerAdded);
-		Root.Players.PlayerRemoved.Connect(OnPlayerRemoved);
+		world.Players.PlayerAdded.Connect(OnPlayerAdded);
+		world.Players.PlayerRemoved.Connect(OnPlayerRemoved);
 
 		OnServerStarted();
 		OnSessionStarted();
@@ -508,11 +515,19 @@ public sealed partial class NetworkService : Instance
 		NetInstance.ClientError += ConnectionFailed;
 		NetInstance.ClientDisconnected += ServerDisconnected;
 
-		await NetInstance.CreateClient(address, port);
+		if (HostedPeer != null) NetInstance.AttachHosted(HostedPeer,false);
+		else await NetInstance.CreateClient(address, port);
 
 		SetupPeer();
 		OnSessionStarted();
 	}
+
+		/// <summary>
+		/// A listed server (started by its owner with -place-id) must keep waiting for players:
+		/// before this rule it quit about a minute after start when nobody had joined yet.
+		/// </summary>
+		public static bool ShouldStopWhenEmpty(bool stopWhenEmpty, ulong heartbeats, int players) =>
+			stopWhenEmpty && heartbeats > HeartbeatBeforeCheckPlayers && players <= 0;
 
 		private async void ServerSendHeartbeat()
 		{
@@ -571,7 +586,7 @@ public sealed partial class NetworkService : Instance
 			}
 
 			// Check for players in the server
-			if (_heartbeatCount > HeartbeatBeforeCheckPlayers && Root.Players.AbsolutePlayersCount <= 0)
+			if (ShouldStopWhenEmpty(StopWhenEmpty, _heartbeatCount, Root.Players.AbsolutePlayersCount))
 			{
 				GSB.Print("No players, shutting down");
 				ShutdownServer();
@@ -622,7 +637,6 @@ public sealed partial class NetworkService : Instance
 
 		bool requireAccount = !string.IsNullOrWhiteSpace(ServerAccountEndpoint) || LocalAccountMode;
 		RpcId(peerID, nameof(NetRequestAuth), peerID, requireAccount, ServerAccountEndpoint, LocalAccountMode);
-		// Without a legacy account system the client simply sends its goscriptbuild.com token (or joins as a guest).
 
 		await Globals.Singleton.WaitAsync(requireAccount ? 180 : AuthWaitTimeoutSec);
 		if (IsShuttingDown || IsDeleted) return;
@@ -724,13 +738,20 @@ public sealed partial class NetworkService : Instance
 			pk = IntegrityCheckLayer.Generate(platformName);
 		}
 
+		if (requireServerAccount && JoinTicket != null)
+		{
+			DisconnectSelf(AuthFailureMessage, DisconnectionCodeEnum.AuthFailure);
+			return;
+		}
 		if (requireServerAccount)
 		{
 			Entry.PromptServerAccount(serverAccountEndpoint, localAccount, token =>
 				RpcId(1, nameof(NetAuthResponse), Entry.TestUserID, string.Empty, (int)NetworkMode, (int)platform, platformName, pk, token));
 			return;
 		}
-		RpcId(1, nameof(NetAuthResponse), Entry.TestUserID, GoScriptBuildAuthAPI.Token, (int)NetworkMode, (int)platform, platformName, pk, string.Empty);
+		string ticket = Globals.IsJoinTicket(JoinTicket) ? JoinTicket! : string.Empty;
+		JoinTicket = null;
+		RpcId(1, nameof(NetAuthResponse), Entry.TestUserID, ticket, (int)NetworkMode, (int)platform, platformName, pk, string.Empty);
 	}
 
 	[NetRpc(AuthorityMode.Any, TransferMode = TransferMode.Reliable)]
@@ -905,7 +926,12 @@ public sealed partial class NetworkService : Instance
 		try
 		{
 			validateRes = new() { CanChat = true, UserID = testUserID, IsCreator = false, IsAgeRestricted = false };
-			if (LocalAccountMode)
+			if (HostedPeer != null)
+			{
+				validateRes = await GoScriptBuildServerAPI.ValidatePlayer(userToken, PlaceId);
+				userData = await GoScriptBuildAPI.GetUserFromID(validateRes.UserID);
+			}
+			else if (LocalAccountMode)
 			{
 				_localAccounts ??= new LocalAccountService(ServerDataDir);
 				if (!_localAccounts.VerifyToken(serverAccountToken, out int localUserID, out string localUsername))
@@ -920,14 +946,11 @@ public sealed partial class NetworkService : Instance
 				validateRes.UserID = identity.Value.UserID;
 				userData = new() { Username = identity.Value.Username, Id = identity.Value.UserID, IsStaff = false };
 			}
-			else if (Root.Entry?.IsLanSession == true && await TryValidateSiteToken(userToken) is APIValidateResponse siteIdentity)
+			else if (IsProd && PlaceId is > 0)
 			{
-				// Creator-run server + a player carrying a valid GoScriptBuild.com token: use their real account so their
-				// avatar (shirt, pants, hat, face) and name load exactly as they do on the website.
-				validateRes = siteIdentity;
-				userData = await GoScriptBuildAPI.GetUserFromID(siteIdentity.UserID);
-				// The server owner (first peer) keeps admin powers even when signed in.
-				if (peerID == 1) validateRes.IsCreator = true;
+				// Listed servers also use the LAN transport. Never downgrade a failed ticket to a guest.
+				validateRes = await GoScriptBuildServerAPI.ValidatePlayer(userToken, PlaceId);
+				userData = await GoScriptBuildAPI.GetUserFromID(validateRes.UserID);
 			}
 			else if (Root.Entry?.IsLanSession == true)
 			{
@@ -1234,18 +1257,8 @@ public sealed partial class NetworkService : Instance
 		GSB.Print("GoScriptBuild Network session started");
 	}
 
-	/// <summary>Returns the website identity for a token, or null if there is no token / the website rejects it (guests still join).</summary>
-	private async Task<APIValidateResponse?> TryValidateSiteToken(string token)
-	{
-		if (string.IsNullOrWhiteSpace(token)) return null;
-		try { return await GoScriptBuildServerAPI.ValidatePlayer(token, PlaceId); }
-		catch (Exception ex) { GSB.PrintErr("Site token validation failed, joining as guest: " + ex.Message); return null; }
-	}
-
-	public static async Task<APIValidateResponse> AuthenticatePlayer(string token)
-	{
-		return await GoScriptBuildServerAPI.ValidatePlayer(token);
-	}
+	public static Task<APIValidateResponse> AuthenticatePlayer(string ticket, int placeId) =>
+		GoScriptBuildServerAPI.ValidatePlayer(ticket, placeId);
 
 	/// <summary>
 	/// Called by World Replication when transform is ready

@@ -147,6 +147,8 @@
 		<Compile Remove="addons/**/*.cs" />
 		<Compile Include="addons/DeeplinkPlugin/Deeplink.cs" />
 		<Compile Include="addons/DeeplinkPlugin/model/DeeplinkURL.cs" />
+		<!-- Terrain3D (MIT) C# wrappers for its GDExtension classes -->
+		<Compile Include="addons/terrain_3d/csharp/*.cs" />
 	</ItemGroup>
 
 	<!-- Legacy toolbox remains opt-in; account and metadata publishing docks are self-contained. -->

@@ -28,6 +28,7 @@ public sealed partial class PurchasesService : Instance
 	private readonly HashSet<Player> _pendingPlayers = [];
 	private string _currentPurchaseRef = "";
 	private int _currentExpectedPrice = 0;
+	private int _currentPurchaseAssetID = 0;
 	private UIPurchasePrompt? _purchasePrompt;
 
 	public override void Init()
@@ -59,9 +60,18 @@ public sealed partial class PurchasesService : Instance
 		base.PreDelete();
 	}
 
-	private void OnPurchasePromptRequested(bool accepted)
+	private async void OnPurchasePromptRequested(bool accepted)
 	{
-		SendPurchaseRes(accepted);
+		if (!accepted || !Root.Network.IsProd || Root.IsLocalTest)
+		{
+			SendPurchaseRes(accepted);
+			return;
+		}
+		// The player's own Client pays on the website; the server only checks ownership.
+		string? problem = await GoScriptBuild.Client.WebAPI.SiteAccount.BuyForGameAsync(_currentPurchaseAssetID, _currentExpectedPrice);
+		if (problem != null) GSB.PrintErr("Purchase failed: ", problem);
+		_purchasePrompt?.ShowResult(problem == null, problem);
+		SendPurchaseRes(problem == null);
 	}
 
 	public override void Process(double delta)
@@ -150,6 +160,7 @@ public sealed partial class PurchasesService : Instance
 			APIStoreItem storeItem = await GoScriptBuildAPI.GetStoreItem(assetID);
 			if (!storeItem.Price.HasValue) throw new Exception("This item does not have a price");
 			_currentExpectedPrice = storeItem.Price.Value;
+			_currentPurchaseAssetID = assetID;
 			_purchasePrompt?.Prompt(storeItem);
 		}
 		catch (Exception ex)
@@ -209,7 +220,7 @@ public sealed partial class PurchasesService : Instance
 			];
 			FormUrlEncodedContent formContent = new(formVariables);
 
-			_client.DefaultRequestHeaders["Authorization"] = GoScriptBuildServerAPI.AuthToken;
+			GoScriptBuild.Client.WebAPI.GameServerCredentials.Apply(_client);
 			using var pa = await _client.PostAsync(
 				Globals.ApiUrl("/v1/game/server/purchase"),
 				formContent

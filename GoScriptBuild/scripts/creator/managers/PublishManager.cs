@@ -19,7 +19,8 @@ namespace GoScriptBuild.Creator.Managers;
 
 public static class PublishManager
 {
-	public static async Task PublishProject(string projectPath, int placeID = 0)
+	/// <returns>True when the site stored the world.</returns>
+	public static async Task<bool> PublishProject(string projectPath, int placeID = 0)
 	{
 		var loadOverlay = CreatorService.Interface.LoadOverlay;
 		try
@@ -33,12 +34,16 @@ public static class PublishManager
 
 			OpenLinkIfWeb(publishRes.Link);
 			// The site now keeps the packed world for this listing.
-			CreatorService.Interface.StatusBar?.SetStatus($"World published to the website ({(publishRes.Bytes / 1024.0):0} KB).");
+			CreatorService.Interface.StatusBar?.SetStatus(publishRes.Restarting
+				? "Published! Your live dedicated server is restarting with the new update."
+				: $"World published to the website ({(publishRes.Bytes / 1024.0):0} KB).");
+			return true;
 		}
 		catch (Exception ex)
 		{
 			GSB.PrintErr(ex);
 			CreatorService.Interface.PopupAlert(ex.Message);
+			return false;
 		}
 		finally
 		{

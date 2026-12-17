@@ -126,8 +126,8 @@ public partial class Instance : NetworkedObject
 					// this is kinda hacky
 					Callable.From(() =>
 					{
-						if (IsDeleted) return;
-						Root.Network.ReplicateSync.BroadcastChunk([this, .. Array.FindAll(descendants, d => !d.IsDeleted)]);
+						if (IsDeleted || Root?.Network?.ReplicateSync is not { } sync) return;
+						sync.BroadcastChunk([this, .. Array.FindAll(descendants, d => !d.IsDeleted && d.Root == Root)]);
 					}).CallDeferred();
 				}
 

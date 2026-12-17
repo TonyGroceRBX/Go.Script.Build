@@ -883,7 +883,7 @@ public partial class Animator : Instance
 		_pendingOneShot = null;
 		if (_currentOneShot != null)
 		{
-			AnimationTree.Set(_currentOneShot + "/request", (int)AnimationNodeOneShot.OneShotRequest.Abort);
+			AnimationTree?.Set(_currentOneShot + "/request", (int)AnimationNodeOneShot.OneShotRequest.Abort);
 			_currentOneShot = null;
 		}
 	}

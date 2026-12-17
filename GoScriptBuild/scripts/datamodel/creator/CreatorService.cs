@@ -39,6 +39,8 @@ public sealed partial class CreatorService : Node, IScriptObject
 	public static CreatorService Singleton { get; set; } = null!;
 	public static CreatorSession? CurrentSession { get; internal set; }
 
+	public static event Action<CreatorSession>? SessionReady;
+
 	[ScriptProperty] public GSBSignal LocalTestStarted { get; private set; } = new();
 	[ScriptProperty] public GSBSignal LocalTestStopped { get; private set; } = new();
 	[ScriptProperty] public bool LocalTestActive => LocalTestProcesses.Count != 0;
@@ -223,6 +225,9 @@ public sealed partial class CreatorService : Node, IScriptObject
 			// Close startup splash on open file
 			StartupSplash.Singleton.Close();
 			Interface.StatusBar?.SetEmpty();
+			
+			// Notify that session is fully ready
+			SessionReady?.Invoke(session);
 		}
 		catch (Exception ex)
 		{
@@ -800,10 +805,7 @@ public sealed partial class CreatorService : Node, IScriptObject
 		LocalTestWorlds.Add(placeFilePath);
 
 		int procID = OS.CreateProcess(exePath, [.. args]);
-		List<string> safeArgs = [.. args];
-		int secretArg = safeArgs.IndexOf("-server-auth-secret");
-		if (secretArg >= 0 && secretArg + 1 < safeArgs.Count) safeArgs[secretArg + 1] = "<redacted>";
-		GSB.Print("Starting server with args: ", string.Join(" ", safeArgs));
+		GSB.Print("Starting server with args: ", GoScriptBuild.Security.LogRedaction.JoinArgs(args));
 
 		LocalTestProcesses.Add(procID);
 		Globals.RegisterChildProcessPid(procID);
@@ -884,7 +886,8 @@ public enum ToolModeEnum
 	Rotate,
 	Scale,
 	Paint,
-	Brush
+	Brush,
+	Terrain
 }
 
 public enum ScriptTypeEnum

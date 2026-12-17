@@ -3,6 +3,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 using Godot;
+using GoScriptBuild.Datamodel.Creator;
 using GoScriptBuild.Schemas.API;
 using GoScriptBuild.Shared;
 using GoScriptBuild.Utils;
@@ -69,10 +70,23 @@ public sealed partial class Toolbox : Control
 		_typeTabs.TabChanged += OnTabChanged;
 		if (_mineOnly != null) _mineOnly.Toggled += OnMineToggled;
 
+		// Sounds tab: share a sound file. Once the site approves it, it is in everyone's toolbox.
+		_uploadSound = GoScriptBuild.Audio.SoundUpload.Attach(this, _mineOnly, SetStatus);
+
 		if (_pagNavPrev != null) _pagNavPrev.Pressed += OnPrevious;
 		if (_pagNavNext != null) _pagNavNext.Pressed += OnNext;
 
-		Refresh();
+		// The welcome screen has no project to insert library items into.
+		CreatorService.SessionReady += OnSessionReady;
+		if (CreatorService.CurrentSession != null) Refresh();
+	}
+
+	private void OnSessionReady(CreatorSession session) => Refresh();
+
+	public override void _ExitTree()
+	{
+		CreatorService.SessionReady -= OnSessionReady;
+		base._ExitTree();
 	}
 
 	  	/// <summary>
@@ -144,10 +158,12 @@ public sealed partial class Toolbox : Control
 	private void OnTabChanged(long idx)
 	{
 		QueryType = idx >= 0 && idx < Tabs.Length ? Tabs[idx].Type : LibraryQueryTypeEnum.Model;
+		if (_uploadSound != null) _uploadSound.Visible = QueryType == LibraryQueryTypeEnum.Audio;
 		CurrentPage = 1;
 		Refresh();
 	}
 
+	private Button? _uploadSound;
 	private void OnMineToggled(bool toggledOn)
 	{
 		ShowOnlyMine = toggledOn;

@@ -13,6 +13,7 @@ public partial class LauncherEntry : Node
 	public override void _Ready()
 	{
 		ServerLauncherWindow window = new();
+		window.CloseRequested += () => Shared.Globals.Singleton.Quit();
 		AddChild(window);
 		window.Open();
 	}

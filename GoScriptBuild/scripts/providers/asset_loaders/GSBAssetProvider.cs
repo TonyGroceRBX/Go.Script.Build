@@ -63,9 +63,9 @@ public class GSBAssetProvider : IAssetProvider
 			else _client.DefaultRequestHeaders["Authorization"] = "Bearer " + GoScriptBuildCreatorAPI.Token;
 #endif
 
-			// Local-first: a downloaded copy on disk is used if present; the site is only contacted once per asset.
-			string cachePath = CachePathFor(item);
-			if (File.Exists(cachePath))
+			// Local-first: a downloaded catalog file on disk is used if present; the site is only contacted once per asset.
+			string? cachePath = KeepsOnDisk(item.Type) ? CachePathFor(item) : null;
+			if (cachePath != null && File.Exists(cachePath))
 			{
 				buffer = await File.ReadAllBytesAsync(cachePath);
 				item.DirectURL = "cache://" + Path.GetFileName(cachePath);
@@ -75,13 +75,13 @@ public class GSBAssetProvider : IAssetProvider
 				string url = GetAssetServeURL(item.ID, item.Type);
 				ServeResponse response = await _client.GetFromJsonAsync(url, ServeResponseGenerationContext.Default.ServeResponse);
 				var download = new Uri(new Uri(url), response.Url);
-				if (download.Scheme != Uri.UriSchemeHttps) throw new InvalidOperationException("Expected HTTPS asset delivery");
+				if (!AllowedDownload(new Uri(url), download)) throw new InvalidOperationException("Expected HTTPS asset delivery");
 				// Signed CDN links must never receive a site bearer token.
 				var transport = download.Authority == new Uri(url).Authority ? _client : new GSBHttpClient();
 				buffer = await transport.GetByteArrayAsync(download.AbsoluteUri);
 				item.DirectURL = response.Url;
 				buffer = MaybeGunzip(buffer);
-				TryWriteCache(cachePath, buffer);
+				if (cachePath != null) TryWriteCache(cachePath, buffer);
 			}
 		}
 
@@ -128,6 +128,24 @@ public class GSBAssetProvider : IAssetProvider
 	}
 
 	// ---- on-disk asset cache: user://asset_cache/<type>_<id> (clients, dedicated servers and the Creator all share the same rule) ----
+
+	/// <summary>
+	/// Only catalog files are kept on disk: their bytes never change under the same id.
+	/// World, guild and player pictures and item thumbnails change when their owner edits
+	/// them, so a disk copy would show the old picture forever.
+	/// </summary>
+	public static bool KeepsOnDisk(ResourceType type) =>
+		type is ResourceType.Mesh or ResourceType.Asset or ResourceType.Decal or ResourceType.Audio;
+
+	/// <summary>
+	/// Downloads use HTTPS. The one exception is a local test site (GSB_SITE_ORIGIN on
+	/// loopback), which serves its own files over plain http from the same address.
+	/// </summary>
+	public static bool AllowedDownload(Uri serve, Uri download) =>
+		download.Scheme == Uri.UriSchemeHttps ||
+		(download.Scheme == Uri.UriSchemeHttp && serve.Scheme == Uri.UriSchemeHttp && serve.IsLoopback &&
+			download.Authority == serve.Authority);
+
 	private static string CachePathFor(CacheItem item)
 	{
 		string dir = ProjectSettings.GlobalizePath("user://asset_cache");

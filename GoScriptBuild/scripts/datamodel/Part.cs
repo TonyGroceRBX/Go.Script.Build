@@ -15,6 +15,7 @@ public partial class Part : Entity
 	private CollisionShape3D _collider = null!;
 	private ShapeEnum _shape;
 	private PartMaterialEnum _material;
+	private string _materialVariant = "";
 	private Color _color = new(1, 1, 1);
 	private bool _castShadows;
 
@@ -115,6 +116,28 @@ public partial class Part : Entity
 			}
 
 			_material = value;
+
+			OnPropertyChanged();
+		}
+	}
+
+	/// <summary>
+	/// Which texture of <see cref="Material"/> the part shows, by variant id ("" = the material's
+	/// default). Ids that do not belong to the material show the default.
+	/// </summary>
+	[Editable(CustomPropertyControl = "MaterialVariant"), ScriptProperty, DefaultValue("")]
+	public string MaterialVariant
+	{
+		get => _materialVariant;
+		set
+		{
+			value = GoScriptBuild.Materials.MaterialVariants.SanitizeId(value);
+			if (_materialVariant == value)
+			{
+				return;
+			}
+
+			_materialVariant = value;
 
 			OnPropertyChanged();
 		}

@@ -31,14 +31,13 @@ Related to #
 
 ## Checklist
 
-- [ ] I have read the [contributing guidelines](https://v2docs.goscriptbuild.com/contributing/)
+- [ ] I have read the [contributing guidelines](https://github.com/TonyGroceRBX/Go.Script.Build/blob/master/CONTRIBUTING.md)
 - [ ] Added in-code documentation (where needed)
-- [ ] Ran `dotnet restore`
 - [ ] Ran `dotnet format`
-- [ ] Ran `dotnet build`
-- [ ] Ran `dotnet test --project GoScriptBuild.Tests/GoScriptBuild.Tests.csproj`
-- [ ] Tested the changes in a local environment
-- [ ] Ensured all commits are [signed off](https://v2docs.goscriptbuild.com/contributing/software/contributor/dco/)
+- [ ] `scripts/verify.sh` passes (`--full` for scenes, assets, export settings or anything visible at runtime)
+- [ ] Added or updated a test for the change, or explained below why it cannot be tested
+- [ ] Commit messages say why, and carry a `Verified:` line naming the check you ran and its result
+- [ ] Ensured all commits are [signed off](https://developercertificate.org/) (`git commit -s`)
 
 ## Screenshots / video
 

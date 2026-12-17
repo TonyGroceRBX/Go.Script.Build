@@ -1,0 +1,4 @@
+# Skipped by rg and fd (not by git): large or historical files that waste agent context.
+# Search them on purpose with `rg -uu` / `fd -u`.
+docs/history/
+repo/

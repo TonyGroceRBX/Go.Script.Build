@@ -170,13 +170,15 @@ public partial class MobileUI : Control
 		try
 		{
 			APIJoinPlaceResponse res = await GoScriptBuildAPI.RequestJoinGame(new() { PlaceID = placeID, IsBeta = true });
+			if (!res.Success || !Globals.ValidJoin(res.Ticket, res.Address, res.Port))
+				throw new InvalidOperationException("Invalid join response. Please try Play again.");
 
 			Node app = Globals.Singleton.SwitchEntry(Globals.AppEntryEnum.Client);
 			if (app is ClientEntry ce)
 			{
 				ClientEntry.ClientEntryData entryData = new()
 				{
-					Token = res.Token
+					JoinTicket = res.Ticket, ConnectAddress = res.Address, ConnectPort = res.Port
 				};
 				ce.Entry(entryData);
 			}

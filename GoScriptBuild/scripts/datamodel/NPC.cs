@@ -51,7 +51,7 @@ public partial class NPC : Physical
 	private NavigationAgent3D? _navAgent;
 
 	private Vector3 _nametagOffset = Vector3.Zero;
-	private Vector3 _fixedNametagOffset = new(0, 3, 0);
+	private Vector3 _fixedNametagOffset = new(0, 3.6f, 0);
 	private float _nametagVisibleRadius = 40;
 	private bool _useNametag = true;
 	protected Nametag? Nametag;

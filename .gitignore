@@ -27,6 +27,15 @@ Thumbs.db
 # AI tool config (not part of the project)
 .kilo/
 
+# Agent and verification output: logs/ is uploaded by CI, never committed
+logs/
+LAST_*.txt
+LAST_WINDOW_CAPTURE.png
+PROJECT_TREE.txt
+APPIMAGE_LOG.txt
+# Agent handoff/status notes (see AGENTS.md)
+.agent/
+
 # EOSG credentials (paste your Epic Developer Portal keys here)
 eos_config.cfg
 _wip_patches/
@@ -49,3 +58,8 @@ dist/
 *.pkg
 *.zip
 *.tar.gz
+GoScriptBuild/android/build/*.apk
+
+# Obsidian editor state
+.obsidian/
+packaging/windows/icons/

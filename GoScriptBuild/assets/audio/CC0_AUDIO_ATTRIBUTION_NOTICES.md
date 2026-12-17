@@ -7,7 +7,7 @@ All audio files in `res://assets/audio/` are **CC0 1.0 Public Domain**.
 - Royalty free forever.
 - You may copy, change, sell and redistribute them.
 
-They are not from Polytoria. The old Polytoria-derived sounds were deleted on 2026-12-13.
+None of them come from the engine this project was forked from; the older sounds were deleted on 2026-12-13.
 
 ## Source packs
 

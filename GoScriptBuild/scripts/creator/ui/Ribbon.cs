@@ -53,6 +53,7 @@ public sealed partial class Ribbon : PanelContainer
 			}
 			materialContainer.AddItem(name, previewTex);
 		}
+		GoScriptBuild.Materials.MaterialVariantPicker.LabelCategories(materialContainer);
 		materialContainer.ItemSelected += idx =>
 		{
 			materialPreview.Texture = materialContainer.GetItemIcon((int)idx);
@@ -60,6 +61,7 @@ public sealed partial class Ribbon : PanelContainer
 			if (Enum.TryParse(typeof(Part.PartMaterialEnum), materialName, out object? PartMaterialEnum))
 			{
 				CreatorService.Interface.TargetPartMaterial = (Part.PartMaterialEnum)PartMaterialEnum;
+				GoScriptBuild.Materials.MaterialVariantPicker.OnMaterialChosen((Part.PartMaterialEnum)PartMaterialEnum, materialContainer, materialPreview);
 			}
 		};
 
@@ -80,6 +82,7 @@ public sealed partial class Ribbon : PanelContainer
 		};
 
 		_ribbonGroup.Pressed += OnRibbonChanged;
+		GoScriptBuild.Terrain.TerrainToolPanel.AddRibbonButton(_container);
 	}
 
 	public override void _UnhandledKeyInput(InputEvent @event)
@@ -107,10 +110,12 @@ public sealed partial class Ribbon : PanelContainer
 	{
 		RibbonToolButton btn = (RibbonToolButton)rawBtn;
 		CreatorService.Interface.ToolMode = btn.ToolMode;
+		GoScriptBuild.Terrain.TerrainBrush.SetActive(btn.ToolMode == ToolModeEnum.Terrain);
 		switch (btn.ToolMode)
 		{
 			case ToolModeEnum.Paint:
 			case ToolModeEnum.Brush:
+			case ToolModeEnum.Terrain:
 				World.Current?.Container?.GrabFocus();
 				break;
 		}

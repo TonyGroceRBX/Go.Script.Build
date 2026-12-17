@@ -1,0 +1,25 @@
+# gitleaks settings for this private repo: scripts/verify.sh secrets, CI, and the pre-commit hook.
+# The public MPL export is scanned with tools/public-export.gitleaks.toml, which has only the
+# public-identifier exception, not the private-repo ones.
+# Every exception needs a reason, and adding one needs the user's approval (AGENTS.md).
+title = "GoScriptBuild-Proprietary"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Build output and generated files, not source"
+paths = ['''(^|/)(\.git|builds|bin|obj|\.godot|node_modules|logs|repo)/''']
+
+[[allowlists]]
+# eos_config.cfg holds the live EOS credentials locally. It is gitignored and
+# never committed (the tracked EOSConfig.cs holds no values); the scan skips
+# only this untracked path. Any other secret in tracked files still fails.
+description = "Untracked local EOS credentials (eos_config.cfg, gitignored)"
+paths = ['''(^|/)eos_config\.cfg$''']
+
+[[allowlists]]
+# Keep in step with tools/public-export.gitleaks.toml.
+description = "Discord application ID: a public identifier for Rich Presence, not a secret"
+regexTarget = "line"
+regexes = ['''const long DiscordAppID = [0-9]{17,20};''']

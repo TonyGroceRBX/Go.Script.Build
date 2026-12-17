@@ -10,6 +10,9 @@ uniform float studs_per_tile = 2.0;
 uniform float roughness_value : hint_range(0.0, 1.0) = 0.7;
 uniform float specular_value : hint_range(0.0, 1.0) = 0.5;
 
+// Anti-repetition (proprietary).
+#include "res://assets/goscriptbuild/shaders/part_detiling.gdshaderinc"
+
 varying vec3 v_local_pos;
 varying vec3 v_local_normal;
 varying vec3 v_object_scale;
@@ -59,7 +62,8 @@ void fragment() {
 	vec4 albedo_color = COLOR;
 	
 	if (use_albedo_texture) {
-		albedo_color *= texture(albedo, uv);
+		albedo_color *= DETILED(albedo, uv);
+		albedo_color.rgb *= part_macro_tint(uv);
 	}
 
 	ALBEDO = albedo_color.rgb;

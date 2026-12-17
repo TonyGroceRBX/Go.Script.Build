@@ -3,16 +3,19 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 using Godot;
+using GoScriptBuild.Utils;
+using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Net;
 using System.Net.Http;
+using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
+using System.Threading;
 using System.Threading.Tasks;
-#if !USE_NATIVE_HTTP
-using System;
-using System.Net;
-#endif
 
 namespace GoScriptBuild.Shared;
 
@@ -29,14 +32,79 @@ public partial class GSBHttpClient
 #endif
 	public Dictionary<string, string> DefaultRequestHeaders { get; set; } = [];
 
-	public GSBHttpClient()
+	// Resolver used by ConnectValidatedAsync. Injectable so tests can simulate
+	// a rebinding answer without needing the network.
+	public static Func<string, IPAddress[]> DnsResolver { get; set; } = Dns.GetHostAddresses;
+
+	private readonly System.Net.Http.HttpClient? _validatedHttpClient;
+	private readonly bool _allowPrivateAddress;
+
+	public GSBHttpClient(bool validatedConnect = false, bool allowPrivateAddress = false)
 	{
 		DefaultRequestHeaders["User-Agent"] = $"GoScriptBuild Client {Globals.AppVersion}";
+		_allowPrivateAddress = allowPrivateAddress;
+		if (validatedConnect)
+		{
+			_validatedHttpClient = new System.Net.Http.HttpClient(new SocketsHttpHandler
+			{
+				AllowAutoRedirect = false,
+				ConnectCallback = (context, cancellationToken) =>
+					new ValueTask<Stream>(ConnectValidatedAsync(context.DnsEndPoint, cancellationToken))
+			});
+		}
+	}
+
+	// Connects to the exact address the resolver returned after checking it,
+	// so a second DNS lookup can never swap in a private address (KI-3 DNS
+	// rebinding). Do-Not-Break: keep validating the address actually connected
+	// to here; the up-front HttpService.CheckURLPass alone is not enough.
+	public async Task<Stream> ConnectValidatedAsync(DnsEndPoint endpoint, CancellationToken cancellationToken)
+	{
+		ArgumentNullException.ThrowIfNull(endpoint);
+
+		IPAddress[] addresses = DnsResolver(endpoint.Host);
+		if (addresses.Length == 0)
+		{
+			throw new InvalidOperationException($"No addresses resolved for {endpoint.Host}");
+		}
+
+		if (!_allowPrivateAddress && addresses.Any(ip => ip.IsPrivate()))
+		{
+			throw new InvalidOperationException("Access to private IP addresses is not allowed in production");
+		}
+
+		Exception? lastError = null;
+		foreach (IPAddress address in addresses)
+		{
+			// Not a using declaration: on success the returned NetworkStream owns the socket.
+			Socket socket = new(address.AddressFamily, SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
+			try
+			{
+				await socket.ConnectAsync(new IPEndPoint(address, endpoint.Port), cancellationToken).ConfigureAwait(false);
+				return new NetworkStream(socket, ownsSocket: true);
+			}
+			catch (SocketException ex)
+			{
+				lastError = ex;
+				socket.Dispose();
+			}
+		}
+
+		throw lastError ?? new SocketException((int)SocketError.NotConnected);
 	}
 
 #if !USE_NATIVE_HTTP
 	public Task<HttpResponseMessage> SendAsync(HttpRequestMessage msg)
 	{
+		if (_validatedHttpClient != null)
+		{
+			foreach ((string key, string val) in DefaultRequestHeaders)
+			{
+				msg.Headers.TryAddWithoutValidation(key, val);
+			}
+			return _validatedHttpClient.SendAsync(msg);
+		}
+
 		// Check nohttp feature flag
 		if (Globals.UseNoHttp) throw new HttpRequestException("Http is disabled via feature flag");
 
@@ -120,6 +188,15 @@ public partial class GSBHttpClient
 #else
 	public Task<HttpResponseMessage> SendAsync(HttpRequestMessage msg)
 	{
+		if (_validatedHttpClient != null)
+		{
+			foreach ((string key, string val) in DefaultRequestHeaders)
+			{
+				msg.Headers.TryAddWithoutValidation(key, val);
+			}
+			return _validatedHttpClient.SendAsync(msg);
+		}
+
 		foreach ((string key, string val) in DefaultRequestHeaders)
 		{
 			msg.Headers.TryAddWithoutValidation(key, val);

@@ -193,6 +193,7 @@ public sealed partial class InsertService : Instance
 		else
 		{
 			accessory.TargetAttachment = GoScriptBuildModel.CharacterAttachmentEnum.Head;
+			mesh.TextureFilter = GoScriptBuild.Enums.TextureFilterEnum.Linear;
 		}
 
 		return accessory;

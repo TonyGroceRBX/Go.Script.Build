@@ -206,6 +206,15 @@ public static class GoScriptBuildAPI
 		);
 	}
 
+	// A world's achievements are kept on the website, one list per world.
+	public static Task<APIWorldAchievementList> GetWorldAchievements(int placeID)
+	{
+		return _client.GetFromJsonAsync(
+			Globals.MainUrl($"/api/places/{placeID}/achievements"),
+			APIGenerationContext.Default.APIWorldAchievementList
+		);
+	}
+
 	public static Task<APIPlaceMedia[]?> GetWorldMedia(int placeID)
 	{
 		return _client.GetFromJsonAsync(

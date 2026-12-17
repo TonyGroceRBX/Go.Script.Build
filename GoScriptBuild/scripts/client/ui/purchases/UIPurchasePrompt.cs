@@ -143,6 +143,18 @@ public partial class UIPurchasePrompt : Control
 		_purchaseButton.Disabled = false;
 	}
 
+	/// <summary>Shows why a purchase failed; on success the server's confirmation plays the bought animation.</summary>
+	public void ShowResult(bool ok, string? problem)
+	{
+		if (ok) return;
+		_noticeMode = true;
+		_holdTween?.Kill();
+		_purchaseText.Text = string.IsNullOrWhiteSpace(problem) ? "The purchase did not go through." : problem;
+		_purchaseButton.Visible = false;
+		_priceLabel.Visible = false;
+		_cancelButton.Disabled = false;
+	}
+
 	public async void PlayPurchaseSuccess()
 	{
 		_animPlay.Play("bought");

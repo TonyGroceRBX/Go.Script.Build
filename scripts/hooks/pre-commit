@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Pre-commit check: no secrets and no generated logs in a commit.
+# Turn on once per clone with: bash scripts/install-hooks.sh
+set -euo pipefail
+ROOT="$(git rev-parse --show-toplevel)"
+cd "$ROOT"
+
+if command -v gitleaks >/dev/null; then
+  gitleaks git --pre-commit --staged --redact --no-banner --config "$ROOT/.gitleaks.toml"
+else
+  echo "pre-commit: gitleaks is not installed, so staged files were not scanned for secrets." >&2
+  echo "            Install it from https://github.com/gitleaks/gitleaks/releases (CI scans every push)." >&2
+fi
+
+# Logs and tree dumps belong in logs/ (gitignored), not in commits.
+STAGED_LOGS="$(git diff --cached --name-only --diff-filter=AM | grep -E '(^|/)(LAST_[^/]*\.txt|PROJECT_TREE\.txt|APPIMAGE_LOG\.txt)$|^logs/' || true)"
+if [ -n "$STAGED_LOGS" ]; then
+  echo "pre-commit: generated logs are staged. Unstage them (git restore --staged <file>):" >&2
+  printf '  %s\n' $STAGED_LOGS >&2
+  exit 1
+fi

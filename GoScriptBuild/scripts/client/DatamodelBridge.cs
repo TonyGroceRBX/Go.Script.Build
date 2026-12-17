@@ -38,7 +38,7 @@ public partial class DatamodelBridge : Node3D
 	private readonly BoxOccluder3D _boxOccluder = new();
 	private ulong _occluderRebuildTime;
 
-	private readonly Dictionary<(Part.PartMaterialEnum, bool), Material> _materials = [];
+	private readonly Dictionary<(Part.PartMaterialEnum, bool, string), Material> _materials = [];
 
 	private bool isGameReady = false;
 	private bool _renderingEnabled;
@@ -123,14 +123,14 @@ public partial class DatamodelBridge : Node3D
 		base._ExitTree();
 	}
 
-	private Material GetMaterial(Part.PartMaterialEnum partMaterial, bool isTransparent)
+	private Material GetMaterial(Part.PartMaterialEnum partMaterial, bool isTransparent, string variant)
 	{
-		if (_materials.TryGetValue((partMaterial, isTransparent), out Material? mat))
+		if (_materials.TryGetValue((partMaterial, isTransparent, variant), out Material? mat))
 		{
 			return mat;
 		}
 
-		mat = Globals.LoadMaterial(partMaterial, isTransparent ? 0f : 1f) ?? throw new System.Exception("Unknown material: " + partMaterial.ToString());
+		mat = Globals.LoadMaterial(partMaterial, isTransparent ? 0f : 1f, variant) ?? throw new System.Exception("Unknown material: " + partMaterial.ToString());
 		if (mat is StandardMaterial3D sm)
 		{
 			sm.VertexColorUseAsAlbedo = true;
@@ -149,7 +149,7 @@ public partial class DatamodelBridge : Node3D
 #endif
 		}
 
-		_materials.Add((partMaterial, isTransparent), mat);
+		_materials.Add((partMaterial, isTransparent, variant), mat);
 
 		return mat;
 	}
@@ -265,7 +265,7 @@ public partial class DatamodelBridge : Node3D
 		bool split = !isDynamic && _groupCounts.GetValueOrDefault((part.Material, part.Shape)) >= SplitGroupSize;
 		Vector3I coord = isAttached ? Vector3I.Zero : GetChunkCoord(position, split ? ChunkBaseSize : CoarseChunkSize);
 
-		return new ChunkKey(coord, part.Material, part.Shape, part.Color.A < 1f, part.CastShadows, isDynamic, isAttached, scenario);
+		return new ChunkKey(coord, part.Material, part.MaterialVariant, part.Shape, part.Color.A < 1f, part.CastShadows, isDynamic, isAttached, scenario);
 	}
 
 	private static Vector3I GetChunkCoord(Vector3 position, float size)
@@ -333,7 +333,7 @@ public partial class DatamodelBridge : Node3D
 			RenderingServer.InstanceSetTransform(rid, Transform3D.Identity);
 			RenderingServer.InstanceGeometrySetCastShadowsSetting(rid, key.CastShadows ? RenderingServer.ShadowCastingSetting.On : RenderingServer.ShadowCastingSetting.Off);
 
-			Material mat = GetMaterial(key.Material, key.IsTransparent);
+			Material mat = GetMaterial(key.Material, key.IsTransparent, key.MaterialVariant);
 			RenderingServer.InstanceGeometrySetMaterialOverride(rid, mat.GetRid());
 
 			batch = new ChunkBatch
@@ -647,6 +647,7 @@ public partial class DatamodelBridge : Node3D
 	private record struct ChunkKey(
 		Vector3I Coord,
 		Part.PartMaterialEnum Material,
+		string MaterialVariant,
 		Part.ShapeEnum Shape,
 		bool IsTransparent,
 		bool CastShadows,

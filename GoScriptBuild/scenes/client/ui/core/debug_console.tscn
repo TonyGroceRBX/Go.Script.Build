@@ -2,6 +2,8 @@
 
 [ext_resource type="Theme" uid="uid://cyg3fascdmhw6" path="res://resources/themes/debug_console.tres" id="1_gg42m"]
 [ext_resource type="Script" uid="uid://daact75hxc4t" path="res://scripts/client/ui/core/console/tabs/DebugConsoleTab.cs" id="2_3c44x"]
+[ext_resource type="Script" path="res://scripts/client/ui/core/console/tabs/CommandBarTab.cs" id="3_cmdb"]
+[ext_resource type="FontFile" uid="uid://clwbylh8y2lf2" path="res://assets/fonts/creator/JetBrainsMono-Regular.ttf" id="4_font"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_gg42m"]
 bg_color = Color(0.08627451, 0.098039216, 0.11764706, 0.78431374)
@@ -36,6 +38,58 @@ layout_mode = 2
 focus_mode = 2
 bbcode_enabled = true
 text = "hello"
+scroll_following = true
+vertical_alignment = 2
+selection_enabled = true
+
+[node name="CommandBar" type="VBoxContainer" parent="TabContainer" unique_id=999999999]
+custom_minimum_size = Vector2(0, 220)
+layout_mode = 2
+theme_override_constants/margin_left = 8
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 8
+theme_override_constants/margin_bottom = 8
+script = ExtResource("3_cmdb")
+metadata/_tab_index = 1
+
+[node name="InputArea" type="HBoxContainer" parent="TabContainer/CommandBar" unique_id=999999998]
+custom_minimum_size = Vector2(0, 32)
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="PromptLabel" type="Label" parent="TabContainer/CommandBar/InputArea" unique_id=999999997]
+layout_mode = 2
+custom_minimum_size = Vector2(60, 0)
+text = "Luau >"
+theme_override_fonts/font = ExtResource("4_font")
+theme_override_font_sizes/font_size = 14
+
+[node name="CommandInput" type="LineEdit" parent="TabContainer/CommandBar/InputArea" unique_id=999999996]
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "Enter Luau code to execute in the DataModel..."
+theme_override_fonts/font = ExtResource("4_font")
+theme_override_font_sizes/font_size = 14
+
+[node name="ExecuteBtn" type="Button" parent="TabContainer/CommandBar/InputArea" unique_id=999999995]
+custom_minimum_size = Vector2(80, 0)
+layout_mode = 2
+text = "Execute"
+theme_override_fonts/font = ExtResource("4_font")
+theme_override_font_sizes/font_size = 14
+
+[node name="OutputArea" type="RichTextLabel" parent="TabContainer/CommandBar" unique_id=999999994]
+layout_mode = 2
+size_flags_vertical = 3
+size_flags_horizontal = 3
+focus_mode = 2
+theme_override_fonts/normal_font = ExtResource("4_font")
+theme_override_fonts/mono_font = ExtResource("4_font")
+theme_override_font_sizes/normal_font_size = 13
+theme_override_font_sizes/mono_font_size = 13
+theme_override_styles/normal = SubResource("StyleBoxFlat_gg42m")
+bbcode_enabled = true
+text = "[color=#888]Command Bar ready. Type Luau code and press Execute (or Enter).[/color]\n[color=#888]Example: print(\"Hello World\")[/color]\n[color=#888]Example: local s = Instance.new(\"Script\"); s.Source = \"print('hi')\"; s.Parent = game.ScriptService[/color]"
 scroll_following = true
 vertical_alignment = 2
 selection_enabled = true

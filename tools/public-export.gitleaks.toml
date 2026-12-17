@@ -1,0 +1,13 @@
+# gitleaks settings for the public MPL export (tools/export_public_mpl.sh).
+# Default rules with only public-identifier exceptions: nothing private may be allowed here.
+# Adding an exception needs the user's approval (AGENTS.md).
+title = "GoScriptBuild public MPL export"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+# Keep in step with .gitleaks.toml.
+description = "Discord application ID: a public identifier for Rich Presence, not a secret"
+regexTarget = "line"
+regexes = ['''const long DiscordAppID = [0-9]{17,20};''']

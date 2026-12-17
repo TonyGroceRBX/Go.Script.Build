@@ -727,8 +727,12 @@ public struct APIJoinPlaceResponse
 	[JsonPropertyName("success")]
 	public bool Success { get; set; }
 
-	[JsonPropertyName("token")]
-	public string Token { get; set; }
+	[JsonPropertyName("ticket")]
+	public string Ticket { get; set; }
+	[JsonPropertyName("address")]
+	public string Address { get; set; }
+	[JsonPropertyName("port")]
+	public int Port { get; set; }
 }
 
 public struct APIJoinPlaceRequest
@@ -914,6 +918,25 @@ public struct APIPlaceMedia
 	public string Url { get; set; }
 }
 
+// GET /api/places/:id/achievements
+public struct APIWorldAchievementList
+{
+	[JsonPropertyName("achievements")]
+	public APIWorldAchievement[]? Achievements { get; set; }
+}
+
+public struct APIWorldAchievement
+{
+	[JsonPropertyName("id")]
+	public int Id { get; set; }
+
+	[JsonPropertyName("name")]
+	public string Name { get; set; }
+
+	[JsonPropertyName("description")]
+	public string Description { get; set; }
+}
+
 public struct APIWorldOfTheWeekResponse
 {
 	[JsonPropertyName("worldOfTheWeek")]
@@ -972,6 +995,7 @@ public enum LibraryQueryTypeEnum
 [JsonSerializable(typeof(APIStoreItemCreator))]
 [JsonSerializable(typeof(APIOwnsItem))]
 [JsonSerializable(typeof(APIPlaceMedia))]
+[JsonSerializable(typeof(APIWorldAchievementList))]
 [JsonSerializable(typeof(APIGuildCreator))]
 [JsonSerializable(typeof(APIGuildInfo))]
 [JsonSerializable(typeof(APIGuildMember))]

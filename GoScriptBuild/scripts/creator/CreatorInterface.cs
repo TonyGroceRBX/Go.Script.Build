@@ -53,6 +53,8 @@ public partial class CreatorInterface : Control, IScriptObject
 	[ScriptProperty] public ToolModeEnum ToolMode { get; internal set; } = ToolModeEnum.Select;
 	[ScriptProperty] public Color TargetPartColor { get; internal set; } = new(1, 1, 1);
 	[ScriptProperty] public Part.PartMaterialEnum TargetPartMaterial { get; internal set; } = Part.PartMaterialEnum.SmoothPlastic;
+	/// <summary>The texture variant the Brush tool applies with <see cref="TargetPartMaterial"/> ("" = default).</summary>
+	[ScriptProperty] public string TargetMaterialVariant { get; internal set; } = "";
 
 	[ScriptProperty] public bool MoveSnapEnabled { get; internal set; } = true;
 

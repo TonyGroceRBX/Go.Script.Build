@@ -29,7 +29,7 @@ warnings/check_invalid_track_paths=false
 [application]
 
 config/name="GoScriptBuild"
-config/version="2.0.27"
+config/version="1.0.1"
 run/main_scene="uid://c2tql65t73ak5"
 config/use_custom_user_dir=true
 config/custom_user_dir_name="GoScriptBuildClient"
@@ -40,7 +40,9 @@ boot_splash/bg_color=Color(0.08627451, 0.09803922, 0.11764706, 1)
 boot_splash/stretch_mode=0
 boot_splash/use_filter=false
 boot_splash/image="uid://ngfx6aps7f0g"
-config/icon="uid://bvolad7rptrsm"
+config/icon="res://assets/goscriptbuild/brand/icons/client.png"
+config/icon.creator="res://assets/goscriptbuild/brand/icons/creator.png"
+config/icon.server="res://assets/goscriptbuild/brand/icons/server.png"
 
 [audio]
 
@@ -52,6 +54,16 @@ Globals="*res://scripts/shared/Globals.cs"
 AssetLoader="*uid://rdicloyxgx18"
 WebAssetLoader="*uid://0g13so6g55p0"
 AppCloseDimmer="*res://scripts/shared/AppCloseDimmer.cs"
+EOSGRuntime="*res://addons/epic-online-services-godot/runtime.gd"
+HPlatform="*res://addons/epic-online-services-godot/heos/hplatform.gd"
+HAuth="*res://addons/epic-online-services-godot/heos/hauth.gd"
+HAchievements="*res://addons/epic-online-services-godot/heos/hachievements.gd"
+HFriends="*res://addons/epic-online-services-godot/heos/hfriends.gd"
+HStats="*res://addons/epic-online-services-godot/heos/hstats.gd"
+HLeaderboards="*res://addons/epic-online-services-godot/heos/hleaderboards.gd"
+HLobbies="*res://addons/epic-online-services-godot/heos/hlobbies.gd"
+HP2P="*res://addons/epic-online-services-godot/heos/hp2p.gd"
+HSessions="*res://addons/epic-online-services-godot/heos/hsessions.gd"
 EOSWrapper="res://scripts/networking/EOSWrapper.gd"
 EOSNetworkManager="*res://scripts/networking/EOSNetworkManager.cs"
 

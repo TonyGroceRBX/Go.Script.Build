@@ -111,12 +111,16 @@ public sealed partial class CollapsiblePanel : Control
 
 	private int GetCurrentSplitSize()
 	{
-		return _split != null ? Mathf.Abs(_split.SplitOffset) : Mathf.Max(0, (int)(_vertical ? Size.Y : Size.X));
+		return _split?.SplitOffsets is [var first, ..] ? Mathf.Abs(first) : Mathf.Max(0, (int)(_vertical ? Size.Y : Size.X));
 	}
 
 	private void ApplySplitSize(int size)
 	{
-		_split?.SplitOffset = Edge == CollapseEdge.Start ? size : -size;
+		if (_split?.SplitOffsets is { Length: > 0 } offsets)
+		{
+			offsets[0] = Edge == CollapseEdge.Start ? size : -size;
+			_split.SplitOffsets = offsets;
+		}
 
 		CustomMinimumSize = _vertical ? new Vector2(CustomMinimumSize.X, size) : new Vector2(size, CustomMinimumSize.Y);
 		RequestSplitLayout();

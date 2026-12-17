@@ -22,14 +22,13 @@ namespace GoScriptBuild.Creator.Utils;
 
 public static class GoScriptBuildCreatorAPI
 {
-	public const bool IsLocalMode = true;
+	public static bool IsLocalMode => true;
 	private static readonly GSBHttpClient _client = new();
 
 	public static int UserID { get; private set; }
 	public static APIUserInfo UserInfo { get; private set; }
 	public static string Token { get; private set; } = "";
 
-	public static event Action<int>? LaunchPlaceRequest;
 	public static event Action? UserAuthenticated;
 	public static bool IsUserAuthenticated { get; private set; }
 
@@ -103,6 +102,11 @@ public static class GoScriptBuildCreatorAPI
 					CreatedAt = ReadTimestamp(place, "created_at") ?? DateTime.UtcNow,
 					UpdatedAt = ReadTimestamp(place, "updated_at"),
 					IconUrl = hasThumbnail ? BrandConfig.ApiEndpoint + $"api/places/{id}/thumb" : "",
+					Description = ReadString(place, "description"),
+					Genre = ReadString(place, "genre"),
+					MaxPlayers = ReadInt(place, "max_players"),
+					Address = ReadString(place, "server_ip"),
+					Port = ReadInt(place, "server_port"),
 				});
 			}
 			return items.ToArray();
@@ -113,6 +117,12 @@ public static class GoScriptBuildCreatorAPI
 			return [];
 		}
 	}
+
+	private static string ReadString(JsonElement obj, string name)
+		=> obj.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() ?? "" : "";
+
+	private static int ReadInt(JsonElement obj, string name)
+		=> obj.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out int number) ? number : 0;
 
 	private static DateTime? ReadTimestamp(JsonElement obj, string name)
 	{
@@ -150,10 +160,8 @@ public static class GoScriptBuildCreatorAPI
 		http.DefaultRequestHeaders.UserAgent.ParseAdd($"GoScriptBuild Creator {Globals.AppVersion}");
 
 		using var form = new MultipartFormDataContent();
-		form.Add(new StringContent(placeID.ToString(CultureInfo.InvariantCulture)), "placeId");
-		ByteArrayContent file = new(gzipped);
-		file.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
-		form.Add(file, "file", "world.gsbpacked");
+		MultipartForm.AddField(form, "placeId", placeID.ToString(CultureInfo.InvariantCulture));
+		MultipartForm.AddFile(form, "file", gzipped, "world.gsbpacked");
 
 		using HttpResponseMessage response = await http.PostAsync(BrandConfig.ApiEndpoint + "api/creator/worlds", form);
 		string body = await response.Content.ReadAsStringAsync();
@@ -168,11 +176,13 @@ public static class GoScriptBuildCreatorAPI
 
 		long bytes = gzipped.Length;
 		long version = 0;
+		bool restarting = false;
 		try
 		{
 			using JsonDocument doc = JsonDocument.Parse(body);
 			if (doc.RootElement.TryGetProperty("bytes", out var size) && size.TryGetInt64(out long parsedSize)) bytes = parsedSize;
 			if (doc.RootElement.TryGetProperty("version", out var ver) && ver.TryGetInt64(out long parsedVersion)) version = parsedVersion;
+			restarting = doc.RootElement.TryGetProperty("restarting",out var state) && state.ValueKind == JsonValueKind.True;
 		}
 		catch (JsonException) { }
 
@@ -180,9 +190,10 @@ public static class GoScriptBuildCreatorAPI
 		{
 			Id = placeID,
 			Status = "published",
-			Link = BrandConfig.MainEndpoint + "worlds?placeId=" + placeID,
+			Link = BrandConfig.MainEndpoint + "worlds/" + placeID,
 			Bytes = bytes,
 			Version = version,
+			Restarting = restarting,
 		};
 	}
 
@@ -190,7 +201,8 @@ public static class GoScriptBuildCreatorAPI
 	/// Uploads a packed model to the website library. The site needs a verified email,
 	/// an authenticator app and, for paid types, enough GSB Bucks before it stores the file.
 	/// </summary>
-	public static async Task<CreatorPublishResponse> UploadModel(byte[] modelData, int modelId = 0, string name = "Model", string description = "", bool isPublic = true)
+	public static async Task<CreatorPublishResponse> UploadModel(byte[] modelData, int modelId = 0, string name = "Model", string description = "", bool isPublic = true,
+		string assetType = "model", string fileExtension = ".gsbpacked")
 	{
 		if (Token.Length == 0)
 		{
@@ -207,7 +219,7 @@ public static class GoScriptBuildCreatorAPI
 		{
 			["name"] = safeName,
 			["description"] = description ?? "",
-			["asset_type"] = "model",
+			["asset_type"] = assetType,
 			["is_public"] = isPublic,
 		};
 		// A second publish of the same model replaces that asset. Without the id the
@@ -220,11 +232,9 @@ public static class GoScriptBuildCreatorAPI
 		http.DefaultRequestHeaders.UserAgent.ParseAdd($"GoScriptBuild Creator {Globals.AppVersion}");
 
 		using var form = new MultipartFormDataContent();
-		form.Add(new StringContent("asset"), "kind");
-		form.Add(new StringContent(meta), "meta");
-		ByteArrayContent file = new(gzipped);
-		file.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
-		form.Add(file, "file", safeName.Replace(' ', '_') + ".gsbpacked");
+		MultipartForm.AddField(form, "kind", "asset");
+		MultipartForm.AddField(form, "meta", meta);
+		MultipartForm.AddFile(form, "file", gzipped, safeName.Replace(' ', '_') + fileExtension);
 
 		using HttpResponseMessage response = await http.PostAsync(BrandConfig.ApiEndpoint + "api/creator/publish", form);
 		string body = await response.Content.ReadAsStringAsync();
@@ -248,12 +258,12 @@ public static class GoScriptBuildCreatorAPI
 			{
 				Id = id,
 				Status = status,
-				Link = id > 0 ? BrandConfig.MainEndpoint + "library?asset=" + id : BrandConfig.MainEndpoint + "library",
+				Link = id > 0 ? BrandConfig.MainEndpoint + "shop/" + id : BrandConfig.MainEndpoint + "create",
 			};
 		}
 		catch (JsonException)
 		{
-			return new CreatorPublishResponse { Status = "pending", Link = BrandConfig.MainEndpoint + "library" };
+			return new CreatorPublishResponse { Status = "pending", Link = BrandConfig.MainEndpoint + "create" };
 		}
 	}
 

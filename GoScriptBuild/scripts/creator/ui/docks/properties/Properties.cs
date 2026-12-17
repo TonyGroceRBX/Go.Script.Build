@@ -288,7 +288,8 @@ public sealed partial class Properties : TabContainer
 
 		var editableAttr = property.GetCustomAttribute<EditableAttribute>();
 
-		IProperty input = Globals.LoadProperty(property.PropertyType, editableAttr?.CustomPropertyControl);
+		IProperty input = GoScriptBuild.Materials.MaterialVariantProperty.TryCreate(networkedObjects, editableAttr?.CustomPropertyControl)
+			?? Globals.LoadProperty(property.PropertyType, editableAttr?.CustomPropertyControl);
 		Control c = (Control)input;
 		c.SizeFlagsStretchRatio = 0.6f;
 

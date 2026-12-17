@@ -4,11 +4,15 @@
 // LAUNCHER-ADD: standalone join-server launcher window.
 
 using Godot;
+using GoScriptBuild.Client.WebAPI;
 using GoScriptBuild.Networking;
 using GoScriptBuild.Shared;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Net.Http;
+using System.Text;
+using System.Text.Json;
 using System.Threading.Tasks;
 
 namespace GoScriptBuild.Client.UI;
@@ -27,6 +31,8 @@ public partial class ServerLauncherWindow : Window
 	private bool _internetMode;
 	private bool _savedMode;
 	private IReadOnlyList<LanServerInfo> _servers = [];
+	private IReadOnlyList<EOSNetworkManager.LobbyInfo> _lobbies = [];
+	private bool _eosReady;
 	private int _selectedServer = -1;
 	private readonly Dictionary<SavedServer, bool> _savedOnline = [];
 
@@ -119,6 +125,7 @@ public partial class ServerLauncherWindow : Window
 			_servers = internetMode
 				? await ServerListService.FetchAsync()
 				: await LanServerDiscoveryHost.DiscoverAsync();
+			_lobbies = internetMode ? await FetchHostedLobbies() : [];
 			_serverList.Clear();
 			foreach (LanServerInfo server in _servers)
 			{
@@ -126,7 +133,9 @@ public partial class ServerLauncherWindow : Window
 				string genre = string.IsNullOrWhiteSpace(server.Genre) ? "" : $"    [{server.Genre}]";
 				_serverList.AddItem($"{server.Name}    {server.Address}:{server.Port}{occupancy}{genre}");
 			}
-			if (_servers.Count == 0)
+			foreach (var lobby in _lobbies)
+				_serverList.AddItem($"{lobby.ServerName}    GoScriptBuild Cloud    {lobby.PlayerCount}/{lobby.MaxPlayers}");
+			if (_servers.Count == 0 && _lobbies.Count == 0)
 			{
 				_serverList.AddItem(internetMode ? "No Internet servers listed." : "No LAN servers found.");
 			}
@@ -140,6 +149,15 @@ public partial class ServerLauncherWindow : Window
 		{
 			_refreshButton.Disabled = false;
 		}
+	}
+
+	private async Task<IReadOnlyList<EOSNetworkManager.LobbyInfo>> FetchHostedLobbies()
+	{
+		var manager = GetNodeOrNull<EOSNetworkManager>("/root/EOSNetworkManager");
+		if (manager == null) return [];
+		if (!_eosReady)
+			_eosReady = await manager.InitializeEOSAsync(false) && await manager.LoginDeviceIdAsync("Player");
+		return _eosReady ? await manager.FindLobbiesAsync(50) : [];
 	}
 
 	private async Task RefreshSaved()
@@ -257,6 +275,12 @@ public partial class ServerLauncherWindow : Window
 	private void JoinSelected()
 	{
 		if (_selectedServer < 0) return;
+		if (!_savedMode && _internetMode && _selectedServer >= _servers.Count)
+		{
+			int index = _selectedServer-_servers.Count;
+			if (index < _lobbies.Count) JoinHosted(_lobbies[index]);
+			return;
+		}
 		string address;
 		int port;
 		string name;
@@ -293,9 +317,43 @@ public partial class ServerLauncherWindow : Window
 		Globals.Singleton.Quit();
 	}
 
+	private bool _joiningHosted;
+
+	private async void JoinHosted(EOSNetworkManager.LobbyInfo lobby)
+	{
+		if (_joiningHosted) return;
+		if (!Guid.TryParseExact(lobby.ServerId, "D", out var server) || !int.TryParse(lobby.PlaceId, out int place) || place <= 0 || string.IsNullOrWhiteSpace(lobby.LobbyId))
+		{
+			_statusLabel.Text = "Invalid hosted lobby. Refresh the server list.";
+			return;
+		}
+		if (!SiteAccount.Load())
+		{
+			_statusLabel.Text = "Sign in to GoScriptBuild before joining a hosted server.";
+			return;
+		}
+		_joiningHosted = true;
+		_statusLabel.Text = "Joining GoScriptBuild Cloud...";
+		try
+		{
+			var url = await SiteAccount.RequestHostedJoinAsync(server, place, lobby.LobbyId, SiteAccount.Token,
+				new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
+			if (!GodotObject.IsInstanceValid(this) || !IsInsideTree()) return;
+			if (url == null) _statusLabel.Text = "Server starting. Try joining again shortly.";
+			// The launcher starts the GoScriptBuild version this server runs (asking first if it must download one).
+			else if (OS.CreateProcess(OS.GetExecutablePath(), ["--launcher", "join", url]) <= 0) _statusLabel.Text = "Could not launch the client.";
+			else Globals.Singleton.Quit();
+		}
+		catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
+		{
+			if (GodotObject.IsInstanceValid(_statusLabel)) _statusLabel.Text = "Could not join. Check your sign-in and refresh the server list.";
+		}
+		finally { _joiningHosted = false; }
+	}
+
 	public void Open()
 	{
 		Visible = true;
-		_ = Refresh(false, false);
+		_statusLabel.Text = "Choose LAN, Internet or Saved, or enter an address.";
 	}
 }

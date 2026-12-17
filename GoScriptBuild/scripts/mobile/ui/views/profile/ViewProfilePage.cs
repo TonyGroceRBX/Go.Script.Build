@@ -23,9 +23,9 @@ public partial class ViewProfilePage : MobileViewBase
 	[Export] private Button _termsButton = null!;
 	[Export] private Button _deleteAccountButton = null!;
 
-	private static readonly string PrivacyPolicyUrl = $"{BrandConfig.MainEndpoint}legal/privacy";
-	private static readonly string TermsUrl = $"{BrandConfig.MainEndpoint}legal/terms";
-	private static readonly string DeleteAccountUrl = $"{BrandConfig.MainEndpoint}my/settings/account";
+	private static readonly string PrivacyPolicyUrl = $"{BrandConfig.MainEndpoint}terms";
+	private static readonly string TermsUrl = $"{BrandConfig.MainEndpoint}rules";
+	private static readonly string DeleteAccountUrl = $"{BrandConfig.MainEndpoint}account";
 
 	public override void _Ready()
 	{
