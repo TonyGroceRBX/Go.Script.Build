@@ -73,6 +73,8 @@ PROPRIETARY_PATHS=(
   "AGENTS.md"
   "docs/PACKAGING.md"
   "scripts/package-installers.sh"
+  # CI is written for the private repo (it builds stripped code); the public repo has none.
+  ".github/workflows"
   "PROPRIETARY_NOTICE.md"
   "DEV_CHANGELOG.md"
   "docs/history"
