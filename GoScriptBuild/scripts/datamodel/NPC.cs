@@ -742,6 +742,7 @@ public partial class NPC : Physical
 			return;
 		}
 
+		if (!GoScriptBuild.Pacing.NpcPace.Due(this, ref delta)) return; // GSB: away from every player a character moves less often
 		if (CharBody3D != null)
 		{
 			bool isOnFloor = CharBody3D.IsOnFloor();
@@ -830,8 +831,7 @@ public partial class NPC : Physical
 			UpdateVelocityInternal(CharacterVelocity);
 			if (this is not Player)
 			{
-				CharBody3D.Velocity = Velocity;
-				CharBody3D.MoveAndSlide();
+				GoScriptBuild.Pacing.NpcPace.Move(this, CharBody3D, Velocity); // GSB: one move covers the steps it stands for
 			}
 
 			if (isOnFloor != _lastOnFloorState)
@@ -913,6 +913,8 @@ public partial class NPC : Physical
 		{
 			return false;
 		}
+
+		if (!CharBody3D.IsOnWall()) return false; // GSB: only an upright face can be a step; open ground needs no test
 
 		int slideCount = CharBody3D.GetSlideCollisionCount();
 
@@ -1030,6 +1032,7 @@ public partial class NPC : Physical
 	[ScriptMethod]
 	public void Unsit(bool addForce = true)
 	{
+		Seat? leftSeat = SittingIn;
 		Rpc(nameof(NetJumpFromSeat));
 
 		// Reset rotation
@@ -1037,6 +1040,7 @@ public partial class NPC : Physical
 
 		if (addForce)
 		{
+			if (leftSeat != null && GoScriptBuild.Vehicles.VehicleCrew.PlaceAfterExit(this, leftSeat)) return; // GSB: out beside a vehicle
 			Position += SeatOffset * 2;
 		}
 	}
@@ -1122,7 +1126,7 @@ public partial class NPC : Physical
 			IsSitting = false;
 			OverrideNetworkTransform = false;
 			_sitPoseModel = null;
-			SetSeatCollisionException(null);
+			if (!GoScriptBuild.Vehicles.VehicleCrew.HoldApart(this, SittingIn, () => SetSeatCollisionException(null))) SetSeatCollisionException(null); // GSB: solid to the vehicle again only once clear of its hull
 
 			if (SittingIn != null)
 			{

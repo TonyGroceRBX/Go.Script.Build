@@ -164,7 +164,7 @@ public partial class WebPublishUi : VBoxContainer
 		join.AddThemeConstantOverride("separation", 8);
 		var choice = new ButtonGroup();
 		_ownServer = new CheckBox { Text = "My own server", ButtonGroup = choice, ButtonPressed = true };
-		_hosting = new CheckBox { Text = "GoScriptBuild hosting (Builder Pass)", ButtonGroup = choice };
+		_hosting = new CheckBox { Text = "GoScriptBuild hosting (Creator Pass)", ButtonGroup = choice };
 		_ownServer.Toggled += _ => UpdateJoinFields();
 		_hosting.Toggled += _ => UpdateJoinFields();
 		var choiceRow = new HBoxContainer();
@@ -194,7 +194,7 @@ public partial class WebPublishUi : VBoxContainer
 		own.AddChild(Hint("Players connect over UDP. Forward the UDP port on your router to the computer that runs the server."));
 		_ownServerFields = own;
 		join.AddChild(own);
-		_hostingNote = Hint("Your world file is uploaded and runs on GoScriptBuild servers. Needs an active Builder Pass.");
+		_hostingNote = Hint("Your world file is uploaded and runs on GoScriptBuild servers. Needs an active Creator Pass.");
 		join.AddChild(_hostingNote);
 		column.AddChild(Section("Where players join", join));
 
@@ -209,7 +209,7 @@ public partial class WebPublishUi : VBoxContainer
 		_viewLink = new LinkButton { Text = "View on website", Visible = false, SizeFlagsVertical = SizeFlags.ShrinkCenter };
 		footer.AddChild(_viewLink);
 		footer.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
-		_publish = new Button { Text = "Publish listing", CustomMinimumSize = new Vector2(160, 36) };
+		_publish = GoScriptBuild.Look.GsbLook.Primary(new Button { Text = "Publish listing", CustomMinimumSize = new Vector2(160, 36) });
 		StylePrimary(_publish);
 		_publish.Pressed += PublishListing;
 		footer.AddChild(_publish);
@@ -539,7 +539,7 @@ public partial class WebPublishUi : VBoxContainer
 		string message = ReadString(result, "error");
 		string code = ReadString(result, "code");
 		if (hosted && message.StartsWith("Self-hosting", StringComparison.Ordinal))
-			return "GoScriptBuild hosting needs an active Builder Pass (" + BrandConfig.MainEndpoint + "pass). Or choose My own server.";
+			return "GoScriptBuild hosting needs an active Creator Pass (" + BrandConfig.MainEndpoint + "pass). Or choose My own server.";
 		if (code == "totp_required") message += "\nOpen " + BrandConfig.MainEndpoint + "account in a browser, then try again.";
 		if (picture && code is "totp_required" or "email_unverified") message += "\nOr untick Send this picture to publish without one now.";
 		return message.Length > 0 ? message : $"Publishing failed ({statusCode}).";

@@ -3,21 +3,19 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c6lk1t1q2gjef"
-path.s3tc="res://.godot/imported/DefaultFace.png-c826925d34c5f4a9546db2fb12ce8109.s3tc.ctex"
-path.etc2="res://.godot/imported/DefaultFace.png-c826925d34c5f4a9546db2fb12ce8109.etc2.ctex"
+path="res://.godot/imported/DefaultFace.png-c826925d34c5f4a9546db2fb12ce8109.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc", "etc2_astc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
 source_file="res://assets/textures/client/character/DefaultFace.png"
-dest_files=["res://.godot/imported/DefaultFace.png-c826925d34c5f4a9546db2fb12ce8109.s3tc.ctex", "res://.godot/imported/DefaultFace.png-c826925d34c5f4a9546db2fb12ce8109.etc2.ctex"]
+dest_files=["res://.godot/imported/DefaultFace.png-c826925d34c5f4a9546db2fb12ce8109.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

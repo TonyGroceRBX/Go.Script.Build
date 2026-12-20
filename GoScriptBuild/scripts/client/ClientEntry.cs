@@ -464,6 +464,7 @@ public sealed partial class ClientEntry : Node3D
 
 		if (isServer)
 		{
+			GoScriptBuild.Pacing.ServerPace.Apply(); // GSB: a server without a window runs at the hosted servers' frame rate
 			// A solo Creator test never talks to the website: the world is on this disk and
 			// a saved sign-in must not turn it into a production server.
 			if (token != null && !IsLanSession && !IsSoloTest)

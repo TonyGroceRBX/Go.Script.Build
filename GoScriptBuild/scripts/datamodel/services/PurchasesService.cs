@@ -62,6 +62,7 @@ public sealed partial class PurchasesService : Instance
 
 	private async void OnPurchasePromptRequested(bool accepted)
 	{
+		if (await TryAnswerPassPromptAsync(accepted)) return; // world passes (proprietary)
 		if (!accepted || !Root.Network.IsProd || Root.IsLocalTest)
 		{
 			SendPurchaseRes(accepted);

@@ -6,7 +6,7 @@
 [ext_resource type="PackedScene" uid="uid://dbaked5s53qqn" path="res://scenes/shared/loader.tscn" id="4_12hy2"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_wvvfc"]
-bg_color = Color(0.11764706, 0.13333333, 0.16470588, 1)
+bg_color = Color(0.09411765, 0.11764706, 0.16078431, 1)
 corner_radius_top_left = 8
 corner_radius_top_right = 8
 corner_radius_bottom_right = 8
@@ -19,10 +19,10 @@ border_width_left = 1
 border_width_right = 1
 border_width_top = 1
 border_width_bottom = 1
-border_color = Color(0.16470588, 0.18823529, 0.23529412, 1)
+border_color = Color(0.16470588, 0.19607843, 0.25490196, 1)
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_2lk4x"]
-bg_color = Color(0.08627451, 0.098039216, 0.11764706, 1)
+bg_color = Color(0.06666667, 0.08235294, 0.10980392, 1)
 expand_margin_top = 2.0
 
 [node name="Search" type="Panel" unique_id=770064460 node_paths=PackedStringArray("searchBar", "searchResultsContainer", "loadingSpinner", "statusText")]

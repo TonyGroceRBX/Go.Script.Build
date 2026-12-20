@@ -86,7 +86,7 @@ public class LuaDefinitionGenerator
 			builder.AppendLine(GenerateClass(item));
 		}
 
-		File.WriteAllText(atFolder.PathJoin("def.d.luau"), builder.ToString());
+		File.WriteAllText(atFolder.PathJoin("def.d.luau"), GoScriptBuild.Scripting.LuaDefinitionCheck.Clean(builder.ToString())); // undeclared types become any (proprietary)
 	}
 
 	public static string GenerateClass(ScriptClass c)

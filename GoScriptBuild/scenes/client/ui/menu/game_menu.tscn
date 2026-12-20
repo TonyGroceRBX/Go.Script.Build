@@ -9,22 +9,22 @@
 [ext_resource type="Texture2D" uid="uid://co60jcrmb4bkb" path="res://assets/textures/ui-icons/settings.svg" id="7_s7waw"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_aji3h"]
-bg_color = Color(0.08627451, 0.098039216, 0.11764706, 0.54901963)
+bg_color = Color(0.06666667, 0.08235294, 0.10980392, 0.54901963)
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_6062u"]
-bg_color = Color(0.08627451, 0.098039216, 0.11764706, 1)
+bg_color = Color(0.06666667, 0.08235294, 0.10980392, 1)
 corner_radius_top_left = 8
 corner_radius_top_right = 8
 corner_radius_bottom_right = 8
 corner_radius_bottom_left = 8
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_q5m05"]
-bg_color = Color(0.11764706, 0.13333333, 0.16470588, 1)
+bg_color = Color(0.09411765, 0.11764706, 0.16078431, 1)
 border_width_left = 1
 border_width_right = 1
 border_width_top = 1
 border_width_bottom = 1
-border_color = Color(0.16470588, 0.18823529, 0.23529412, 1)
+border_color = Color(0.16470588, 0.19607843, 0.25490196, 1)
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_xm7nd"]
 bg_color = Color(0.16862745, 0.48235294, 0.72941176, 0.6509804)

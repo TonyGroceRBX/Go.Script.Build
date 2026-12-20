@@ -52,11 +52,10 @@ public partial class HostLauncherWindow : Window
 
 		HBoxContainer genreRow = new();
 		genreRow.AddChild(new Label { Text = "Genre", CustomMinimumSize = new(90, 0) });
-		_genre = new LineEdit { Text = "Survival", CustomMinimumSize = new(160, 0) };
+		_genre = new LineEdit { Text = GoScriptBuild.Worlds.WorldGenres.Default, CustomMinimumSize = new(160, 0) };
 		genreRow.AddChild(_genre);
 		OptionButton presets = new() { CustomMinimumSize = new(140, 0) };
-		foreach (string p in new[] { "Survival", "Creative", "Adventure", "Roleplay", "Minigames", "Hardcore" }) presets.AddItem(p);
-		presets.AddItem("Custom...");
+		foreach (string p in GoScriptBuild.Worlds.WorldGenres.All) presets.AddItem(p); // GSB: the website's genres
 		presets.ItemSelected += idx =>
 		{
 			string c = presets.GetItemText((int)idx);
@@ -114,7 +113,7 @@ public partial class HostLauncherWindow : Window
 			CustomMinimumSize = new(0, 40)
 		});
 
-		AddChild(root);
+		AddChild(GoScriptBuild.Look.GsbLook.Frame(root, start));
 	}
 
 	private void OnBrowse()
@@ -135,7 +134,7 @@ public partial class HostLauncherWindow : Window
 		return new HostServerConfig
 		{
 			Name = string.IsNullOrWhiteSpace(_name.Text) ? "My Server" : _name.Text,
-			Genre = string.IsNullOrWhiteSpace(_genre.Text) ? "Survival" : _genre.Text,
+			Genre = string.IsNullOrWhiteSpace(_genre.Text) ? GoScriptBuild.Worlds.WorldGenres.Default : _genre.Text,
 			MaxPlayers = (int)_max.Value,
 			Port = (int)_port.Value,
 			WorldFile = _worldPath.Text

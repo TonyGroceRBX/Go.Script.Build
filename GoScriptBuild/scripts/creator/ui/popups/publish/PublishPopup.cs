@@ -47,6 +47,7 @@ public partial class PublishPopup : PopupWindowBase
 		_itemItemGroup.Pressed += OnPlaceItemPressed;
 		_newButton.Pressed += OnCreateNew;
 		_cancelButton.Pressed += QueueFree;
+		GoScriptBuild.Look.GsbLook.Primary(_publishButton);
 
 		_statusLabel = new Label { Visible = false, AutowrapMode = TextServer.AutowrapMode.WordSmart };
 		_listContainer.AddChild(_statusLabel);

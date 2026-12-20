@@ -45,6 +45,7 @@ public partial class StartupSplash : Control
 	public override void _Ready()
 	{
 		_newButton.Pressed += OnNew;
+		GoScriptBuild.Look.GsbLook.PrimaryInPlace(_newButton);
 		_openButton.Pressed += CreatorService.Interface.PromptOpenWorld;
 		_closeButton.Pressed += Close;
 		LanServerDiscoveryHost.ConfigurePublicDirectoryEndpoint(CreatorSettingsService.Instance.Get<string>(CreatorSettingKeys.Network.ServerDirectoryUrl));
@@ -101,12 +102,12 @@ public partial class StartupSplash : Control
 		{
 			Text = CreatorService.Singleton.LanHostGenre,
 			CustomMinimumSize = new(160, 0),
-			PlaceholderText = "Survival"
+			PlaceholderText = GoScriptBuild.Worlds.WorldGenres.Default
 		};
 		genreInput.TextChanged += value => CreatorService.Singleton.LanHostGenre = value;
 		genreRow.AddChild(genreInput);
 		OptionButton genrePresets = new() { CustomMinimumSize = new(140, 0) };
-		foreach (string preset in new[] { "Survival", "Creative", "Adventure", "Roleplay", "Minigames", "Hardcore" })
+		foreach (string preset in GoScriptBuild.Worlds.WorldGenres.All) // GSB: the website's genres
 		{
 			genrePresets.AddItem(preset);
 		}

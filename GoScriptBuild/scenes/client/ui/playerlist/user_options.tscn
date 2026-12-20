@@ -9,11 +9,16 @@ content_margin_left = 8.0
 content_margin_top = 0.0
 content_margin_right = 0.0
 content_margin_bottom = 0.0
-bg_color = Color(0.08627451, 0.098039216, 0.11764706, 0.49803922)
+bg_color = Color(0.06666667, 0.08235294, 0.10980392, 0.85)
 corner_radius_top_left = 8
 corner_radius_top_right = 8
 corner_radius_bottom_right = 8
 corner_radius_bottom_left = 8
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(1, 1, 1, 0.08)
 
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_4fqi5"]
 content_margin_left = 8.0

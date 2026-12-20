@@ -4,7 +4,7 @@
 [ext_resource type="Script" uid="uid://cajmxafb4rca4" path="res://scripts/creator/ui/wizards/new_project/components/TemplatePlaceCard.cs" id="1_fydjh"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_fydjh"]
-bg_color = Color(0.11764706, 0.13333333, 0.16470588, 1)
+bg_color = Color(0.09411765, 0.11764706, 0.16078431, 1)
 corner_radius_top_left = 8
 corner_radius_top_right = 8
 corner_radius_bottom_right = 8
@@ -13,7 +13,7 @@ border_width_left = 1
 border_width_right = 1
 border_width_top = 1
 border_width_bottom = 1
-border_color = Color(0.16470588, 0.18823529, 0.23529412, 1)
+border_color = Color(0.16470588, 0.19607843, 0.25490196, 1)
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_b06r0"]
 bg_color = Color(0.16862745, 0.48235294, 0.72941176, 1)
@@ -23,7 +23,7 @@ corner_radius_bottom_right = 8
 corner_radius_bottom_left = 8
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_c5l2b"]
-bg_color = Color(0.16470588, 0.18823529, 0.23529412, 1)
+bg_color = Color(0.16470588, 0.19607843, 0.25490196, 1)
 corner_radius_top_left = 8
 corner_radius_top_right = 8
 corner_radius_bottom_right = 8
@@ -37,7 +37,7 @@ border_width_left = 2
 border_width_top = 2
 border_width_right = 2
 border_width_bottom = 2
-border_color = Color(0.16470588, 0.18823529, 0.23529412, 0.08627451)
+border_color = Color(0.16470588, 0.19607843, 0.25490196, 0.08627451)
 corner_radius_top_left = 8
 corner_radius_top_right = 8
 corner_radius_bottom_right = 8

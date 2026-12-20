@@ -290,6 +290,7 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 				// Set to default face
 				_headMat.SetShaderParameter(_albedoTexParam, _defaultFace);
 			}
+			GoScriptBuild.Avatar.AvatarHead.UseDefaultFace(_headMat, _albedoTexParam, _defaultFace, HeadMeshInstance); // the default face of this body (proprietary)
 			OnPropertyChanged();
 		}
 	}
@@ -460,7 +461,7 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 
 				// Strip mixamorigNeck/mixamorigHead tracks from every animation so head never warps;
 				// head stays rigidly attached under mixamorigSpine2 and leans naturally with torso.
-				StripNeckHeadTracks(AnimPlayer);
+				if (!GoScriptBuild.Avatar.AvatarRig.KeepsHeadMotion(AvatarGLB)) StripNeckHeadTracks(AnimPlayer);
 
 				// Cache right-arm hold rotations from Fish Overhand Idle track 0.0 so the
 				// right arm stays raised holding the tool during Walk/Sprint/Jump.
@@ -479,7 +480,7 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 			// Make Head (Surface_4) 100% rigid on mixamorigSpine2 so shoulder/arm skin weights
 			// can never dent or warp the head during animations (e.g. jump arm swing).
 			// mixamorigSpine2 is the upper-chest collar bone dead-center between the shoulders.
-			if (HeadMeshInstance != null && Skeleton != null)
+			if (HeadMeshInstance != null && Skeleton != null && !GoScriptBuild.Avatar.AvatarRig.AttachHead(AvatarGLB, Skeleton, HeadMeshInstance, _neckMat))
 			{
 				int spine2Idx = Skeleton.FindBone("mixamorigSpine2");
 				if (spine2Idx >= 0)
@@ -799,11 +800,7 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 
 		Animator.AnimationTree = AnimTree;
 		Animator.AnimatorInit();
-		Animator.ImportAnimationRaw("emote_dance", "Dance");
-		Animator.ImportAnimationRaw("emote_sit", "Sit 01");
-		Animator.ImportAnimationRaw("emote_agree", "Agree");
-
-		Animator.ImportOneShotAnimationRaw("emote_agree", "Agree");
+		GoScriptBuild.Avatar.Emotes.Register(Animator); // GSB: every emote plays a real clip
 		Animator.ImportOneShotAnimationRaw("eat", "Consume", true);
 		Animator.ImportOneShotAnimationRaw("drink", "Drink", true);
 	}
@@ -997,7 +994,7 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 						targetClip = _glbIdleClip;
 					}
 				}
-				else if (Input.IsKeyPressed(Key.Shift))
+				else if (GsbIsRunning(speed)) // GSB: by real speed, not the watching player's Shift key
 				{
 					// Moving + Shift held -> Sprint
 					targetClip = _glbRunClip ?? _glbIdleClip;
@@ -1014,12 +1011,15 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 				}
 			}
 
+			if (GoScriptBuild.Water.SwimAnimation.Drive(this, ref _glbCurrentClip, (float)delta)) targetClip = _glbCurrentClip; // swim clips (proprietary)
+
 			// During hold timer, keep current clip playing (prevents Sprint <-> Idle twitch)
 			if (targetClip == null && _locomotionHoldTimer > 0f)
 				targetClip = _glbCurrentClip;
 			else if (targetClip == null && !string.IsNullOrEmpty(_glbIdleClip))
 				targetClip = _glbIdleClip;
 
+			targetClip = GsbStateClip(targetClip); // GSB: a creator's own state clips
 			// Only Play when clip changes OR not playing AND hold timer expired (prevents sticking/freezing/twitching)
 			if (targetClip != null && (_glbCurrentClip != targetClip || !_glbAnimPlayer.IsPlaying()))
 			{
@@ -1236,9 +1236,10 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 	{
 		_headMat.SetShaderParameter(_facePlanarParam, true);
 		if (HeadMeshInstance?.Mesh == null) return;
-		Aabb box = HeadMeshInstance.Mesh.GetAabb();
+		Aabb box = GoScriptBuild.Avatar.AvatarHead.FaceBox(HeadMeshInstance); // the face area of the sculpted head (proprietary)
 		_headMat.SetShaderParameter(_faceMinParam, box.Position);
 		_headMat.SetShaderParameter(_faceMaxParam, box.End);
+		GoScriptBuild.Avatar.AvatarHead.UseDefaultFace(_headMat, _albedoTexParam, _defaultFace, HeadMeshInstance); // the default face of this body (proprietary)
 	}
 
 	// Never infer a gutter from alpha: transparent artwork belongs to its own face.
@@ -1282,79 +1283,6 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 	// arm and torso triangles did), UV2 interpolated across that empty space and the skin
 	// showed through as holes along every seam. So the mesh is split per triangle and all
 	// three corners get their UV from the triangle's own panel.
-	// The importer may reorder triangles and split vertices. Match rest positions
-	// at the website's millimetre precision, retaining a UV per triangle corner.
-	private sealed class LegacyAtlas
-	{
-		private readonly Dictionary<(Vector3I, Vector3I, Vector3I), Vector2> _corners = new();
-		private readonly HashSet<Vector3I> _positions = [];
-
-		private static (Vector3I, Vector3I, Vector3I) Key(Vector3I a, Vector3I b, Vector3I c)
-			=> b < c ? (a, b, c) : (a, c, b);
-
-		public static Dictionary<string, LegacyAtlas> Load()
-		{
-			Dictionary<string, LegacyAtlas> parts = new(StringComparer.OrdinalIgnoreCase);
-			using var stream = typeof(GoScriptBuildModel).Assembly.GetManifestResourceStream("legacy.uvmap");
-			if (stream == null) return parts;
-			using var reader = new System.IO.BinaryReader(stream);
-			while (stream.Position < stream.Length)
-			{
-				LegacyAtlas atlas = new();
-				parts.Add(reader.ReadString(), atlas);
-				int count = reader.ReadInt32();
-				Vector3I[] p = new Vector3I[3];
-				Vector2[] uv = new Vector2[3];
-				for (int i = 0; i < count; i += 3)
-				{
-					for (int j = 0; j < 3; j++)
-					{
-						p[j] = new(reader.ReadInt16(), reader.ReadInt16(), reader.ReadInt16());
-						atlas._positions.Add(p[j]);
-						uv[j] = new(reader.ReadUInt16() / 65535f, reader.ReadUInt16() / 65535f);
-					}
-					for (int j = 0; j < 3; j++) atlas._corners[Key(p[j], p[(j+1)%3], p[(j+2)%3])] = uv[j];
-				}
-			}
-			return parts;
-		}
-
-		private Vector3I Match(Vector3 vertex)
-		{
-			Vector3 mm = vertex * 1000;
-			var key = (Vector3I)mm.Round();
-			if (_positions.Contains(key)) return key;
-			// Allow a one-unit rounding difference after Godot vertex compression.
-			float best = 3;
-			foreach (var candidate in _positions)
-			{
-				float d = mm.DistanceSquaredTo(candidate);
-				if (d < best) { best = d; key = candidate; }
-			}
-			return key;
-		}
-
-		public Vector2[]? Bake(Vector3[] verts, int[] order, string part)
-		{
-			var positions = Array.ConvertAll(verts, Match);
-			Vector2[] uv = new Vector2[order.Length];
-			int missing = 0;
-			for (int t = 0; t < order.Length; t += 3)
-			{
-				for (int j = 0; j < 3; j++)
-				{
-					var key = Key(positions[order[t+j]], positions[order[t+(j+1)%3]], positions[order[t+(j+2)%3]]);
-					if (!_corners.TryGetValue(key, out uv[t+j])) missing++;
-				}
-			}
-			if (missing == 0) return uv;
-			GD.PushWarning($"[GSB Avatar] {part}: {missing}/{order.Length} atlas corners unmatched");
-			return null;
-		}
-	}
-
-	private static readonly Lazy<Dictionary<string, LegacyAtlas>> LegacyMaps = new(LegacyAtlas.Load);
-
 	private static Godot.Mesh ClothPanelMesh(Godot.Mesh? source, string partPrefix)
 	{
 		if (source is not Godot.ArrayMesh src || src.GetBlendShapeCount() > 0) return source!;
@@ -1412,8 +1340,10 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 			Godot.Collections.Array expanded = SplitPerTriangle(arrays, order, verts.Length);
 			Vector2[] uv2 = new Vector2[order.Length];
 			string dir = "Front";
+			var stored = GoScriptBuild.Avatar.AvatarClothMap.Read(arrays, verts.Length); // the avatar file's own clothing layout, if it has one (proprietary)
 			for (int k = 0; k + 2 < order.Length; k += 3)
 			{
+				if (stored != null) { dir = stored.Triangle(order[k], order[k + 1], order[k + 2]); for (int c = 0; c < 3; c++) uv2[k + c] = ClothPanelUv(partPrefix, stored.Corner(c), dir, Vector3.Zero, Vector3.One); continue; }
 				// Match CharacterPreview's geometric normal, accounting for Godot winding.
 				var a = verts[order[k]];
 				var normal = (verts[order[k + 1]] - a).Cross(verts[order[k + 2]] - a);
@@ -1426,12 +1356,12 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 			if (expanded.Count <= (int)Godot.Mesh.ArrayType.TexUV2)
 				expanded.Resize((int)Godot.Mesh.ArrayType.TexUV2 + 1);
 			expanded[(int)Godot.Mesh.ArrayType.TexUV2] = uv2;
-			if (LegacyMaps.Value.TryGetValue(partPrefix, out var atlas) && atlas.Bake(verts, order, partPrefix) is Vector2[] original)
-				expanded[(int)Godot.Mesh.ArrayType.TexUV] = original;
 			built.AddSurfaceFromArrays(prim, expanded);
 			built.SurfaceSetMaterial(s, src.SurfaceGetMaterial(s));
 		}
 
+		// Keep: undoes the per-corner split and adds detail levels; without it characters lag.
+		built = GoScriptBuild.Avatar.AvatarMeshCompact.Compact(built);
 		built.SetMeta("gsb_cloth_done_" + partPrefix, true);
 		src.SetMeta(metaKey, built);
 		return built;
@@ -1559,6 +1489,7 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 	{
 		// Bind the baked-UV2 meshes. The clothing UV no longer depends on the pose, so
 		// it cannot move while the avatar runs, jumps or dies.
+		BodyShape.ApplyTo(this, AvatarGLB, Skeleton); // bakes the body type and build first (proprietary)
 		if (TorsoMeshInstance != null) TorsoMeshInstance.Mesh = ClothPanelMesh(TorsoMeshInstance.Mesh, "Torso");
 		if (LeftArmMeshInstance != null) LeftArmMeshInstance.Mesh = ClothPanelMesh(LeftArmMeshInstance.Mesh, "LeftArm");
 		if (RightArmMeshInstance != null) RightArmMeshInstance.Mesh = ClothPanelMesh(RightArmMeshInstance.Mesh, "RightArm");
@@ -1808,7 +1739,7 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 
 	private static void ApplyDefaultBodyPart(MeshInstance3D m3d, string k)
 	{
-		m3d.Mesh = GD.Load<Godot.Mesh>($"res://assets/goscriptbuild/avatar/{k}.tres");
+		m3d.Mesh = null; // the old blocky part meshes are gone; the GSB avatar draws the body ({k})
 	}
 
 	private static void ApplyBodyPart(Node source, MeshInstance3D target, string sourceName)
@@ -1878,6 +1809,7 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 	/// <summary>Leaves the death pose at respawn and returns to the idle loop.</summary>
 	public void StopDeathAnimation()
 	{
+		GoScriptBuild.Avatar.AvatarRagdoll.Stop(this); // GSB: stand back up from a ragdoll
 		_deathPlaying = false;
 		ReturnToIdlePose();
 	}
@@ -1961,9 +1893,9 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 				var headAabb = HeadMeshInstance.GetAabb();
 				hatAttach.Position = new Vector3(headAabb.GetCenter().X, headAabb.End.Y, headAabb.GetCenter().Z);
 				hatAttach.Rotation = Vector3.Zero;
-				// Hat meshes are authored in the same model units as the head (the crown is
-				// 0.63 wide, the head 0.52). The old 1/7 scale made every hat tiny.
-				hatAttach.Scale = Vector3.One;
+				// Hats were made for a head 0.52 wide; scale them to this head's width.
+				hatAttach.Scale = Vector3.One * GoScriptBuild.Avatar.AvatarRig.HatScale(headAabb);
+				GoScriptBuild.Avatar.AvatarHead.PlaceHatMount(hatAttach, HeadMeshInstance); // the sculpted head: on the skull, oval like it (proprietary)
 				HeadMeshInstance.AddChild(hatAttach);
 			}
 			return hatAttach;
@@ -2115,7 +2047,7 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 
 		foreach (Instance item in GetChildren())
 		{
-			if (item is Accessory or Clothing)
+			if (item is Accessory or Clothing or BodyShape or OutfitPart)
 			{
 				item.Delete();
 			}
@@ -2208,6 +2140,8 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 		RightArmColor = Color.FromString(data.Colors.RightArm, _warmSkinTone);
 		LeftLegColor = Color.FromString(data.Colors.LeftLeg, _charcoalGray);
 		RightLegColor = Color.FromString(data.Colors.RightLeg, _charcoalGray);
+		BodyShape.LoadFromAvatar(this, data.Extra);
+		OutfitPart.LoadFromAvatar(this, data.Extra, loadTool || loadToolNpc); // 3D outfit parts; hand parts are tools (proprietary)
 
 		bool hasTool = false;
 
@@ -2278,8 +2212,9 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 
 		// Guests, offline play and the local play test have no website avatar, so they get
 		// the built-in guest shirt and pants. A signed-in website account gets exactly what
-		// the website shows: if the account has no shirt, the avatar has no shirt.
+		// the website shows: its own clothes, and the default shirt or pants where it wears none.
 		if (avatarData == null) AddDefaultClothing();
+		else GoScriptBuild.Avatar.AvatarCover.Cover(this); // GSB: no account goes bare (proprietary)
 
 		AssetLoadCheckout();
 
@@ -2403,8 +2338,8 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 		_glbAnimPlayer.Play(_glbToolIdleClip);
 		_glbAnimPlayer.Seek(0.0, true);
 
-		string[] rightArmBones = { "mixamorigRightShoulder", "mixamorigRightArm",
-			"mixamorigRightForeArm", "mixamorigRightHand" };
+		string[] rightArmBones = [ "mixamorigRightShoulder", "mixamorigRightArm",
+			"mixamorigRightForeArm", "mixamorigRightHand", ..GoScriptBuild.Avatar.AvatarRig.RightHandBones ];
 
 		foreach (var bone in rightArmBones)
 		{

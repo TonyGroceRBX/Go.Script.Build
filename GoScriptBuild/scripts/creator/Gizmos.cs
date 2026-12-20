@@ -400,7 +400,7 @@ public sealed partial class Gizmos : Node
 
 		if (CreatorService.Interface.ToolMode == ToolModeEnum.Scale && selectionValid)
 		{
-			bool singlePartSelected = Selected.Count == 1 && Selected[0] is Part;
+			bool singlePartSelected = Selected.Count == 1 && Selected[0] is Part or GoScriptBuild.Datamodel.Water; // GSB: water resizes like a part
 			Resize.Visible = singlePartSelected;
 			Scale.Visible = !singlePartSelected;
 		}

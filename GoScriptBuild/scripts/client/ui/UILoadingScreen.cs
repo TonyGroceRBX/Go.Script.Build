@@ -40,6 +40,7 @@ public partial class UILoadingScreen : Control
 		}
 		_gameThumbnailImage = new();
 		_gameIconImage = new();
+		GoScriptBuild.Look.GsbLook.Brand(this);
 
 		_entry = GetNode<ClientEntry>("../../");
 		if (_entry.IsNetEssentialsReady)

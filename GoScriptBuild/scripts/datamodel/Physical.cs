@@ -116,6 +116,7 @@ public partial class Physical : Dynamic
 			{
 				UpdateFreeze();
 			}
+			if (!_anchored) GoScriptBuild.Physics.AutoWelding.OnUnanchored(this); // GSB: AutoWeld
 
 			if (_anchored)
 			{
@@ -213,11 +214,13 @@ public partial class Physical : Dynamic
 		_appliedMask = _collisionMask;
 		collisionObject3D.CollisionLayer = layers;
 		collisionObject3D.CollisionMask = _collisionMask;
+		GoScriptBuild.Vehicles.VehiclePush.Apply(this, collisionObject3D); // GSB: characters cannot push a vehicle
 	}
 
 	internal void UpdateFreeze()
 	{
 		bool finalVal = _anchored;
+		if (GoScriptBuild.Physics.HeldParts.IsHeld(this)) finalVal = true; // GSB: a held tool's parts do not fall away from it
 
 		if (Root != null && Root.Network != null)
 		{
@@ -281,7 +284,7 @@ public partial class Physical : Dynamic
 		{
 			// Stop collision override if player's not ready
 			if (this is Player plr && !plr.IsReady) { return; }
-			bool setTo = !_canCollide;
+			bool setTo = !_canCollide || GoScriptBuild.Water.PartWater.IsNotSolid(this); // GSB: water parts let things in
 
 #if CREATOR
 			if (Root != null && Root.SessionType == World.SessionTypeEnum.Creator)
@@ -617,6 +620,7 @@ public partial class Physical : Dynamic
 	internal void EnableCanTouch()
 	{
 		EnsureTouchArea();
+		GoScriptBuild.Physics.HeldParts.Listening(this); // GSB: a held part that is listened to rejoins the simulation
 
 		if (!_canTouch)
 		{
@@ -1273,7 +1277,7 @@ public partial class Physical : Dynamic
 	internal void ApplyForceFromPlayer(Vector3 force)
 	{
 		if (Anchored) return;
-		if (this is not Entity) return;
+		if (this is not Entity || GoScriptBuild.Vehicles.VehicleCrew.IgnoresPlayerPush(this)) return; // GSB: walking into a vehicle does not push it
 		((RigidBody3D)GDNode).ApplyCentralImpulse(force);
 	}
 
@@ -1297,6 +1301,7 @@ public partial class Physical : Dynamic
 
 	private void BodyShapeEntered(Rid bodyRid, Node3D body, long bodyShapeIndex, long localShapeIndex)
 	{
+		if (body is not CollisionObject3D && Terrain.OnPartTouch(this, body, entered: true)) return; // GSB: touching the ground
 		if (body is not CollisionObject3D collisionBody)
 			return;
 
@@ -1309,6 +1314,7 @@ public partial class Physical : Dynamic
 
 	private void BodyShapeExited(Rid bodyRid, Node3D body, long bodyShapeIndex, long localShapeIndex)
 	{
+		if (body is not CollisionObject3D && Terrain.OnPartTouch(this, body, entered: false)) return; // GSB: leaving the ground
 		if (body is not CollisionObject3D collisionBody)
 			return;
 

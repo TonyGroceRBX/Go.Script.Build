@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ccsxil56kjjtq"
-path="res://.godot/imported/5am.png-59c1a6aac3d186e0755d5a293be8146c.ctex"
+uid="uid://bxfpbfnb8g3rp"
+path="res://.godot/imported/MovingPart.svg-0000dd9ba3fcaac228eb8a9083f0385f.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/textures/creator/banner/5am.png"
-dest_files=["res://.godot/imported/5am.png-59c1a6aac3d186e0755d5a293be8146c.ctex"]
+source_file="res://assets/textures/datamodel/MovingPart.svg"
+dest_files=["res://.godot/imported/MovingPart.svg-0000dd9ba3fcaac228eb8a9083f0385f.ctex"]
 
 [params]
 
@@ -38,3 +38,6 @@ process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
 detect_3d/compress_to=1
+svg/scale=1.0
+editor/scale_with_editor_scale=false
+editor/convert_colors_with_editor_theme=false

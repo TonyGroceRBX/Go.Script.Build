@@ -18,7 +18,7 @@ public partial class DebugConsole : Control
 	private const string ServerColorHex = "#2B7BBA";
 	private const string ClientColorHex = "#F95D5D";
 	private const string AddonColorHex = "#4FE883";
-	private const string NoneColorHex = "#9BA3B0";
+	private const string NoneColorHex = "#9AA6B8";
 
 	private const int MaxLogLength = 16384;
 

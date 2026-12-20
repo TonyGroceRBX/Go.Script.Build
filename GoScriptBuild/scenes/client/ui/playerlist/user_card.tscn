@@ -8,14 +8,14 @@ content_margin_left = 4.0
 content_margin_top = 4.0
 content_margin_right = 4.0
 content_margin_bottom = 4.0
-bg_color = Color(1, 1, 1, 0.49803922)
+bg_color = Color(1, 1, 1, 0.85)
 corner_radius_top_left = 8
 corner_radius_top_right = 8
 corner_radius_bottom_right = 8
 corner_radius_bottom_left = 8
 
 [node name="UserCard" type="PanelContainer" unique_id=2105612235 node_paths=PackedStringArray("_usernameLabel", "_statsContainer", "_badgeRect")]
-self_modulate = Color(0.08, 0.08, 0.08, 1)
+self_modulate = Color(0.06666667, 0.08235294, 0.10980392, 1)
 custom_minimum_size = Vector2(0, 48)
 theme = ExtResource("1_w62j6")
 theme_override_styles/panel = SubResource("StyleBoxFlat_w62j6")

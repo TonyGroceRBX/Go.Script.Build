@@ -137,7 +137,10 @@ public sealed partial class Menu : PanelContainer
 					},
 					Pressed = CreatorService.SaveCurrentFileAs
 				},
+				new MenuButtonItem() { Text = "Save as One File (.gsb)...", RequireGameOpen = true, Pressed = GoScriptBuild.Projects.ProjectShare.SaveAsOneFile },
+				new MenuButtonItem() { Text = "Version History...", RequireGameOpen = true, Pressed = GoScriptBuild.Projects.ProjectHistoryDialog.Open },
 				new MenuSeperatorItem(),
+				new MenuButtonItem() { Text = "Team Create...", Pressed = GoScriptBuild.TeamCreate.TeamCreateDialog.Open },
 				new MenuButtonItem() {
 					Text = "Publish",
 					RequireGameOpen = true,
@@ -322,6 +325,10 @@ public sealed partial class Menu : PanelContainer
 						World.Current?.CreatorContext.Selections.GroupSelected(Datamodel.Creator.CreatorHistory.GroupAsEnum.RigidBody);
 					}
 				},
+				new MenuButtonItem() { Text = "Union", KeyShortcut = new() { Events = [new InputEventKey() { CtrlPressed = true, ShiftPressed = true, Keycode = Key.U }] }, Pressed = GoScriptBuild.Parts.Unions.UnionSelected }, // GSB: unions
+				new MenuButtonItem() { Text = "Negate", KeyShortcut = new() { Events = [new InputEventKey() { CtrlPressed = true, ShiftPressed = true, Keycode = Key.N }] }, Pressed = GoScriptBuild.Parts.Unions.NegateSelected }, // GSB: unions
+				new MenuButtonItem() { Text = "Intersect", Pressed = GoScriptBuild.Parts.Unions.IntersectSelected }, // GSB: unions
+				new MenuButtonItem() { Text = "Separate", KeyShortcut = new() { Events = [new InputEventKey() { CtrlPressed = true, ShiftPressed = true, Keycode = Key.E }] }, Pressed = GoScriptBuild.Parts.Unions.SeparateSelected }, // GSB: unions
 				new MenuSeperatorItem(),
 				new MenuButtonItem() {
 					Text = "Import",
@@ -468,7 +475,7 @@ public sealed partial class Menu : PanelContainer
 				new MenuButtonItem() {
 					Text = "Report a Bug",
 					Pressed = () => {
-						OS.ShellOpen($"{BrandConfig.MainEndpoint}forums");
+						OS.ShellOpen($"{BrandConfig.MainEndpoint}forums?channel=feedback-bugs"); // GSB: the bug-report forum channel
 					}
 				},
 			]

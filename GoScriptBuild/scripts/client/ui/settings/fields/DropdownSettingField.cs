@@ -18,10 +18,10 @@ public sealed partial class DropdownSettingField : MenuButton
 		Flat = false;
 		Text = _selectedLabel;
 
-		AddThemeStyleboxOverride("normal", CreateStyleBox(new Color(0x1E222Aff), new Color(0x2A303Cff)));
-		AddThemeStyleboxOverride("hover", CreateStyleBox(new Color(0x2A303Cff), new Color(0x2A303Cff)));
-		AddThemeStyleboxOverride("pressed", CreateStyleBox(new Color(0x2B7BBAff), new Color(0x2A303Cff)));
-		AddThemeStyleboxOverride("focus", CreateStyleBox(new Color(0x1E222Aff), new Color(0x2B7BBAff)));
+		AddThemeStyleboxOverride("normal", CreateStyleBox(new Color(0x181E29ff), new Color(0x2A3241ff)));
+		AddThemeStyleboxOverride("hover", CreateStyleBox(new Color(0x2A3241ff), new Color(0x2A3241ff)));
+		AddThemeStyleboxOverride("pressed", CreateStyleBox(new Color(0x2B7BBAff), new Color(0x2A3241ff)));
+		AddThemeStyleboxOverride("focus", CreateStyleBox(new Color(0x181E29ff), new Color(0x2B7BBAff)));
 		AddThemeColorOverride("font_color", Colors.White);
 		AddThemeColorOverride("font_hover_color", Colors.White);
 		AddThemeColorOverride("font_pressed_color", Colors.White);

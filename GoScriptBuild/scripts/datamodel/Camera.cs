@@ -549,6 +549,7 @@ public sealed partial class Camera : Dynamic
 
 				// Fliter only clipping layers
 				_clipQuery.CollisionMask = Entity.CameraClipCollisionLayerMask;
+				_clipQuery.Exclude = GoScriptBuild.Vehicles.VehicleCamera.ClipExclusions(this); // GSB: not the vehicle you sit in
 
 				using Dictionary result = spaceState.IntersectRay(_clipQuery);
 

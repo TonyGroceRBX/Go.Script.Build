@@ -177,6 +177,7 @@ public sealed partial class LuauProvider : IScriptLanguageProvider
 		state.PushCFunction(LuaCoroutineRunning, "coroutine.running");
 		state.SetField(-2, "running");
 
+		RegisterTaskLibrary(state); // task library (proprietary)
 		RegisterLuaExtensions(state);
 
 		state.PushVector(Vector3.Zero);
@@ -763,6 +764,7 @@ public sealed partial class LuauProvider : IScriptLanguageProvider
 			else
 			{
 				string errContent = $"[{script.LuaPath}] {e.Message}";
+				errContent += ScriptErrorHelp.For(e.Message, script.LuaPath); // error help (proprietary)
 				string? traceback;
 				lock (thread)
 				{

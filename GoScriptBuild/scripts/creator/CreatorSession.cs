@@ -321,6 +321,7 @@ public partial class CreatorSession : Node, IDisposable
 			try
 			{
 				GoScriptBuildFormat.LoadWorld(root, worldData, migrateCoords);
+				GoScriptBuild.Projects.InlineScriptFiles.LinkAll(root); // scripts with inline code get a .luau file, so saving keeps them
 				root.InvokeReady();
 			}
 			catch (Exception ex)

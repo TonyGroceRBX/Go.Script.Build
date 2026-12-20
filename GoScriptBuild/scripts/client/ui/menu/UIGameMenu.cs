@@ -175,6 +175,7 @@ public partial class UIGameMenu : Control
 			if (scene != null)
 			{
 				view = scene.Instantiate<UIMenuViewBase>();
+				view.Menu = this; // before AddChild: a view's _Ready reads it (the report button did and threw)
 				_viewContainer.AddChild(view);
 				_loadedViews[switchTo] = view;
 			}

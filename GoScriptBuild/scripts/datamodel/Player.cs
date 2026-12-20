@@ -27,7 +27,6 @@ public sealed partial class Player : NPC
 {
 	private const double MaxAFKTime = 60 * 15;
 	private const float CameraHeight = 2f;
-	public const string CreatorHeadScene = "res://scenes/creator/livecollab/head.tscn";
 	public const string BubbleChatScene = "res://scenes/client/spatial/chat/bubble_chat.tscn";
 	public const string BadgeImageDirPath = "res://assets/textures/client/ui/playerlist/badges/";
 	private static readonly Dictionary<string, string> _badgePathCache = [];
@@ -483,42 +482,13 @@ public sealed partial class Player : NPC
 	public Inventory Backpack => Inventory;
 
 	// Emotes visible in emote wheel
-	public static readonly string[] EmoteWheelList =
-	[
-		"wave",
-		"dance",
-		"dance2",
-		"helicopter",
-		"sit",
-		"agree",
-		"disagree",
-	];
+	public static readonly string[] EmoteWheelList = GoScriptBuild.Avatar.Emotes.Wheel; // GSB: our emotes
 
 	// List of all emotes
-	public static readonly string[] EmoteList =
-	[
-		"wave",
-		"dance",
-		"helicopter",
-		"sit",
-		"point",
-		"agree",
-		"disagree",
-		"scream",
-		"dance2",
-		"disappointed",
-	];
+	public static readonly string[] EmoteList = GoScriptBuild.Avatar.Emotes.Names; // GSB: our emotes
 
 	// Oneshot emotes
-	public static readonly string[] OneShotEmoteList =
-	[
-		"wave",
-		"point",
-		"disagree",
-		"agree",
-		"scream",
-		"disappointed",
-	];
+	public static readonly string[] OneShotEmoteList = GoScriptBuild.Avatar.Emotes.OneShotNames; // GSB: our emotes
 
 	public override void InitGDNode()
 	{
@@ -741,6 +711,7 @@ public sealed partial class Player : NPC
 			UpdateCamera(delta);
 			return;
 		}
+		GoScriptBuild.Spawning.EdgeSlip.Apply(this, delta); // GSB: slide off a ledge the body's middle is not over
 
 		Environment.RayResult? ray = Root.Environment.CurrentCamera?.ScreenPointToRay(Root.Input.MousePosition, passthroughMask: 1 << 0);
 		if (ray.HasValue && ray.Value.Instance is Physical p)
@@ -895,7 +866,7 @@ public sealed partial class Player : NPC
 		UnequipTool();
 		Velocity = Vector3.Zero;
 		// Every peer plays the bundled death clip while the server counts down to respawn.
-		if (Character is GoScriptBuildModel model) model.PlayDeathAnimation();
+		if (Character is GoScriptBuildModel model && !GoScriptBuild.Avatar.AvatarRagdoll.TryStart(this, model)) model.PlayDeathAnimation(); // GSB: ragdoll unless the world turned it off
 		if (!Root.Network.IsServer) return; // Respawn on server only
 
 		// A very large or zero RespawnTime in a world left the death pose on screen forever.
@@ -1067,14 +1038,14 @@ public sealed partial class Player : NPC
 			// Always stand upright and above the spawn part. A spawn part that is rotated
 			// (or has a sideways Up axis) used to spawn players lying on their face.
 			// Feet just above the top face of the spawn part (no drop, no floating).
-			Position = spawnpoint.Position + Vector3.Up * (spawnpoint.Size.Y / 2 + 0.1f);
+			Position = GoScriptBuild.Spawning.SpawnPlacement.Place(this, spawnpoint.Position + Vector3.Up * (spawnpoint.Size.Y / 2 + 0.1f)); // GSB: feet, not the body's middle, on the spawn
 			// Keep only the yaw of the original spawn rotation; roll and pitch would lay the player down.
 			Quaternion spawnRotation = new Quaternion(spawnpoint.Up, Vertical) * spawnpoint.Quaternion;
 			Quaternion = new Quaternion(Vector3.Up, spawnRotation.GetEuler().Y);
 		}
 		else
 		{
-			Position = DefaultSpawnLocation;
+			Position = GoScriptBuild.Spawning.SpawnPlacement.Place(this, DefaultSpawnLocation); // GSB: lifted out of terrain
 			Quaternion = new Quaternion(Vector3.Up, Vertical);
 		}
 
@@ -1190,6 +1161,7 @@ public sealed partial class Player : NPC
 		UseBubbleChat = Root.PlayerDefaults.UseBubbleChat;
 		AutoLoadAppearance = Root.PlayerDefaults.AutoLoadAppearance;
 		MovementMode = Root.PlayerDefaults.MovementMode;
+		ApplyWaterDefaults(); // swimming and air (proprietary)
 
 		if (Character is GoScriptBuildModel ptmodel)
 		{

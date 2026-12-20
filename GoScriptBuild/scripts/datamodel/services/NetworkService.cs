@@ -39,8 +39,8 @@ public sealed partial class NetworkService : Instance
 {
 	private const int PingIntervalMs = 250; // Ping interval
 	private const int AuthWaitTimeoutSec = 30; // Time wait before user disconnects due to auth timeout
-	private const int HeartbeatIntervalSec = 10; // Server heartbeat interval
-	private const int HeartbeatBeforeCheckPlayers = 5; // Server wait before checking players
+	private const int HeartbeatIntervalSec = 30; // Server heartbeat interval (30 s keeps website requests low; the site treats 90 s of silence as offline)
+	private const int HeartbeatBeforeCheckPlayers = 2; // Server wait before checking players (about 60 s)
 	private const float ConnectTimeoutSec = 90; // Timeout kick if player stops loading
 	private const float MaxConnectTimeSec = 600;
 	private const float LoadProgressIntervalSec = 5;
@@ -924,7 +924,7 @@ public sealed partial class NetworkService : Instance
 		APIUserInfo userData;
 		try
 		{
-			validateRes = new() { CanChat = true, UserID = testUserID, IsCreator = false, IsAgeRestricted = false };
+			validateRes = new() { CanChat = true, UserID = testUserID, IsCreator = false, IsAgeRestricted = false, VoiceChat = true };
 			if (IsHostedServer)
 			{
 				validateRes = await GoScriptBuildServerAPI.ValidatePlayer(userToken, PlaceId);
@@ -964,6 +964,7 @@ public sealed partial class NetworkService : Instance
 				}
 				else
 				{
+					if (GoScriptBuild.Networking.GuestPolicy.Blocks(Root)) { DisconnectPeer(peerID, GoScriptBuild.Networking.GuestPolicy.BlockedMessage, DisconnectionCodeEnum.AuthFailure); return; }
 					userData = new() { Username = "Guest " + peerID.ToString(), Id = lanUserID, IsStaff = false };
 				}
 			}
@@ -1061,6 +1062,7 @@ public sealed partial class NetworkService : Instance
 		// Apply validation data
 		plr.IsCreator = validateRes.IsCreator;
 		plr.IsAgeRestricted = validateRes.IsAgeRestricted;
+		plr.VoiceAllowed = validateRes.VoiceChat; // voice chat (proprietary)
 		plr.CanChat = validateRes.CanChat;
 
 		plr.UserPlatform = (ClientPlatformEnum)platform;
@@ -1096,6 +1098,7 @@ public sealed partial class NetworkService : Instance
 		}
 
 		plr.Parent = _players;
+		GoScriptBuild.Guilds.GuildTeams.OnJoined(plr, validateRes.Guilds); // guild teams (proprietary)
 
 		if (LocalAccountMode && _localFriends != null)
 		{
@@ -1190,6 +1193,7 @@ public sealed partial class NetworkService : Instance
 		GSB.Print("Connected to server");
 		ClientConnected = true;
 		ClientConnectedToServer?.Invoke();
+		GoScriptBuild.Voice.VoiceClient.Attach(Root); // voice chat (proprietary)
 		placeReplicationStartTime = Time.GetTicksMsec();
 		SendLoadProgress();
 	}

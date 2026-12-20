@@ -99,7 +99,7 @@ public static class LuaTemplateIndex
 		string needle = (word ?? string.Empty).Trim().ToLowerInvariant();
 		List<CodeEditCompletionItem> items = [];
 
-		foreach (Template t in BuiltIn.Concat(_user))
+		foreach (Template t in BuiltIn.Concat(GoScriptBuild.Scripting.ScriptTemplates.Extra).Concat(_user)) // more templates (proprietary)
 		{
 			if (t.Json != jsonFile) continue;
 			if (needle.Length > 0 && !t.Key.StartsWith(needle, StringComparison.Ordinal) && !t.Key.Contains(needle, StringComparison.Ordinal)) continue;

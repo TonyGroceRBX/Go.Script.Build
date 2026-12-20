@@ -11,7 +11,7 @@ bg_color = Color(0.16862745, 0.48235294, 0.72941176, 0.3764706)
 border_width_top = 1
 border_width_right = 1
 border_width_bottom = 1
-border_color = Color(0.16470588, 0.18823529, 0.23529412, 1)
+border_color = Color(0.16470588, 0.19607843, 0.25490196, 1)
 corner_radius_top_right = 2
 corner_radius_bottom_right = 2
 
@@ -22,7 +22,7 @@ corner_radius_bottom_right = 2
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_qt6xe"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_kmo8u"]
-bg_color = Color(0.16470588, 0.18823529, 0.23529412, 1)
+bg_color = Color(0.16470588, 0.19607843, 0.25490196, 1)
 corner_radius_top_left = 2
 corner_radius_top_right = 2
 corner_radius_bottom_right = 2
@@ -38,7 +38,7 @@ border_width_left = 1
 border_width_top = 1
 border_width_right = 1
 border_width_bottom = 1
-border_color = Color(0.16470588, 0.18823529, 0.23529412, 1)
+border_color = Color(0.16470588, 0.19607843, 0.25490196, 1)
 corner_radius_top_left = 2
 corner_radius_top_right = 2
 corner_radius_bottom_right = 2
@@ -53,8 +53,8 @@ LineEdit/styles/focus = SubResource("StyleBoxEmpty_2rvt1")
 LineEdit/styles/normal = SubResource("StyleBoxFlat_j2m1a")
 PopupMenu/font_sizes/font_size = 14
 TabContainer/styles/panel = SubResource("StyleBoxEmpty_o37tc")
-Tree/colors/font_color = Color(0.60784314, 0.63921569, 0.69019608, 1)
-Tree/colors/font_hovered_color = Color(0.60784314, 0.63921569, 0.69019608, 1)
+Tree/colors/font_color = Color(0.60392157, 0.65098039, 0.72156863, 1)
+Tree/colors/font_hovered_color = Color(0.60392157, 0.65098039, 0.72156863, 1)
 Tree/constants/draw_guides = 0
 Tree/constants/icon_max_width = 18
 Tree/constants/v_separation = 6

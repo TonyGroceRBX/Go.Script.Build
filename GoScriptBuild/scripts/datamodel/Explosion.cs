@@ -141,6 +141,7 @@ public partial class Explosion : Dynamic
 			}
 		}
 
+		BlastGround(); // GSB: crater, dug on every machine
 		if (Root.Network.IsServer)
 		{
 			Instance[] overlaps = Root.Environment.OverlapSphere(Position, Radius);
@@ -186,12 +187,13 @@ public partial class Explosion : Dynamic
 					Vector3 force = direction * forceMagnitude / 100;
 
 					e.AddForce(force, Physical.ForceModeEnum.Impulse);
+					BlastHit(e); // GSB: puncture
 
 					if (_affectWelds)
 					{
 						foreach (Weld w in Weld.GetWeldsFor(e))
 						{
-							if (w.Enabled)
+							if (w.Enabled && BlastCanBreak(w)) // GSB: NoWeldBreaks parts
 								w.Break();
 						}
 					}

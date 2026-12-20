@@ -36,7 +36,7 @@ public sealed partial class ClientSettingsService : SettingsServiceBase
 
 		if (!settingsExists)
 		{
-			GraphicsPreset autoPreset = GraphicsAutoDetector.Detect();
+			GraphicsPreset autoPreset = GoScriptBuild.Graphics.HardwareTier.DetectPreset(); // GSB: reads the real graphics card
 			Set(SharedSettingKeys.Graphics.Preset, autoPreset);
 
 			GraphicsBenchmarker benchmarker = new();
@@ -51,7 +51,7 @@ public sealed partial class ClientSettingsService : SettingsServiceBase
 		}
 
 		RenderingMethodOption renderingMethod = Get<RenderingMethodOption>(SharedSettingKeys.Graphics.RenderingMethod);
-		RenderingDeviceSwitcher.Switch(renderingMethod);
+		RenderingDeviceSwitcher.Switch(GoScriptBuild.Graphics.AutoRenderer.Resolve(renderingMethod)); // GSB: Auto picks by hardware
 
 		if (!settingsExists)
 			QueueSave();

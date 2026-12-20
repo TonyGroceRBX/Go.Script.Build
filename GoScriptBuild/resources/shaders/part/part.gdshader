@@ -20,6 +20,8 @@ uniform float studs_per_tile = 2.0;
 // Anti-repetition (proprietary).
 #include "res://assets/goscriptbuild/shaders/part_detiling.gdshaderinc"
 
+#include "res://assets/goscriptbuild/weather/weather.gdshaderinc" // GSB: weather (snow, wet)
+
 varying vec3 v_local_pos;
 varying vec3 v_local_normal;
 varying vec3 v_object_scale;
@@ -87,9 +89,9 @@ void fragment() {
 		NORMAL_MAP = DETILED(normal_tex, uv).rgb;
 	}
 
-	ALBEDO = albedo_color.rgb;
+	ALBEDO = gsb_weather_albedo(albedo_color.rgb, NORMAL, INV_VIEW_MATRIX); // GSB: weather
 	SPECULAR = metallic_specular;
-	ROUGHNESS = roughness_tex * roughness;
+	ROUGHNESS = gsb_weather_roughness(roughness_tex * roughness, NORMAL, INV_VIEW_MATRIX); // GSB: weather
 	METALLIC = metallic_tex * metallic;
 
 	if (emissive_strength > 0.0) {

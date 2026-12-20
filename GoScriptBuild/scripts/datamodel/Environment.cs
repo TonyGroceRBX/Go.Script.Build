@@ -442,6 +442,7 @@ public sealed partial class Environment : Instance
 			instance = (Instance?)GetNetObjFromProxy(r);
 		}
 
+		instance ??= Terrain.FromCollider(collider); // GSB: ground hits name the Terrain
 		return instance;
 	}
 
@@ -500,7 +501,7 @@ public sealed partial class Environment : Instance
 			Node collider = (Node)(GodotObject)result["collider"];
 			Instance? i = ColliderToInstance(collider);
 
-			if (i != null)
+			if (i != null && i is not Terrain) // GSB: overlaps list things on the ground, not the ground
 			{
 				intersects.Add(i);
 			}
@@ -705,6 +706,7 @@ public sealed partial class Environment : Instance
 		[ScriptProperty] public Vector3 Normal { get; set; }
 		[ScriptProperty] public float Distance { get; set; }
 		[ScriptProperty] public Instance? Instance { get; set; }
+		[ScriptProperty] public readonly string Material => GoScriptBuild.Combat.HitMaterial.Of(Instance, Position); // GSB
 
 		public override readonly int GetHashCode()
 		{

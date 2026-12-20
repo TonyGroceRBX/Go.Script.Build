@@ -6,12 +6,12 @@
 [ext_resource type="PackedScene" uid="uid://dbaked5s53qqn" path="res://scenes/shared/loader.tscn" id="3_lg06a"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_ksoaw"]
-bg_color = Color(0.11764706, 0.13333333, 0.16470588, 1)
+bg_color = Color(0.09411765, 0.11764706, 0.16078431, 1)
 border_width_left = 1
 border_width_right = 1
 border_width_top = 1
 border_width_bottom = 1
-border_color = Color(0.16470588, 0.18823529, 0.23529412, 1)
+border_color = Color(0.16470588, 0.19607843, 0.25490196, 1)
 
 [node name="Publish" type="Window" unique_id=1539327050 node_paths=PackedStringArray("_listContainer", "_itemInfoView", "_itemNameLabel", "_itemLastUpdatedLabel", "_itemCreatedAtLabel", "_itemIconRect", "_loadingView", "_newButton", "_cancelButton", "_publishButton")]
 oversampling_override = 1.0

@@ -219,6 +219,9 @@ public sealed partial class Globals : Node
 
 		GetTree().AutoAcceptQuit = false;
 		GetTree().QuitOnGoBack = false;
+#if CREATOR
+		GoScriptBuild.TeamCreate.TeamInviteLink.Watch(ReadCmdArgs());
+#endif
 
 		// Link with GoScriptBuild's Private API Components
 		// NOTE: If you wanted to implement your own, search for "MissingComponentException" to see which part requires it.

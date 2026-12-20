@@ -3,6 +3,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 using Godot;
+using Plane = Godot.Plane; // GSB: Datamodel.Plane (the aircraft object) shares the name
 using GoScriptBuild.Datamodel;
 using GoScriptBuild.Utils;
 using System;

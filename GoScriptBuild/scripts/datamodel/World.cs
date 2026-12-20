@@ -775,6 +775,8 @@ public sealed partial class World : Instance
 			achievementsService.NetworkParent = this;
 		}
 
+		if (FindChild<VoiceChatService>("VoiceChat") == null) { VoiceChatService voice = Globals.LoadInstance<VoiceChatService>(Root); voice.NameOverride = "VoiceChat"; voice.NetworkParent = this; } // voice chat (proprietary)
+
 		CoreUIService? coreUIService = FindChild<CoreUIService>("CoreUI");
 		if (coreUIService == null)
 		{

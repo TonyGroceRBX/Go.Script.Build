@@ -115,9 +115,11 @@ public partial class CreatorEntry : Node
 	{
 		if (_pendingProjectPath != null)
 		{
-			_ = CreatorService.Singleton.CreateNewSession(_pendingProjectPath);
+			_ = GoScriptBuild.Projects.ProjectShare.Open(_pendingProjectPath); // a one-file .gsb project is unpacked first
 			_pendingProjectPath = null;
 		}
+
+		GoScriptBuild.Projects.ProjectShare.RegisterFileType(); // double-clicking a .gsb opens this Creator
 
 		// Add web integration docks to Creator UI
 		_ = AddWebDocksAsync();
@@ -147,21 +149,12 @@ public partial class CreatorEntry : Node
 		tabs.SetTabIcon(index, Globals.LoadUIIcon("play"));
 		tabs.SetTabTooltip(index, "Browse and preview rig clips. This tab sits above the console in the bottom dock.");
 		var split = gui?.GetNodeOrNull<VSplitContainer>("Splitter/Center");
-		tabs.TabChanged += which => AnimateBottomDock(split, which == index);
+		tabs.TabChanged += which => GoScriptBuild.CreatorUI.BottomDockSize.TabChanged(split, which == index); // GSB: grows for Animations, restores after
 		AnimatePanelIn(dock);
 	}
 
 	/// <summary>True once the Animations tab exists in the bottom dock.</summary>
 	internal bool AnimationBrowserDidMount { get; private set; }
-
-	/// <summary>Grows or shrinks the bottom dock so the selected tab fits.</summary>
-	private static void AnimateBottomDock(VSplitContainer? split, bool expanded)
-	{
-		if (split == null || !GodotObject.IsInstanceValid(split)) return;
-		Tween tween = split.CreateTween();
-		tween.SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
-		tween.TweenProperty(split, "split_offset", expanded ? -380 : -240, 0.22);
-	}
 
 	/// <summary>Fade and lift the new panel so the move is easy to follow.</summary>
 	private static void AnimatePanelIn(Control panel)

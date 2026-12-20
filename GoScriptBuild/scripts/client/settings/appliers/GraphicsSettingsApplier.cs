@@ -21,6 +21,7 @@ public sealed partial class GraphicsSettingsApplier : Node
 	public override void _Ready()
 	{
 		Settings?.Changed += OnChanged;
+		if (Settings != null) GoScriptBuild.Graphics.FrameRateGovernor.Attach(this, Settings, GetRenderViewport); // GSB: target framerate, upscaler, auto quality
 
 		ApplyPostProcessing();
 		ApplyViewportSettings();
@@ -106,7 +107,7 @@ public sealed partial class GraphicsSettingsApplier : Node
 	private void ApplyRenderScale()
 	{
 		float renderScale = Settings!.Get<float>(SharedSettingKeys.Graphics.RenderScale);
-		GetRenderViewport().Scaling3DScale = renderScale;
+		GoScriptBuild.Graphics.FrameRateGovernor.ApplyBaseScale(this, GetRenderViewport(), renderScale); // GSB: may scale lower to hold the framerate
 	}
 
 	private void ApplyScreenSpaceAA()
@@ -124,6 +125,7 @@ public sealed partial class GraphicsSettingsApplier : Node
 
 	private void ApplyEffectsQuality()
 	{
+		GoScriptBuild.Datamodel.Water.LowQuality = Settings!.Get<EffectsQualityOption>(SharedSettingKeys.PostProcessing.EffectsQuality) == EffectsQualityOption.Low; // GSB: cheap water on Low
 		if (!SharedSettingsRegistry.IsSupported(SharedSettingKeys.PostProcessing.EffectsQuality)) return;
 
 		EffectsQualityOption quality = Settings!.Get<EffectsQualityOption>(SharedSettingKeys.PostProcessing.EffectsQuality);

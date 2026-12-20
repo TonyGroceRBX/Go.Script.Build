@@ -3,7 +3,7 @@
 [ext_resource type="Script" uid="uid://jhei74svarn7" path="res://scripts/client/ui/emotes/UIEmoteItem.cs" id="1_2wcv8"]
 [ext_resource type="Texture2D" uid="uid://7caaa1ju1usf" path="res://assets/textures/client/ui/emotes/emote_bubble_active.png" id="1_euekv"]
 [ext_resource type="Texture2D" uid="uid://binocfamtruqn" path="res://assets/textures/client/ui/emotes/emote_bubble.png" id="1_vt046"]
-[ext_resource type="Texture2D" uid="uid://bjkn3mvrn3dpt" path="res://assets/textures/client/ui/emotes/icons/sit.png" id="4_5t2jw"]
+[ext_resource type="Texture2D" path="res://assets/goscriptbuild/emotes/sit.svg" id="4_5t2jw"]
 
 [sub_resource type="Animation" id="Animation_p32ea"]
 length = 0.001

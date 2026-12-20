@@ -165,7 +165,7 @@ public class DefaultMovement : IPlayerMovement
 					float angle = Mathf.Asin(Mathf.Clamp(a.Cross(b).Dot(vertical), -1, 1));
 					if (a.Dot(b) < 0) angle = Mathf.Pi - angle;
 					if (angle > Mathf.Pi) angle -= Mathf.Tau;
-					Target.Quaternion = new Quaternion(vertical, angle * MathUtils.ExpDecay((float)delta, NPC.BodyRotateLerp)) * Target.Quaternion;
+					Target.Quaternion = new Quaternion(vertical, GoScriptBuild.Water.Swimming.TurnStep(Target, angle, (float)delta, NPC.BodyRotateLerp)) * Target.Quaternion; // slower in water (proprietary)
 				}
 
 
@@ -219,6 +219,7 @@ public class DefaultMovement : IPlayerMovement
 			Target.CharacterVelocity = Target.CharacterVelocity.Project(vertical);
 		}
 
+		finalState = GoScriptBuild.Water.Swimming.Apply(Target, snapshot, finalState); // swimming (proprietary)
 		Target.Character?.SetState(finalState);
 
 		if (hasExternalVelocity)

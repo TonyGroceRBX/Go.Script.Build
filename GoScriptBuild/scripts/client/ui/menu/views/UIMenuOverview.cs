@@ -35,7 +35,8 @@ public sealed partial class UIMenuOverview : UIMenuViewBase
 		_respawnButton.Pressed += OnRespawn;
 		_leaveButton.Pressed += OnLeave;
 		_reportButton.Pressed += OnReport;
-		_reportButton.Visible = false;
+		GoScriptBuild.Look.GsbLook.AddResume(_screenshotButton, () => Menu.CoreUI.GameMenu.HideMenu());
+		_reportButton.Visible = GoScriptBuild.Safety.ReportWindow.Attach(Menu.CoreUI.Root); // GSB: reports to moderators
 		base._Ready();
 	}
 
@@ -50,6 +51,8 @@ public sealed partial class UIMenuOverview : UIMenuViewBase
 
 	private void OnReport()
 	{
+		Menu.CoreUI.GameMenu.HideMenu();
+		GoScriptBuild.Safety.ReportWindow.Open(Menu.CoreUI.Root); // GSB
 	}
 
 	private void OnLeave()

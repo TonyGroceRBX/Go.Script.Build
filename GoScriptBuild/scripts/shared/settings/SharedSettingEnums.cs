@@ -16,6 +16,15 @@ public enum FpsPreset
 	Fluid = 240
 }
 
+public enum UpscalerOption
+{
+	Auto,
+	Fsr2,
+	Fsr1,
+	Sharpened,
+	Off
+}
+
 public enum GraphicsPreset
 {
 	Low,

@@ -16,12 +16,12 @@ modulate_color = Color(1, 1, 1, 0.6)
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_key"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_frame"]
-bg_color = Color(0.08627451, 0.098039216, 0.11764706, 0.2)
+bg_color = Color(0.06666667, 0.08235294, 0.10980392, 0.2)
 border_width_left = 4
 border_width_top = 4
 border_width_right = 4
 border_width_bottom = 6
-border_color = Color(0.16470588, 0.18823529, 0.23529412, 1)
+border_color = Color(0.16470588, 0.19607843, 0.25490196, 1)
 corner_radius_top_left = 18
 corner_radius_top_right = 18
 corner_radius_bottom_right = 18

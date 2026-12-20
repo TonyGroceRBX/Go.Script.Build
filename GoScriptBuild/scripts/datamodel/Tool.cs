@@ -181,6 +181,7 @@ public sealed partial class Tool : RigidBody
 
 		if (HasAuthority)
 		{
+			GoScriptBuild.Physics.HeldParts.OwnListener(this); // GSB: the pick-up check does not keep a held tool in the simulation
 			Touched.Connect(OnToolTouched);
 		}
 
@@ -301,6 +302,7 @@ public sealed partial class Tool : RigidBody
 				e.OverrideCanCollideTo = false;
 				e.OverrideCanCollide = true;
 				e.UpdateCollision();
+				GoScriptBuild.Physics.HeldParts.Hold(e); // GSB: frozen and out of the simulation while held
 			}
 			foreach (Instance item in instance.GetChildren())
 			{
@@ -327,6 +329,7 @@ public sealed partial class Tool : RigidBody
 				e.OverrideCanCollideTo = false;
 				e.OverrideCanCollide = false;
 				e.UpdateCollision();
+				GoScriptBuild.Physics.HeldParts.Release(e); // GSB
 			}
 
 			foreach (Instance item in instance.GetChildren())

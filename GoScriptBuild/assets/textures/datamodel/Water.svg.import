@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://sg70fp66itxu"
-path="res://.godot/imported/code.png-b989dd1d7f420fb615443e1752d36e49.ctex"
+uid="uid://cmrj2mncyxxxb"
+path="res://.godot/imported/Water.svg-df4d12bb7d0a876a3c4b7506f65f070b.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/textures/creator/banner/code.png"
-dest_files=["res://.godot/imported/code.png-b989dd1d7f420fb615443e1752d36e49.ctex"]
+source_file="res://assets/textures/datamodel/Water.svg"
+dest_files=["res://.godot/imported/Water.svg-df4d12bb7d0a876a3c4b7506f65f070b.ctex"]
 
 [params]
 
@@ -38,3 +38,6 @@ process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
 detect_3d/compress_to=1
+svg/scale=1.0
+editor/scale_with_editor_scale=false
+editor/convert_colors_with_editor_theme=false

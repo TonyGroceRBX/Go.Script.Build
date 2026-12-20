@@ -5,7 +5,7 @@
 [ext_resource type="Texture2D" uid="uid://bb0gh87y0aj51" path="res://assets/textures/client/ui/settings/toggles/on.svg" id="4_ujydp"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_yu6cr"]
-bg_color = Color(0.11764706, 0.13333333, 0.16470588, 1)
+bg_color = Color(0.09411765, 0.11764706, 0.16078431, 1)
 corner_radius_top_left = 10
 corner_radius_top_right = 10
 corner_radius_bottom_right = 10
@@ -14,7 +14,7 @@ border_width_left = 1
 border_width_right = 1
 border_width_top = 1
 border_width_bottom = 1
-border_color = Color(0.16470588, 0.18823529, 0.23529412, 1)
+border_color = Color(0.16470588, 0.19607843, 0.25490196, 1)
 
 [sub_resource type="Animation" id="Animation_cfccl"]
 length = 0.001

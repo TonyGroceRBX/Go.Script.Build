@@ -93,7 +93,7 @@ public partial class CoreUIRoot : CanvasLayer
 
 	private void SyncCtrlLockCursor()
 	{
-		CtrlLockCursor?.Visible = Root?.Environment?.CurrentCamera?.CtrlLocked == true;
+		CtrlLockCursor?.Visible = Root?.Environment?.CurrentCamera?.CtrlLocked == true && !GoScriptBuild.Vehicles.VehicleCrew.AimLocked; // GSB: no lock cursor while aiming a vehicle
 	}
 
 	private void OnCtrlLockCursorChanged()

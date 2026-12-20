@@ -14,7 +14,7 @@ namespace GoScriptBuild.Networking;
 public sealed class HostServerConfig
 {
 	public string Name { get; set; } = "My Server";
-	public string Genre { get; set; } = "Survival";
+	public string Genre { get; set; } = GoScriptBuild.Worlds.WorldGenres.Default;
 	public int MaxPlayers { get; set; } = 32;
 	public int Port { get; set; } = 24221;
 	public string WorldFile { get; set; } = "";

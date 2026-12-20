@@ -10,7 +10,7 @@ content_margin_left = 6.0
 content_margin_top = 6.0
 content_margin_right = 6.0
 content_margin_bottom = 6.0
-bg_color = Color(0.11764706, 0.13333333, 0.16470588, 1)
+bg_color = Color(0.09411765, 0.11764706, 0.16078431, 1)
 draw_center = false
 
 [sub_resource type="Theme" id="Theme_qt6xe"]
@@ -22,7 +22,7 @@ content_margin_left = 10.0
 content_margin_top = 5.0
 content_margin_right = 10.0
 content_margin_bottom = 5.0
-bg_color = Color(0.08627451, 0.098039216, 0.11764706, 1)
+bg_color = Color(0.06666667, 0.08235294, 0.10980392, 1)
 corner_radius_top_left = 8
 corner_radius_top_right = 8
 corner_radius_bottom_right = 8

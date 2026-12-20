@@ -11,8 +11,9 @@ public partial class DevVersionText : Control
 {
 	public override void _Ready()
 	{
-		// Players never see a build or version label (release 1.0); only the Godot editor shows it.
-		if (!Globals.IsInGDEditor)
+		// Players never see a build or version label, also in playtests run from source. GSB: only a
+		// developer who sets GSB_SHOW_VERSION=1 sees it.
+		if (!Globals.IsInGDEditor || OS.GetEnvironment("GSB_SHOW_VERSION") != "1")
 		{
 			Visible = false;
 			return;

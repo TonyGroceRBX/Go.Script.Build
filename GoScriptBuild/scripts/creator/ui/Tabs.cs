@@ -140,7 +140,8 @@ public sealed partial class Tabs : Control
 				gt.World.Deleted -= deleted;
 				if (IsInstanceValid(container))
 				{
-					container.QueueFree();
+					if (_controlToIdx.ContainsKey(container)) _ = Remove(container, closed: true); // GSB: a world closed by code also loses its tab
+					else container.QueueFree();
 				}
 			}
 			gt.World.Deleted += deleted;
@@ -179,9 +180,9 @@ public sealed partial class Tabs : Control
 
 	}
 
-	private async Task Remove(Control control, bool isBulkOp = false)
+	private async Task Remove(Control control, bool isBulkOp = false, bool closed = false)
 	{
-		if (control is WorldContainer || control is TextEditorContainer)
+		if (!closed && (control is WorldContainer || control is TextEditorContainer))
 		{
 			if (!(control is TextEditorContainer txt && txt.EditorRoot.Saved))
 			{
@@ -198,7 +199,7 @@ public sealed partial class Tabs : Control
 			}
 		}
 
-		int idx = _controlToIdx[control];
+		if (!_controlToIdx.TryGetValue(control, out int idx)) return; // GSB: already removed when its world closed
 		_orderedControls.RemoveAt(idx);
 		_tabBar.RemoveTab(idx);
 

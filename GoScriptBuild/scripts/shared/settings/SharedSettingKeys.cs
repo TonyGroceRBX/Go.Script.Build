@@ -24,6 +24,10 @@ public static class SharedSettingKeys
 		public const string ScreenSpaceAA = "graphics.screen_space_aa";
 		public const string ShadowQuality = "graphics.shadow_quality";
 		public const string ShadowDistance = "graphics.shadow_distance";
+		public const string Upscaler = "graphics.upscaler";
+		public const string TargetFps = "graphics.target_fps";
+		public const string DynamicResolution = "graphics.dynamic_resolution";
+		public const string AutoQuality = "graphics.auto_quality";
 	}
 
 	public static class PostProcessing

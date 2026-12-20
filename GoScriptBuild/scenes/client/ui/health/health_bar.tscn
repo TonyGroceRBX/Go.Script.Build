@@ -4,7 +4,7 @@
 [ext_resource type="Texture2D" uid="uid://cp5mhf8m2hfep" path="res://assets/textures/client/ui/heart.png" id="2_c56d4"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_wpnxa"]
-bg_color = Color(0.08627451, 0.098039216, 0.11764706, 0.49803922)
+bg_color = Color(0.06666667, 0.08235294, 0.10980392, 0.49803922)
 corner_radius_top_left = 80
 corner_radius_top_right = 80
 corner_radius_bottom_right = 80
@@ -14,7 +14,7 @@ anti_aliasing = false
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_s0es3"]
 bg_color = Color(1, 1, 1, 1)
 border_width_bottom = 2
-border_color = Color(0.16470588, 0.18823529, 0.23529412, 1)
+border_color = Color(0.16470588, 0.19607843, 0.25490196, 1)
 corner_radius_top_left = 80
 corner_radius_top_right = 80
 corner_radius_bottom_right = 80
@@ -172,7 +172,7 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_colors/font_color = Color(0.60784314, 0.63921569, 0.69019608, 0.6901961)
+theme_override_colors/font_color = Color(0.60392157, 0.65098039, 0.72156863, 0.6901961)
 theme_override_font_sizes/font_size = 14
 text = "100"
 horizontal_alignment = 1

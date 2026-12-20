@@ -27,6 +27,10 @@ public struct APIValidateResponse
 	public bool IsAgeRestricted { get; set; }
 	[JsonPropertyName("isCreator")]
 	public bool IsCreator { get; set; }
+	[JsonPropertyName("voiceChat")]
+	public bool VoiceChat { get; set; }
+	[JsonPropertyName("guilds")]
+	public List<APIPlayerGuild>? Guilds { get; set; } // guild teams (proprietary)
 }
 
 public struct APIHasAchievementResponse

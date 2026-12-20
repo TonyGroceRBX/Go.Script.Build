@@ -24,7 +24,7 @@ public partial class Part : Entity
 
 	public int BridgeID = -1;
 
-	private static readonly bool _debugFace = OS.HasFeature("debug-face");
+	private static readonly bool _debugFace = Globals.UseNodes && OS.HasFeature("debug-face"); // tests run without the engine
 
 	public override void EnterTree()
 	{

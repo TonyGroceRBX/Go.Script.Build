@@ -40,7 +40,7 @@ public static class SharedSettingsRegistry
 					Key = SharedSettingKeys.Display.Fullscreen,
 					SectionKey = "display",
 					Label = "Fullscreen",
-					Description = "Use fullscreen window mode.",
+					Description = "Fill the whole screen with the game. Off shows it in a window you can move and resize.",
 					ValueKind = SettingValueKind.Bool,
 					ControlKind = SettingControlKind.Toggle,
 					DefaultValue = false
@@ -53,7 +53,7 @@ public static class SharedSettingsRegistry
 					Key = SharedSettingKeys.Display.VSync,
 					SectionKey = "display",
 					Label = "V-Sync",
-					Description = "Synchronize frames to display refresh.",
+					Description = "Wait for your screen before showing each frame. Stops tearing lines when the camera moves; can add a little input delay.",
 					ValueKind = SettingValueKind.Bool,
 					ControlKind = SettingControlKind.Toggle,
 					DefaultValue = true
@@ -66,7 +66,7 @@ public static class SharedSettingsRegistry
 					Key = SharedSettingKeys.Display.FpsPreset,
 					SectionKey = "display",
 					Label = "FPS Preset",
-					Description = "Set the FPS preset to use.\nIf V-Sync is enabled, framerate won't surpass the display refresh rate.",
+					Description = "How many frames per second the game may draw. Lower saves power and heat on laptops.\nWith V-Sync on, the game never goes above your screen's refresh rate.",
 					ValueKind = SettingValueKind.Enum,
 					ControlKind = SettingControlKind.Dropdown,
 					DefaultValue = FpsPreset.Custom,
@@ -90,7 +90,7 @@ public static class SharedSettingsRegistry
 					Key = SharedSettingKeys.Display.FpsCap,
 					SectionKey = "display",
 					Label = "FPS Cap",
-					Description = "Limit the number of frames per second.",
+					Description = "The highest frames per second the game draws (0 = no limit). A cap a little under your screen's refresh rate feels smooth and keeps your PC cooler.",
 					ValueKind = SettingValueKind.Int,
 					ControlKind = SettingControlKind.Slider,
 					DefaultValue = 0,
@@ -112,7 +112,7 @@ public static class SharedSettingsRegistry
 					Key = SharedSettingKeys.Graphics.Preset,
 					SectionKey = "graphics",
 					Label = "Graphics Preset",
-					Description = "Overall graphics quality preset.",
+					Description = "Sets every option below at once. Low suits older or built-in graphics, Medium most laptops, High and Ultra gaming graphics cards.\nThe first start picks one for your PC; changing any single option makes it Custom.",
 					ValueKind = SettingValueKind.Enum,
 					ControlKind = SettingControlKind.Dropdown,
 					DefaultValue = GraphicsPreset.Medium,
@@ -134,7 +134,7 @@ public static class SharedSettingsRegistry
 					Key = SharedSettingKeys.Graphics.RenderingMethod,
 					SectionKey = "graphics",
 					Label = "Rendering Method",
-					Description = "Rendering method to use. Use compatibility on older hardware.",
+					Description = "How the game draws. Auto picks for your PC.\nStandard: best looks and AMD FSR, needs a good graphics card (Vulkan).\nPerformance: lighter Vulkan renderer.\nCompatibility: OpenGL, runs on almost any PC. Changing this restarts the game.",
 					ValueKind = SettingValueKind.Enum,
 					ControlKind = SettingControlKind.Dropdown,
 					DefaultValue = RenderingMethodOption.Auto,
@@ -155,7 +155,7 @@ public static class SharedSettingsRegistry
 					Key = SharedSettingKeys.Graphics.RenderScale,
 					SectionKey = "graphics",
 					Label = "Render Scale",
-					Description = "The resolution scale to render graphics at.",
+					Description = "The resolution the 3D world is drawn at, as a share of your screen. Lower is faster but softer. Menus and text always stay sharp.",
 					ValueKind = SettingValueKind.Float,
 					ControlKind = SettingControlKind.Slider,
 					DefaultValue = 1.0f,
@@ -165,13 +165,86 @@ public static class SharedSettingsRegistry
 				}
 			},
 			{
+				SharedSettingKeys.Graphics.Upscaler,
+				new SettingDef<UpscalerOption>
+				{
+					Key = SharedSettingKeys.Graphics.Upscaler,
+					SectionKey = "graphics",
+					Label = "Upscaler",
+					Description = "How a lower 3D resolution is stretched to your screen.\nAuto: the best one your renderer supports.\nAMD FSR 2.2: rebuilds detail from earlier frames, sharpest (Standard renderer only).\nAMD FSR 1.0: upscales and sharpens each frame (Standard renderer only).\nSharpened: simple scaling plus FSR 1.0's sharpening, works on every renderer.\nOff: simple scaling.",
+					ValueKind = SettingValueKind.Enum,
+					ControlKind = SettingControlKind.Dropdown,
+					DefaultValue = UpscalerOption.Auto,
+					Options =
+					[
+						new() { Value = UpscalerOption.Auto, Label = "Auto (best for this renderer)" },
+						new() { Value = UpscalerOption.Fsr2, Label = "AMD FSR 2.2" },
+						new() { Value = UpscalerOption.Fsr1, Label = "AMD FSR 1.0" },
+						new() { Value = UpscalerOption.Sharpened, Label = "Sharpened" },
+						new() { Value = UpscalerOption.Off, Label = "Off" },
+					]
+				}
+			},
+			{
+				SharedSettingKeys.Graphics.TargetFps,
+				new SettingDef<int>
+				{
+					Key = SharedSettingKeys.Graphics.TargetFps,
+					SectionKey = "graphics",
+					Label = "Target Framerate",
+					Description = "The framerate Dynamic Resolution and Auto Quality try to hold.\nMatch FPS Limit uses your FPS cap, or your screen's refresh rate when there is none.",
+					ValueKind = SettingValueKind.Int,
+					ControlKind = SettingControlKind.Dropdown,
+					DefaultValue = 0,
+					Options =
+					[
+						new() { Value = 0, Label = "Match FPS Limit" },
+						new() { Value = 30, Label = "30" },
+						new() { Value = 45, Label = "45" },
+						new() { Value = 60, Label = "60" },
+						new() { Value = 75, Label = "75" },
+						new() { Value = 90, Label = "90" },
+						new() { Value = 120, Label = "120" },
+						new() { Value = 144, Label = "144" },
+						new() { Value = 165, Label = "165" },
+						new() { Value = 240, Label = "240" },
+					]
+				}
+			},
+			{
+				SharedSettingKeys.Graphics.DynamicResolution,
+				new SettingDef<bool>
+				{
+					Key = SharedSettingKeys.Graphics.DynamicResolution,
+					SectionKey = "graphics",
+					Label = "Dynamic Resolution",
+					Description = "While the game runs below the target framerate, the 3D resolution drops a step at a time (never under half the screen) and climbs back when there is room. Menus stay sharp.",
+					ValueKind = SettingValueKind.Bool,
+					ControlKind = SettingControlKind.Toggle,
+					DefaultValue = true
+				}
+			},
+			{
+				SharedSettingKeys.Graphics.AutoQuality,
+				new SettingDef<bool>
+				{
+					Key = SharedSettingKeys.Graphics.AutoQuality,
+					SectionKey = "graphics",
+					Label = "Auto Quality",
+					Description = "When the game is still too slow at the lowest resolution, the preset steps down one level; after 30 smooth seconds it tries one level up. Never changes Photo or Custom presets.",
+					ValueKind = SettingValueKind.Bool,
+					ControlKind = SettingControlKind.Toggle,
+					DefaultValue = true
+				}
+			},
+			{
 				SharedSettingKeys.Graphics.Msaa,
 				new SettingDef<MsaaOption>
 				{
 					Key = SharedSettingKeys.Graphics.Msaa,
 					SectionKey = "graphics",
 					Label = "MSAA Level",
-					Description = "MSAA anti-aliasing level.",
+					Description = "Smooths jagged edges on 3D shapes by drawing edges more than once. 2x is light, 8x is heavy on the graphics card.",
 					ValueKind = SettingValueKind.Enum,
 					ControlKind = SettingControlKind.Dropdown,
 					DefaultValue = MsaaOption.X2,
@@ -192,7 +265,7 @@ public static class SharedSettingsRegistry
 					SupportedPredicate = () => Globals.RenderingMethod != "gl_compatibility",
 					SectionKey = "graphics",
 					Label = "Screen Space AA",
-					Description = "Screen space antialiasing.",
+					Description = "Smooths jagged edges after the picture is drawn. FXAA is almost free but slightly blurs; use it instead of MSAA on slower PCs.",
 					ValueKind = SettingValueKind.Enum,
 					ControlKind = SettingControlKind.Dropdown,
 					DefaultValue = ScreenSpaceAAOption.Off,
@@ -211,7 +284,7 @@ public static class SharedSettingsRegistry
 					Key = SharedSettingKeys.Graphics.ShadowQuality,
 					SectionKey = "graphics",
 					Label = "Shadow Quality",
-					Description = "Shadow quality level.",
+					Description = "How sharp shadows are. Off is the biggest speed-up on older graphics cards.",
 					ValueKind = SettingValueKind.Enum,
 					ControlKind = SettingControlKind.Dropdown,
 					DefaultValue = ShadowQuality.Medium,
@@ -232,7 +305,7 @@ public static class SharedSettingsRegistry
 					Key = SharedSettingKeys.Graphics.ShadowDistance,
 					SectionKey = "graphics",
 					Label = "Shadow Distance",
-					Description = "How far shadows are visible.",
+					Description = "How far away objects still cast shadows, in studs. Shorter is faster.",
 					ValueKind = SettingValueKind.Float,
 					ControlKind = SettingControlKind.Slider,
 					DefaultValue = 1000f,
@@ -249,7 +322,7 @@ public static class SharedSettingsRegistry
 					SupportedPredicate = () => !Globals.IsMobileBuild,
 					SectionKey = "post_processing",
 					Label = "Glow",
-					Description = "Toggle glow/bloom effect.",
+					Description = "Makes bright and neon surfaces glow softly. Light cost.",
 					ValueKind = SettingValueKind.Bool,
 					ControlKind = SettingControlKind.Toggle,
 					DefaultValue = true
@@ -263,7 +336,7 @@ public static class SharedSettingsRegistry
 					SupportedPredicate = SupportsSsao,
 					SectionKey = "post_processing",
 					Label = "SSAO",
-					Description = "Toggle ambient occlusion effect.",
+					Description = "Adds soft shading where surfaces meet (corners, under objects). Medium cost.",
 					ValueKind = SettingValueKind.Bool,
 					ControlKind = SettingControlKind.Toggle,
 					DefaultValue = true
@@ -277,7 +350,7 @@ public static class SharedSettingsRegistry
 					SupportedPredicate = IsForwardPlus,
 					SectionKey = "post_processing",
 					Label = "SSR",
-					Description = "Toggle screen-space reflections.",
+					Description = "Reflections on shiny floors and water, from what is on screen. High cost.",
 					ValueKind = SettingValueKind.Bool,
 					ControlKind = SettingControlKind.Toggle,
 					DefaultValue = true
@@ -291,7 +364,7 @@ public static class SharedSettingsRegistry
 					SupportedPredicate = IsForwardPlus,
 					SectionKey = "post_processing",
 					Label = "SSIL",
-					Description = "Toggle screen-space illuminated lighting.",
+					Description = "Light that bounces from coloured surfaces onto nearby ones, from what is on screen. High cost.",
 					ValueKind = SettingValueKind.Bool,
 					ControlKind = SettingControlKind.Toggle,
 					DefaultValue = true
@@ -305,7 +378,7 @@ public static class SharedSettingsRegistry
 					SupportedPredicate = SupportsSsao,
 					SectionKey = "post_processing",
 					Label = "Effects Quality",
-					Description = "SSAO, SSIL and SSR quality level.",
+					Description = "Detail of SSAO, SSIL and SSR. Lower is faster.",
 					ValueKind = SettingValueKind.Enum,
 					ControlKind = SettingControlKind.Dropdown,
 					DefaultValue = EffectsQualityOption.Medium,
@@ -325,7 +398,7 @@ public static class SharedSettingsRegistry
 					SupportedPredicate = IsForwardPlus,
 					SectionKey = "post_processing",
 					Label = "SDFGI",
-					Description = "Toggle SDFGI (semi-real-time global illumination) effect.",
+					Description = "Real-time bounced light across the whole world (Standard renderer). Very high cost; for strong graphics cards.",
 					ValueKind = SettingValueKind.Bool,
 					ControlKind = SettingControlKind.Toggle,
 					DefaultValue = true
@@ -339,7 +412,7 @@ public static class SharedSettingsRegistry
 					SupportedPredicate = () => !Globals.IsMobileBuild,
 					SectionKey = "post_processing",
 					Label = "Normal Maps",
-					Description = "Toggle normal maps on part materials.",
+					Description = "Fine surface detail on part materials (bumps on brick, grain on wood). Low cost; off makes surfaces flat.",
 					ValueKind = SettingValueKind.Bool,
 					ControlKind = SettingControlKind.Toggle,
 					DefaultValue = true
@@ -354,7 +427,7 @@ public static class SharedSettingsRegistry
 					IsAdvanced = true,
 					SectionKey = "post_processing",
 					Label = "SDFGI Cell Size",
-					Description = "Size of SDFGI cells. Larger cells improve performance but reduce quality.",
+					Description = "Size of the bounced-light grid. Larger cells are faster but less detailed.",
 					ValueKind = SettingValueKind.Float,
 					ControlKind = SettingControlKind.Slider,
 					DefaultValue = 0.8f,
@@ -372,7 +445,7 @@ public static class SharedSettingsRegistry
 					IsAdvanced = true,
 					SectionKey = "post_processing",
 					Label = "SDFGI Cascades",
-					Description = "Number of cascades for SDFGI.",
+					Description = "How many distance rings bounced light covers. Fewer is faster but ends sooner.",
 					ValueKind = SettingValueKind.Int,
 					ControlKind = SettingControlKind.Slider,
 					DefaultValue = 6,
@@ -390,7 +463,7 @@ public static class SharedSettingsRegistry
 					IsAdvanced = true,
 					SectionKey = "post_processing",
 					Label = "SSIL Radius",
-					Description = "Radius for SSIL effect",
+					Description = "How far SSIL bounced light reaches, in studs. Smaller is faster.",
 					ValueKind = SettingValueKind.Float,
 					ControlKind = SettingControlKind.Slider,
 					DefaultValue = 10f,
@@ -406,7 +479,7 @@ public static class SharedSettingsRegistry
 					Key = SharedSettingKeys.Advanced.AssetQueue,
 					SectionKey = "advanced",
 					Label = "Asset Queue",
-					Description = "Change how many assets can load at once. Higher = faster, with more potential lag.",
+					Description = "How many models, sounds and pictures load at the same time. Higher loads worlds faster but may stutter on slower PCs or connections.",
 					ValueKind = SettingValueKind.Int,
 					ControlKind = SettingControlKind.Dropdown,
 					RequiresRestart = true,

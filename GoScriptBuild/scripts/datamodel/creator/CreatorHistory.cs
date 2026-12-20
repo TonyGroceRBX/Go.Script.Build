@@ -35,6 +35,7 @@ public sealed partial class CreatorHistory : Instance
 		}
 
 		_redoStack.Push(action);
+		GoScriptBuild.Projects.UnsavedChanges.Mark(this); // GSB: unsaved-changes marker
 		CreatorService.Interface.StatusBar?.SetStatus("Undo " + action.Title);
 	}
 
@@ -53,6 +54,7 @@ public sealed partial class CreatorHistory : Instance
 		}
 
 		_undoStack.Push(action);
+		GoScriptBuild.Projects.UnsavedChanges.Mark(this); // GSB: unsaved-changes marker
 		CreatorService.Interface.StatusBar?.SetStatus("Redo " + action.Title);
 	}
 
@@ -117,6 +119,7 @@ public sealed partial class CreatorHistory : Instance
 		}
 
 		_undoStack.Push(_currentAction);
+		GoScriptBuild.Projects.UnsavedChanges.Mark(this); // GSB: unsaved-changes marker
 
 		// invalidates redo history
 		_redoStack.Clear();

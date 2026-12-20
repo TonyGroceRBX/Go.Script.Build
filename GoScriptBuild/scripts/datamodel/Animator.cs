@@ -377,6 +377,7 @@ public partial class Animator : Instance
 	internal bool TryPlayDirectOneShot(string key)
 	{
 		if (_directPlayer == null) return false;
+		GsbResolveClip(key); // GSB: AnimationClip objects in the world
 		string resource = _directOneShotKeys.GetValueOrDefault(key) ?? _directAnimationKeys.GetValueOrDefault(key) ?? key;
 		if (CustomAnimations.ContainsKey(key)) resource = "custom_lib_" + CustomKey(key) + "/" + CustomKey(key);
 		if (!_directPlayer.HasAnimation(resource)) return false;
@@ -756,6 +757,7 @@ public partial class Animator : Instance
 		}
 		if (!_animationInitialized) return;
 		AbortCurrentOneShot();
+		GsbResolveClip(animationKey); // GSB: AnimationClip objects in the world
 		if (CustomAnimations.TryGetValue(animationKey, out GsbAnimFile? custom))
 		{
 			InternalPlayCustomAnimation(custom);

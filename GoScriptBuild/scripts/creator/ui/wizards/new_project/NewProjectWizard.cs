@@ -84,7 +84,8 @@ public partial class NewProjectWizard : Control
 	{
 		foreach (string p in ProjectManager.GetProjectTemplatePaths())
 		{
-			CreateTemplateCard(p);
+			TemplatePlaceCard card = CreateTemplateCard(p);
+			if (GoScriptBuild.Terrain.WorldTemplates.IsDefault(p)) { card.ButtonPressed = true; _targetTemplatePath = p; } // Flat Terrain first (proprietary)
 		}
 	}
 

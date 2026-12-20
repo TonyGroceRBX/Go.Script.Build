@@ -8,7 +8,7 @@ content_margin_left = 5.0
 content_margin_top = 5.0
 content_margin_right = 5.0
 content_margin_bottom = 5.0
-bg_color = Color(0.08627451, 0.098039216, 0.11764706, 0.6)
+bg_color = Color(0.06666667, 0.08235294, 0.10980392, 0.6)
 corner_radius_top_left = 8
 corner_radius_top_right = 8
 corner_radius_bottom_right = 8
@@ -21,7 +21,7 @@ content_margin_right = 9.0
 content_margin_bottom = 7.0
 bg_color = Color(1, 1, 1, 1)
 border_width_bottom = 4
-border_color = Color(0.16470588, 0.18823529, 0.23529412, 1)
+border_color = Color(0.16470588, 0.19607843, 0.25490196, 1)
 corner_radius_top_left = 6
 corner_radius_top_right = 6
 corner_radius_bottom_right = 6
@@ -79,7 +79,7 @@ theme_override_styles/panel = SubResource("StyleBoxFlat_keycap")
 
 [node name="KeyLabel" type="Label" parent="Body/KeyTile/Key/KeyCap" unique_id=2009153771]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.60784314, 0.63921569, 0.69019608, 1)
+theme_override_colors/font_color = Color(0.60392157, 0.65098039, 0.72156863, 1)
 theme_override_constants/outline_size = 0
 theme_override_font_sizes/font_size = 17
 text = "E"

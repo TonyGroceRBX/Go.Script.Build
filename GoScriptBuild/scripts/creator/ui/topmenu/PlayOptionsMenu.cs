@@ -29,6 +29,7 @@ public partial class PlayOptionsMenu : Control
 	public override void _Ready()
 	{
 		_playBtn.Pressed += OnPlayButtonPressed;
+		GoScriptBuild.Look.GsbLook.PrimaryIcon(_playBtn); // the orange main action; the local theme hides the theme's own
 		_playAtCamBtn.Pressed += OnPlayAtCamPressed;
 		_stopBtn.Pressed += OnStopButtonPressed;
 		CreateLanButtons();

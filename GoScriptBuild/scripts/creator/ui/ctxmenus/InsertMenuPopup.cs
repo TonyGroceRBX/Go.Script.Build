@@ -47,6 +47,8 @@ public partial class InsertMenuPopup : PopupPanel
 			"Decal",
 			"Camera",
 			"Terrain",
+			"Water",
+			"Vehicle", "Boat", "Plane", "VehicleSeat", "VehicleWheel", "PlaneSeat", "Sail", "MovingPart", // GSB vehicles
 		},
 		[new() { Title = "Lighting" }] = new()
 		{
@@ -90,6 +92,7 @@ public partial class InsertMenuPopup : PopupPanel
 			"NPC",
 			"Tool",
 		},
+		[new() { Title = "Weapons", RecommendOn = [typeof(Tool)] }] = new() { "Gun", "M1 Garand", "Thompson", "Kar98k", "Snowball Rifle", "Snowball SMG", "Snowball MG", "Bazooka", "Tank", "Turret", "VehicleWeapon", "ArmorZone" }, // GSB weapons
 		/*
 		["Vehicles"] = new()
 		{
@@ -297,7 +300,8 @@ public partial class InsertMenuPopup : PopupPanel
 		}
 
 		Instance instance;
-		if (className == "Shirt" || className == "Pants")
+		if (GoScriptBuild.Weapons.GunKits.Create(className, World.Current) is Instance kit) instance = kit; // GSB weapons
+		else if (className == "Shirt" || className == "Pants")
 		{
 			var clothing = World.Current.New<Clothing>();
 			clothing.Type = className == "Shirt" ? Clothing.ClothingType.Shirt : Clothing.ClothingType.Pants;

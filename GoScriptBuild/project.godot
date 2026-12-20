@@ -29,7 +29,7 @@ warnings/check_invalid_track_paths=false
 [application]
 
 config/name="GoScriptBuild"
-config/version="1.0.2"
+config/version="1.0.3"
 run/main_scene="uid://c2tql65t73ak5"
 config/use_custom_user_dir=true
 config/custom_user_dir_name="GoScriptBuildClient"
@@ -463,7 +463,18 @@ lights_and_shadows/directional_shadow/size.mobile=512
 reflections/sky_reflections/ggx_samples.mobile=2
 anti_aliasing/quality/msaa_3d=2
 limits/global_shader_variables/buffer_size=524288
-environment/defaults/default_clear_color=Color(0.15, 0.15, 0.15, 1)
+environment/defaults/default_clear_color=Color(0.06666667, 0.08235294, 0.10980392, 1)
 occlusion_culling/use_occlusion_culling=true
 mesh_lod/lod_change/threshold_pixels=0.0
 lights_and_shadows/positional_shadow/atlas_size.mobile=512
+
+[shader_globals]
+
+gsb_snow={
+"type": "float",
+"value": 0.0
+}
+gsb_wet={
+"type": "float",
+"value": 0.0
+}

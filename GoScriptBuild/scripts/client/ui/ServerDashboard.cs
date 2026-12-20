@@ -29,7 +29,7 @@ public partial class ServerDashboard : Window
 		MinSize = new Vector2I(560, 480);
 
 		VBoxContainer root = new();
-		root.AddChild(new Label { Text = "GoScriptBuild Server", CustomMinimumSize = new(0, 28) });
+		root.AddChild(GoScriptBuild.Look.GsbLook.Title("Server"));
 		_statusLabel = new Label { Text = "Server running" };
 		root.AddChild(_statusLabel);
 
@@ -50,7 +50,7 @@ public partial class ServerDashboard : Window
 		hide.Pressed += () => Visible = false;
 		root.AddChild(hide);
 
-		AddChild(root);
+		AddChild(GoScriptBuild.Look.GsbLook.Frame(root));
 
 		_timer = new Timer { WaitTime = 2.0, Autostart = true };
 		_timer.Timeout += Refresh;

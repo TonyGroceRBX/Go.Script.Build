@@ -31,6 +31,7 @@ public partial class UIHealthbar : Control
 
 	public override void _Process(double delta)
 	{
+		GoScriptBuild.Water.OxygenBar.Update(_staminaBar, CoreUI.Root.Players.LocalPlayer, delta); // air bar (proprietary)
 		if (CoreUI.Root.Players.LocalPlayer != null)
 		{
 			Player localplayer = CoreUI.Root.Players.LocalPlayer;

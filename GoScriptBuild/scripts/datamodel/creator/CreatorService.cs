@@ -49,7 +49,7 @@ public sealed partial class CreatorService : Node, IScriptObject
 	public int LocalTestPlayerCount { get; set; } = 1;
 	public int LanHostMaxPlayers { get; set; } = 32;
 	public string LanHostName { get; set; } = "GoScriptBuild Server";
-	public string LanHostGenre { get; set; } = "Survival";
+	public string LanHostGenre { get; set; } = GoScriptBuild.Worlds.WorldGenres.Default;
 	public static List<CreatorSession> Sessions { get; private set; } = [];
 	public static Dictionary<string, CreatorSession> LocalTestIDToSession { get; private set; } = [];
 	public static Dictionary<CreatorSession, string> SessionToLocalTestID { get; private set; } = [];
@@ -181,6 +181,7 @@ public sealed partial class CreatorService : Node, IScriptObject
 		}
 
 		projectFilePath = projectFilePath.SanitizePath();
+		if (GoScriptBuild.Projects.OpenProjects.FocusIfOpen(projectFilePath, targetPlace)) return; // GSB: one copy of a project at a time
 
 		GSB.Print("Opening ", projectFilePath);
 
@@ -299,6 +300,7 @@ public sealed partial class CreatorService : Node, IScriptObject
 		savingTime = (Time.GetTicksUsec() - start) / 1000f;
 		CurrentSession.Save();
 		Interface.StatusBar?.SetStatus("Saved to " + placePath + " at " + DateTime.Now.ToString("HH:mm:ss") + " in " + savingTime.ToString("0.00") + " milliseconds");
+		GoScriptBuild.Projects.ProjectHistoryDialog.AfterSave(CurrentSession, placePath); // GSB: version history
 		Interface.LoadOverlay?.Hide();
 	}
 

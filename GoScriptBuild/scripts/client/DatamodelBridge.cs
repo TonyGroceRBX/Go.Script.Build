@@ -541,6 +541,7 @@ public partial class DatamodelBridge : Node3D
 	public static bool IsPartEligible(Part part)
 	{
 		if (part.IsHidden || part.IsInTemporary) return false;
+		if (Part.IsInvisible(part)) return false; // GSB: Transparency 1 draws nothing (it still collides)
 		if (!IsInstanceValid(part.GDNode3D) || !part.GDNode3D.IsInsideTree()) return false;
 		if (part.IsDeleted) return false;
 		return true;

@@ -205,7 +205,7 @@ public sealed partial class Properties : TabContainer
 				CustomMinimumSize = new(0, 18),
 				SizeFlagsHorizontal = SizeFlags.ExpandFill,
 			};
-			title.AddThemeColorOverride("font_color", new(0x9BA3B0ff));
+			title.AddThemeColorOverride("font_color", new(0x9AA6B8ff));
 			title.AddThemeFontSizeOverride("font_size", 14);
 
 			TextureRect arrow = new()
@@ -214,7 +214,7 @@ public sealed partial class Properties : TabContainer
 				ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
 				StretchMode = TextureRect.StretchModeEnum.KeepAspect,
 				CustomMinimumSize = new(14, 14),
-				Modulate = new(0x9BA3B0ff)
+				Modulate = new(0x9AA6B8ff)
 			};
 
 			HBoxContainer hbox = new()
@@ -231,7 +231,7 @@ public sealed partial class Properties : TabContainer
 			};
 			header.AddThemeStyleboxOverride("panel", new StyleBoxFlat()
 			{
-				BgColor = new(0x1E222Aff),
+				BgColor = new(0x181E29ff),
 				CornerRadiusTopLeft = 6,
 				CornerRadiusTopRight = 6,
 				CornerRadiusBottomRight = 6,

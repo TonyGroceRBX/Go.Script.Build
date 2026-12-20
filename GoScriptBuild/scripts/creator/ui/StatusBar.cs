@@ -16,7 +16,7 @@ public partial class StatusBar : Control
 	public override void _Ready()
 	{
 		CreatorService.Interface.StatusBar = this;
-		_versionLabel.Text = $"GoScriptBuild Creator {Globals.AppVersion}";
+		GoScriptBuild.Look.GsbLook.Lockup(_versionLabel, $"Creator {Globals.AppVersion}"); // the name in its three colours, then the rest
 		base._Ready();
 	}
 

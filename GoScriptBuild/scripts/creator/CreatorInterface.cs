@@ -220,7 +220,7 @@ public partial class CreatorInterface : Control, IScriptObject
 			}
 			else if (fileType == PolyFileTypeEnum.Packed)
 			{
-				await CreatorService.Singleton.CreateNewSession(filePath);
+				await GoScriptBuild.Projects.ProjectShare.Open(filePath); // one-file .gsb projects are unpacked first
 			}
 			else
 			{
@@ -724,7 +724,7 @@ public partial class CreatorInterface : Control, IScriptObject
 	/// <returns>Boolean that indicates if this app should quit</returns>
 	internal async Task<bool> OnQuitRequested()
 	{
-		return await PromptConfirmation("Are you sure you want to quit? Any unsaved changes will be lost");
+		return await GoScriptBuild.Projects.UnsavedChanges.ConfirmQuit(); // GSB: Save / Don't save / Cancel, only when something is unsaved
 	}
 
 	private static int ResolveFpsCap(ISettingsContext settings)

@@ -22,7 +22,7 @@ size_flags_vertical = 3
 
 [node name="AbuseNotice" type="Label" parent="." unique_id=934628662]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.60784314, 0.63921569, 0.69019608, 1)
+theme_override_colors/font_color = Color(0.60392157, 0.65098039, 0.72156863, 1)
 text = "Abusing the report system may result in termination of your account."
 horizontal_alignment = 1
 autowrap_mode = 3

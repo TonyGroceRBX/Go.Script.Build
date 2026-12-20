@@ -40,7 +40,7 @@ public partial class ServerLauncherWindow : Window
 		MinSize = new Vector2I(620, 520);
 
 		VBoxContainer root = new();
-		root.AddChild(new Label { Text = "GoScriptBuild", CustomMinimumSize = new(0, 30) });
+		root.AddChild(GoScriptBuild.Look.GsbLook.Wordmark());
 		_statusLabel = new Label { Text = "Select a server to join" };
 		root.AddChild(_statusLabel);
 
@@ -100,7 +100,7 @@ public partial class ServerLauncherWindow : Window
 		join.Pressed += JoinSelected;
 		root.AddChild(join);
 
-		AddChild(root);
+		AddChild(GoScriptBuild.Look.GsbLook.Frame(root, join));
 	}
 
 	private async Task Refresh(bool internetMode, bool savedMode)

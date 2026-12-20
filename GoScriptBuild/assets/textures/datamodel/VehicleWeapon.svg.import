@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bjkn3mvrn3dpt"
-path="res://.godot/imported/sit.png-237c21a5765d52aeef2f971853577d30.ctex"
+uid="uid://b6lkp2iob5yl4"
+path="res://.godot/imported/VehicleWeapon.svg-cf18619757e5a6a0eb8560bf9d368514.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/textures/client/ui/emotes/icons/sit.png"
-dest_files=["res://.godot/imported/sit.png-237c21a5765d52aeef2f971853577d30.ctex"]
+source_file="res://assets/textures/datamodel/VehicleWeapon.svg"
+dest_files=["res://.godot/imported/VehicleWeapon.svg-cf18619757e5a6a0eb8560bf9d368514.ctex"]
 
 [params]
 
@@ -23,7 +23,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""
@@ -36,5 +36,8 @@ process/premult_alpha=false
 process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
-process/size_limit=64
+process/size_limit=0
 detect_3d/compress_to=1
+svg/scale=1.0
+editor/scale_with_editor_scale=false
+editor/convert_colors_with_editor_theme=false

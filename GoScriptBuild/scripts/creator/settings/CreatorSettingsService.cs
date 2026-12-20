@@ -52,10 +52,10 @@ public sealed partial class CreatorSettingsService : SettingsServiceBase
 		ApplyDefaults();
 
 		if (!FileAccess.FileExists(SettingsPathConst))
-			GraphicsPresetManager.SelectPreset(this, GraphicsPreset.Medium);
+			GraphicsPresetManager.SelectPreset(this, GoScriptBuild.Graphics.HardwareTier.DetectPreset()); // GSB: by hardware, not always Medium
 
 		RenderingMethodOption renderingMethod = Get<RenderingMethodOption>(SharedSettingKeys.Graphics.RenderingMethod);
-		RenderingDeviceSwitcher.Switch(renderingMethod);
+		RenderingDeviceSwitcher.Switch(GoScriptBuild.Graphics.AutoRenderer.Resolve(renderingMethod)); // GSB: Auto picks by hardware
 	}
 
 	private static void MigrateFromOldFormat()

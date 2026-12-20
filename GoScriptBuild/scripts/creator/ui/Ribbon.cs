@@ -83,6 +83,7 @@ public sealed partial class Ribbon : PanelContainer
 
 		_ribbonGroup.Pressed += OnRibbonChanged;
 		GoScriptBuild.Terrain.TerrainToolPanel.AddRibbonButton(_container);
+		GoScriptBuild.CreatorUI.RibbonExtras.Add(_container); // GSB: union + Team Create buttons
 	}
 
 	public override void _UnhandledKeyInput(InputEvent @event)

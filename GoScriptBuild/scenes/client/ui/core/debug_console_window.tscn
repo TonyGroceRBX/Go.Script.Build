@@ -8,7 +8,7 @@
 [ext_resource type="FontFile" uid="uid://clwbylh8y2lf2" path="res://assets/fonts/creator/JetBrainsMono-Regular.ttf" id="5_font"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_gg42m"]
-bg_color = Color(0.08627451, 0.098039216, 0.11764706, 0.78431374)
+bg_color = Color(0.06666667, 0.08235294, 0.10980392, 0.78431374)
 corner_radius_top_left = 8
 corner_radius_top_right = 8
 corner_radius_bottom_right = 8

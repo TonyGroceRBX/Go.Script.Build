@@ -84,6 +84,9 @@ public struct APIAvatarResponse
 	public APIAvatarAsset[] Assets { get; set; }
 	[JsonPropertyName("isDefault")]
 	public bool IsDefault { get; set; }
+	// Newer fields (bodyType, bodyShape) are read by the proprietary avatar code.
+	[JsonExtensionData]
+	public System.Collections.Generic.Dictionary<string, System.Text.Json.JsonElement>? Extra { get; set; }
 }
 
 public struct APIAvatarAsset
