@@ -542,6 +542,7 @@ public sealed partial class ClientEntry : Node3D
 					}
 					GSB.Print("Starting local server on " + port);
 					networkService.CreateServer(port);
+					if (cmdargs.ContainsKey("upnp")) GoScriptBuild.Hosting.RouterPort.Open(this, port); // GSB: router port while the server runs
 					if (lanHost)
 					{
 						LocalTestStartClient(port, true);
@@ -608,7 +609,8 @@ public sealed partial class ClientEntry : Node3D
 				// world, so the title, icon, achievements and game.GameID can use it.
 				if (joinTicket != null && deeplinkPlaceId > 0) Root.WorldID = deeplinkPlaceId;
 				networkService.JoinTicket = joinTicket;
-				networkService.CreateClient(connectAddress, port);
+				if (joinTicket != null && deeplinkPlaceId > 0) GoScriptBuild.Hosting.ListedJoin.ConnectNearby(connectAddress, port, deeplinkPlaceId, a => networkService.CreateClient(a, port));
+				else networkService.CreateClient(connectAddress, port);
 			}
 			else
 			{

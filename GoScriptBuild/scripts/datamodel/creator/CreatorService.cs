@@ -682,20 +682,22 @@ public sealed partial class CreatorService : Node, IScriptObject
 		LocalTestStarted.Invoke();
 	}
 
-	public void JoinLanServer(string address, int port)
+	public void JoinLanServer(string address, int port, string? joinLink = null)
 	{
 		if (string.IsNullOrWhiteSpace(address) || port is < 1 or > 65535)
 		{
 			Interface.PopupAlert("Enter a valid server address and port.");
 			return;
 		}
+		// GSB: a server listed on the website needs a join ticket; get one first (joinLink "" = not listed).
+		if (joinLink == null) { GoScriptBuild.Hosting.ListedJoin.Begin(address, port, link => JoinLanServer(address, port, link), why => Interface.PopupAlert(why, "Join Server")); return; }
 
 		List<string> args = [];
 		if (Globals.IsInGDEditor)
 		{
 			args.AddRange(["--path", ProjectSettings.GlobalizePath("res://")]);
 		}
-		args.AddRange(["--windowed", "-ltchild", "-lan-join", address.Trim(), "-port", port.ToString()]);
+		args.AddRange(GoScriptBuild.Hosting.ListedJoin.ChildArgs(joinLink, address, port));
 		AddServerDirectoryArgument(args);
 		args.AddRange("--rendering-method", RenderingDeviceSwitcher.GetCurrentDriverName());
 		args.Add("-rmswignore");

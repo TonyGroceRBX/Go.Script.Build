@@ -72,7 +72,7 @@ public partial class StartupSplash : Control
 		Button join = new() { Text = "Join LAN Server", Alignment = HorizontalAlignment.Left, CustomMinimumSize = new(0, 38) };
 		Button host = new() { Text = "Host Dedicated Server", Alignment = HorizontalAlignment.Left, CustomMinimumSize = new(0, 38) };
 		join.Pressed += OpenServerBrowser;
-		host.Pressed += OnHostDedicatedPressed;
+		host.Pressed += () => GoScriptBuild.Hosting.HostServerDialog.Open(this); // GSB: own server window, website listing, keeps running
 		HBoxContainer maxPlayersRow = new();
 		maxPlayersRow.AddChild(new Label { Text = "Max players", CustomMinimumSize = new(90, 0) });
 		SpinBox maxPlayers = new()

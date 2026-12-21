@@ -509,8 +509,9 @@ public partial class WebPublishUi : VBoxContainer
 			string where = placeId > 0 ? $"Listing #{placeId}" : "Your listing";
 			SetStatus(hosted
 				? $"{where} is live. Uploading your world for GoScriptBuild hosting..."
-				: $"{where} is live. Start your dedicated server with -place-id {placeId} -port {port} so players see it online.", Success);
+				: $"{where} is live. Start your server so players see it online.", Success);
 			ListingPublished?.Invoke();
+			if (!hosted && placeId > 0) GoScriptBuild.Hosting.HostServerDialog.OfferStart(this, World?.LinkedSession?.ProjectFolderPath ?? "", placeId, port, title, (int)_maxPlayers.Value, _genre.GetItemText(_genre.Selected));
 
 			if (hosted && placeId > 0 && World?.LinkedSession != null)
 			{

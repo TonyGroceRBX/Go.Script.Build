@@ -75,6 +75,8 @@ public partial class AppEntry : Node
 		{
 			entry = AppEntryEnum.Launcher;
 		}
+		// GSB: the Server app started on its own opens the Host a Server window.
+		if (GoScriptBuild.Hosting.HostPlan.OpensHostWindow(OS.HasFeature("server"), DisplayServer.GetName() == "headless", NeedsDestination(cmdargs))) entry = AppEntryEnum.HostLauncher;
 		if (OS.HasFeature("creator") || isCreator)
 		{
 			entry = AppEntryEnum.Creator;

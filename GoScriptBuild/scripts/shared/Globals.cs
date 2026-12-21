@@ -523,10 +523,11 @@ public sealed partial class Globals : Node
 		return mesh.CreateConvexShape();
 	}
 
-	public static Dictionary<string, string> ReadCmdArgs()
+	public static Dictionary<string, string> ReadCmdArgs() => ParseCmdArgs([.. OS.GetCmdlineArgs(), .. OS.GetCmdlineUserArgs()]);
+
+	public static Dictionary<string, string> ParseCmdArgs(string[] args)
 	{
 		Dictionary<string, string> result = [];
-		string[] args = [.. OS.GetCmdlineArgs(), .. OS.GetCmdlineUserArgs()];
 
 		for (int i = 0; i < args.Length; i++)
 		{

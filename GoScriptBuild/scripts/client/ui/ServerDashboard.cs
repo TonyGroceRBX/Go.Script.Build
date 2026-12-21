@@ -73,6 +73,7 @@ public partial class ServerDashboard : Window
 		_statusLabel.Text = players.Length == 0
 			? "Server running - no players connected"
 			: $"Server running - {players.Length} player(s) connected";
+		if (GoScriptBuild.Hosting.RouterPort.Status.Length > 0) _statusLabel.Text += "\n" + GoScriptBuild.Hosting.RouterPort.Status; // GSB
 
 		foreach (Node child in _playerRows.GetChildren()) child.QueueFree();
 		foreach (Player plr in players)

@@ -16,7 +16,7 @@ using System.Threading.Tasks;
 
 namespace GoScriptBuild.Networking;
 
-public sealed record LanServerInfo(string Name, string Address, int Port, int Players = 0, int MaxPlayers = 0, string Map = "", string Genre = "");
+public sealed record LanServerInfo(string Name, string Address, int Port, int Players = 0, int MaxPlayers = 0, string Map = "", string Genre = "", int PlaceId = 0);
 
 public sealed class LanServerDiscoveryHost : IDisposable
 {
@@ -141,9 +141,12 @@ public sealed class LanServerDiscoveryHost : IDisposable
 		return [.. broadcasts];
 	}
 
+	/// <summary>GSB: the website listing this server reports to (0 = not listed), sent last in the reply.</summary>
+	public int PlaceId { get; set; }
+
 	public LanServerDiscoveryHost(string name, int gamePort, Func<(int Players, int MaxPlayers, string Genre)>? statusProvider = null)
 	{
-		_listener = new UdpClient(new IPEndPoint(IPAddress.Any, DiscoveryPort));
+		_listener = GoScriptBuild.Hosting.PortPicker.SharedUdp(DiscoveryPort); // GSB: shared, so many servers can run on one computer
 		_ = ListenAsync(name, gamePort, statusProvider, _cancellation.Token);
 	}
 
@@ -163,7 +166,7 @@ public sealed class LanServerDiscoveryHost : IDisposable
 						(int p, int m, string g) = statusProvider();
 						players = p; maxPlayers = m; genre = g ?? "";
 					}
-					string responseText = $"GSB_LAN_SERVER_V2|{gamePort}|{name}|{players}|{maxPlayers}|{genre}";
+					string responseText = $"GSB_LAN_SERVER_V2|{gamePort}|{name}|{players}|{maxPlayers}|{genre}|{PlaceId}";
 					byte[] response = Encoding.UTF8.GetBytes(responseText);
 					await _listener.SendAsync(response, request.RemoteEndPoint, cancellationToken);
 				}
@@ -211,7 +214,7 @@ public sealed class LanServerDiscoveryHost : IDisposable
 			int players = parts.Length > 3 && int.TryParse(parts[3], out int pp) ? pp : 0;
 			int max = parts.Length > 4 && int.TryParse(parts[4], out int pm) ? pm : 0;
 			string genre = parts.Length > 5 ? parts[5] : "";
-			return new(parts[2], address, port, players, max, "", genre);
+			return new(parts[2], address, port, players, max, "", genre, GoScriptBuild.Hosting.ListedJoin.PlaceIdFrom(parts));
 		}
 		catch (OperationCanceledException)
 		{
@@ -247,7 +250,7 @@ public sealed class LanServerDiscoveryHost : IDisposable
 					string genre2 = parts.Length > 5 ? parts[5] : "";
 					if (!servers.Any(server => server.Address == address && server.Port == port2))
 					{
-						servers.Add(new(parts[2], address, port2, players2, max2, "", genre2));
+						servers.Add(new(parts[2], address, port2, players2, max2, "", genre2, GoScriptBuild.Hosting.ListedJoin.PlaceIdFrom(parts)));
 					}
 				}
 				else if (parts[0] == "GSB_LAN_SERVER_V1")

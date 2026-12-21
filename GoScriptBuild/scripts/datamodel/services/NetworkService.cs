@@ -465,7 +465,7 @@ public sealed partial class NetworkService : Instance
 			if (string.IsNullOrWhiteSpace(serverName)) serverName = "LAN Server";
 			try
 			{
-				_lanDiscoveryHost = new(serverName, port, () => (_players.PlayersCount, MaxPlayers, ServerGenre));
+				_lanDiscoveryHost = new(serverName, port, () => (_players.PlayersCount, MaxPlayers, ServerGenre)) { PlaceId = IsProd ? PlaceId ?? 0 : 0 };
 			}
 			catch (SocketException ex)
 			{
@@ -564,6 +564,7 @@ public sealed partial class NetworkService : Instance
 							ServerVersion = Globals.AppVersion,
 							PlayersPeak = _sitePlayersPeak,
 							StartedAt = _siteStartedAt,
+							ServerPort = CurrentPort, // GSB: the listing follows the port this server really uses
 						});
 					}
 					catch (Exception placeHbEx)
@@ -948,6 +949,7 @@ public sealed partial class NetworkService : Instance
 			else if (IsProd && PlaceId is > 0)
 			{
 				// Listed servers also use the LAN transport. Never downgrade a failed ticket to a guest.
+				if (!Globals.IsJoinTicket(userToken)) { GSB.Print("Refused a player without a website join ticket."); DisconnectPeer(peerID, GoScriptBuild.Hosting.ListedJoin.NeedsTicketMessage, DisconnectionCodeEnum.AuthFailure); return; }
 				validateRes = await GoScriptBuildServerAPI.ValidatePlayer(userToken, PlaceId);
 				userData = await GoScriptBuildAPI.GetUserFromID(validateRes.UserID);
 			}

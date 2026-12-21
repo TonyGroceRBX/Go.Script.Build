@@ -12,8 +12,6 @@ public partial class HostLauncherEntry : Node
 {
 	public override void _Ready()
 	{
-		HostLauncherWindow window = new();
-		AddChild(window);
-		window.Open();
+		GoScriptBuild.Hosting.HostServerDialog.OpenStandalone(this); // GSB: the shared Host a Server form
 	}
 }

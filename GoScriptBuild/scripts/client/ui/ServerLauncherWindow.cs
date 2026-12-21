@@ -293,8 +293,8 @@ public partial class ServerLauncherWindow : Window
 
 		_statusLabel.Text = $"Joining {address}:{port}...";
 		string exe = OS.GetExecutablePath();
-		OS.Execute(exe, ["-lan-join", address, "-port", port.ToString()]);
-		Globals.Singleton.Quit();
+		// A server listed on the website needs a join ticket: ListedJoin gets one, then joins by link.
+		GoScriptBuild.Hosting.ListedJoin.Begin(address, port, link => { OS.Execute(exe, link.Length > 0 ? [link] : ["-lan-join", address, "-port", port.ToString()]); Globals.Singleton.Quit(); }, why => _statusLabel.Text = why);
 	}
 
 	public void Open()

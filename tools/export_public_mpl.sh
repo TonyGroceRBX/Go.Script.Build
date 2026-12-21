@@ -52,6 +52,8 @@ PROPRIETARY_PATHS=(
   "GoScriptBuild.Tests/MovingPartTest.cs"
   "GoScriptBuild.Tests/GuildToolsTest.cs"
   "GoScriptBuild.Tests/ScriptingHelpersTest.cs"
+  "GoScriptBuild.Tests/ServerHostingTest.cs"
+  "GoScriptBuild.Tests/TeamServerTest.cs"
   "GoScriptBuild/modules/creator/codehint/luau/gsb_task.d.luau"
   "GoScriptBuild/assets/textures/datamodel/Water.svg"
   "GoScriptBuild/assets/textures/datamodel/VehicleSeat.svg"
