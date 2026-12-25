@@ -544,6 +544,9 @@ public struct APIGuildWallPostResponse
 
 public struct APIPlaceHeartbeatRequest
 {
+	/// <summary>The server's certificate (public), so the website can tell players which server is the real one.</summary>
+	[JsonPropertyName("server_certificate")]
+	public string? ServerCertificate { get; set; }
 	[JsonPropertyName("active_players")]
 	public int ActivePlayers { get; set; }
 	[JsonPropertyName("max_players")]
@@ -582,6 +585,9 @@ public struct APIPlaceHeartbeatResponse
 
 public struct APIPlaceStatusResponse
 {
+	/// <summary>The certificate this world's server must show; null when the website does not know it.</summary>
+	[JsonPropertyName("server_certificate")]
+	public string? ServerCertificate { get; set; }
 	[JsonPropertyName("id")]
 	public int Id { get; set; }
 	[JsonPropertyName("online")]

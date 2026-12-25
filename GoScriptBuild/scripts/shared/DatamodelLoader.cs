@@ -16,6 +16,7 @@ public static class DatamodelLoader
 {
 	public static async Task LoadWorldFile(World root, string filePath, string? entryPath = null)
 	{
+		if (GoScriptBuild.Projects.ProjectFileStore.TryLoadWorld(root, filePath, entryPath)) return; // GSB: big assets stay on disk
 		await LoadWorldBytes(root, File.ReadAllBytes(filePath), entryPath);
 	}
 

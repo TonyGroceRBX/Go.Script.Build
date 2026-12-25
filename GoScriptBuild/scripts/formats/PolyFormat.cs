@@ -276,6 +276,7 @@ public static partial class GoScriptBuildFormat
 
 		GoScriptBuildObject rootObj = data.Objects[0];
 		LoadProperties(rootObj, root, context);
+		GoScriptBuild.Projects.WorldLoadProgress.Begin(rootObj.Children); // GSB: loading bar
 
 		foreach (GoScriptBuildObject item in data.NonInstanceObjects)
 		{
@@ -291,6 +292,7 @@ public static partial class GoScriptBuildFormat
 	public static NetworkedObject? FromPolyObject(GoScriptBuildObject obj, GoScriptBuildLoadContext loadContext, NetworkedObject? parent = null)
 	{
 		string className = ConvertClassName(obj.ClassName);
+		GoScriptBuild.Projects.WorldLoadProgress.Step(); // GSB: loading bar
 
 		// Prevent spawning player
 		if (className == "Player") return null;

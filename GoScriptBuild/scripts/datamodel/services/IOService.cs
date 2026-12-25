@@ -79,7 +79,7 @@ public sealed partial class IOService : Instance
 			return val;
 		}
 
-		return null;
+		return GoScriptBuild.Projects.ProjectFileStore.Read(Root, path); // GSB: big assets are read from disk
 	}
 
 	[ScriptMethod(Permissions = Scripting.ScriptPermissionFlags.IORead)]

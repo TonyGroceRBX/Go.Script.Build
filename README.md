@@ -10,7 +10,7 @@ GoScriptBuild is a free 3D multiplayer game engine and platform: **build, script
 
 ## Download and install
 
-Get the latest version from the [Releases page](https://github.com/TonyGroceRBX/Go.Script.Build/releases/latest). Every release has three apps:
+Get the latest version from the [Releases page](https://github.com/TonyGroceRBX/Go.Script.Build/releases/latest). Every release has three apps for Windows, Linux and macOS, and the Client for Android:
 
 - **Client**: play worlds from the website or a server list, and host your own servers.
 - **Creator**: build and script worlds, import animations, publish to the website.
@@ -45,12 +45,17 @@ Flatpak downloads the Freedesktop runtime from Flathub the first time. Afterward
 
 Open the `.dmg` and drag the apps to **Applications**. The apps are not notarized yet: the first time, right-click an app and choose **Open**. On macOS, download each new version from the Releases page; automatic updates and side-by-side versions are not available there yet.
 
+### Android: `GoScriptBuild-<version>-android-arm64-client.apk`
+
+The Client only, for 64-bit phones and tablets. Open the file on your phone and allow your browser or file app to install apps when Android asks. The app opens goscriptbuild.com: sign in and press Play. When a new version is out, the app asks to download it, and Android asks you to press Install.
+
 ### Versions and updates
 
 GoScriptBuild can keep several versions installed side by side, so worlds whose servers still run an older version keep working:
 
 - Each world on the website shows the version its server runs.
 - When you join a server on a **newer** version, GoScriptBuild asks to update. On an **older** version, it asks to download that version too. Your newest version stays installed either way, and **Cancel** downloads nothing.
+- Versions before 1.0.6 are no longer offered. If a server still runs one, GoScriptBuild asks whether to join with your newest version instead.
 - Open the **GoScriptBuild** shortcut and choose **Versions** to install, remove or start any version.
 - Downloads come only from this repository's releases and are checked against the SHA-256 GitHub publishes for each file.
 
@@ -108,6 +113,10 @@ Unless otherwise noted:
 - Source code is licensed under the Mozilla Public License Version 2.0. Please check [LICENSE](LICENSE) for more info.
 - Brand assets, logos, names, and trademarks are not licensed for reuse.
 - Third-party assets and native binaries are governed by their own licenses.
+
+GoScriptBuild is based on [Polytoria's open-source engine](https://github.com/Polytoria/polytoria-game), which is licensed under the Mozilla Public License Version 2.0. GoScriptBuild is a separate project and is not affiliated with or endorsed by Polytoria.
+
+Icons: [Tabler Icons](https://github.com/tabler/tabler-icons) (MIT) and Kenney's [Input Prompts](https://kenney.nl/assets/input-prompts) (CC0). Part and terrain textures: [ambientCG](https://ambientcg.com) (CC0). The apps list every third-party license under Settings.
 
 ## Contributors
 

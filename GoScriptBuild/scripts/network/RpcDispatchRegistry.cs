@@ -39,6 +39,17 @@ internal static partial class RpcDispatchRegistry
 		_declaredEntries[type] = entries;
 	}
 
+	/// <summary>Every message of every class as text, the same on every computer running this build.</summary>
+	internal static string DescribeAll()
+	{
+		List<string> all = [];
+		foreach ((Type type, RpcDispatchEntry[] entries) in _declaredEntries)
+			foreach (RpcDispatchEntry e in entries)
+				all.Add($"{type.FullName}.{e.Name} {e.AuthorMode} {e.TransferMode} {e.TransferChannel}");
+		all.Sort(string.CompareOrdinal);
+		return string.Join('\n', all);
+	}
+
 	internal static void WarmType(Type type)
 	{
 		_typeMaps.GetOrAdd(type, static t => BuildTypeMap(t));

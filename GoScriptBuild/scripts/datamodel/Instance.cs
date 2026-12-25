@@ -345,6 +345,7 @@ public partial class Instance : NetworkedObject
 				TagRemoved.Invoke(tag);
 			}
 
+			GoScriptBuild.Viewing.ContentTags.Changed(this); // GSB: "content:blood" / "content:gore" marks (proprietary)
 			OnPropertyChanged();
 		}
 	}

@@ -26,7 +26,7 @@ namespace GoScriptBuild.Datamodel;
 public sealed partial class Player : NPC
 {
 	private const double MaxAFKTime = 60 * 15;
-	private const float CameraHeight = 2f;
+	private const float CameraHeight = 3.4f; // GSB: the eyes; it was 2, inside the chest
 	public const string BubbleChatScene = "res://scenes/client/spatial/chat/bubble_chat.tscn";
 	public const string BadgeImageDirPath = "res://assets/textures/client/ui/playerlist/badges/";
 	private static readonly Dictionary<string, string> _badgePathCache = [];
@@ -71,6 +71,8 @@ public sealed partial class Player : NPC
 	private Physical? _mouseHoveringOn;
 	private Physical? _grabbing;
 
+	/// <summary>This player's game has every file of the map (told by the game; decides only what it simulates).</summary>
+	internal bool HasAllFiles;
 	private Vector3 DefaultSpawnLocation = new(0, 5, 0);
 	internal event Action<APIUserInfo>? UserInfoReady;
 
@@ -626,7 +628,7 @@ public sealed partial class Player : NPC
 			if (Root.Network.IsServer && !IsSitting)
 			{
 				CharBody3D.Velocity = LastVelocity;
-				CharBody3D.MoveAndSlide();
+				GoScriptBuild.Avatar.TrunkOnly.Slide(this); // GSB: arms may be left out
 				LastVelocity = Vector3.Zero;
 				ApplyPushForce();
 			}
@@ -642,6 +644,7 @@ public sealed partial class Player : NPC
 	{
 		if (Root.Environment.CurrentCamera?.Mode != Camera.CameraModeEnum.Scripted)
 		{
+			GoScriptBuild.Stancing.Stances.Camera(this, CameraHeight, delta); // GSB
 			Root.Environment.CurrentCamera?.CameraProcess(delta);
 		}
 	}
@@ -732,26 +735,26 @@ public sealed partial class Player : NPC
 			_mouseHoveringOn = null;
 		}
 
-		if (FootFwdRaycast.IsColliding())
+		// The ladder walked into, or (GSB) one within reach beside or behind: a ladder can be caught from its top.
+		Truss? ladder = FootFwdRaycast.IsColliding() && FootFwdRaycast.GetCollider() is Node collider ? GetNetObjFromProxy(collider) as Truss : null;
+		ladder ??= GoScriptBuild.Climbing.LadderReach.Beside(this, ClimbDebounce);
+		if (ladder != null) GoScriptBuild.Climbing.RungLadder.Off(this);
+		bool rungs = ladder == null && GoScriptBuild.Climbing.RungLadder.Ahead(this, ClimbDebounce, FootFwdRaycast.GlobalPosition, FootFwdRaycast.GlobalBasis.Z); // GSB: a ladder built from plain parts
+		if (ladder != null || rungs)
 		{
-			Node collider = (Node)FootFwdRaycast.GetCollider();
-			if (collider != null && GetNetObjFromProxy(collider) is Truss truss)
+			if (rungs) ClimbingTruss = null;
+			if (!IsClimbing && !ClimbDebounce && (rungs || ladder!.Climbable))
 			{
-				if (!IsClimbing && !ClimbDebounce && truss.Climbable)
-				{
-					ClimbingTruss = truss;
-					_canJumpWhileClimbing = false;
-					IsClimbing = true;
-					Character?.PlayClimb();
-				}
-			}
-			else
-			{
-				EndClimb();
+				ClimbingTruss = ladder;
+				_canJumpWhileClimbing = false;
+				IsClimbing = true;
+				Character?.PlayClimb();
 			}
 		}
 		else
 		{
+			// Off the end of the ladder in the air: it is not caught again for a moment (time to step onto the ledge).
+			if (IsClimbing && !CharBody3D.IsOnFloor()) GoScriptBuild.Climbing.LadderReach.LetGo(this);
 			EndClimb();
 		}
 
@@ -797,6 +800,7 @@ public sealed partial class Player : NPC
 		{
 			Character?.Animator?.StopAnimation();
 		}
+		CustomEmoteTick(); // GSB
 
 		AfkTick(delta);
 
@@ -806,6 +810,7 @@ public sealed partial class Player : NPC
 	internal void EndClimb()
 	{
 		if (!IsClimbing) { return; }
+		GoScriptBuild.Climbing.RungLadder.Off(this); // GSB
 		IsClimbing = false;
 		JustFinishedClimbing = true;
 		ClimbingTruss = null;
@@ -936,6 +941,7 @@ public sealed partial class Player : NPC
 	internal void PlayEmote(string emoteName)
 	{
 		if (IsSitting || IsDead) return;
+		if (PlayCustomEmote(emoteName)) return; // GSB: the world's own emotes
 		if (!EmoteList.Contains(emoteName)) return;
 		bool isOneShot = false;
 		if (OneShotEmoteList.Contains(emoteName))
@@ -991,7 +997,7 @@ public sealed partial class Player : NPC
 
 	private void OnFirstPersonEntered()
 	{
-		Character?.Visible = false;
+		if (Root.Environment.CurrentCamera is not { ShowBodyInFirstPerson: true } || Character is not GoScriptBuildModel) Character?.Visible = false; // GSB: or the player's own body, seen from its eyes
 		ChatBubbleVisible = false;
 	}
 
@@ -1162,6 +1168,8 @@ public sealed partial class Player : NPC
 		AutoLoadAppearance = Root.PlayerDefaults.AutoLoadAppearance;
 		MovementMode = Root.PlayerDefaults.MovementMode;
 		ApplyWaterDefaults(); // swimming and air (proprietary)
+		CanCrouch = Root.PlayerDefaults.CanCrouch; // GSB
+		if (IsLocal) Stance = Enums.PlayerStanceEnum.Stand;
 
 		if (Character is GoScriptBuildModel ptmodel)
 		{
@@ -1227,6 +1235,7 @@ public sealed partial class Player : NPC
 	[ScriptMethod]
 	public void ResetAppearance()
 	{
+		if (WearFittingLook()) return; // a look from Characters (proprietary)
 		// A solo preview can request public cosmetics without assuming another identity.
 		if (Root.Entry != null && Root.Entry.IsSoloTest)
 		{

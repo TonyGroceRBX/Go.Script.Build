@@ -120,6 +120,7 @@ public sealed partial class ClientSettingsService : SettingsServiceBase
 						GraphicsPreset.Ultra => GraphicsPreset.High,
 						GraphicsPreset.High => GraphicsPreset.Medium,
 						GraphicsPreset.Medium => GraphicsPreset.Low,
+						GraphicsPreset.Low => GraphicsPreset.VeryLow,
 						_ => current
 					};
 					Set(SharedSettingKeys.Graphics.Preset, lower);
@@ -128,6 +129,7 @@ public sealed partial class ClientSettingsService : SettingsServiceBase
 				{
 					GraphicsPreset higher = current switch
 					{
+						GraphicsPreset.VeryLow => GraphicsPreset.Low,
 						GraphicsPreset.Low => GraphicsPreset.Medium,
 						GraphicsPreset.Medium => GraphicsPreset.High,
 						_ => current

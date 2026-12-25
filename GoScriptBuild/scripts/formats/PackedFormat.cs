@@ -173,51 +173,7 @@ public static partial class PackedFormat
 			filesToProcess.Add((id, linkedPath, originPath));
 		}
 
-		// Read all files in parallel
-		ConcurrentDictionary<string, byte[]> fileContents = new();
-		int totalFiles = filesToProcess.Count;
-		int readCount = 0;
-
-		ParallelOptions parallelOptions = new()
-		{
-			MaxDegreeOfParallelism = Math.Min(MaxParallelism, System.Environment.ProcessorCount)
-		};
-
-		await Parallel.ForEachAsync(filesToProcess, parallelOptions, async (fileInfo, ct) =>
-		{
-			var (id, linkedPath, originPath) = fileInfo;
-
-			byte[] fileData = await File.ReadAllBytesAsync(originPath, ct);
-			fileContents[linkedPath] = fileData;
-
-			int current = Interlocked.Increment(ref readCount);
-			progress?.Report(new LoadOverlayProgress
-			{
-				Status = $"Reading {linkedPath}",
-				Current = current,
-				Total = totalFiles
-			});
-		});
-
-		// Write to zip sequentially
-		int processedCount = 0;
-		foreach (var (id, linkedPath, originPath) in filesToProcess)
-		{
-			processedCount++;
-			progress?.Report(new LoadOverlayProgress
-			{
-				Status = $"Packing {linkedPath}",
-				Current = processedCount,
-				Total = totalFiles
-			});
-
-			if (fileContents.TryGetValue(linkedPath, out byte[]? fileData))
-			{
-				ZipArchiveEntry entry = archive.CreateEntry(linkedPath);
-				using Stream entryStream = entry.Open();
-				entryStream.Write(fileData);
-			}
-		}
+		await GoScriptBuild.Projects.LocalTestFiles.CopyInto(archive, filesToProcess.ConvertAll(f => (f.linkedPath, f.originPath)), progress); // GSB: one file at a time from disk, not all in memory
 
 		// Pack index
 		ZipArchiveEntry indexEntry = archive.CreateEntry("index.json");
@@ -330,8 +286,9 @@ public static partial class PackedFormat
 
 	public static async Task PackProjectToFile(string projectPath, string filePath, IProgress<LoadOverlayProgress>? progress = null)
 	{
-		byte[] data = await PackProject(projectPath, progress);
-		File.WriteAllBytes(filePath, data);
+		await using FileStream file = File.Create(filePath); // GSB: written straight to disk, not built in memory first
+		using ZipArchive archive = new(file, ZipArchiveMode.Create);
+		await PackProjectToArchive(projectPath, archive, progress);
 	}
 
 	public static async Task PackModelToFile(Instance model, string filePath)
@@ -424,7 +381,7 @@ public static partial class PackedFormat
 		return LoadPackedWorldFromArchive(root, archive, entryPath);
 	}
 
-	private static WorldData LoadPackedWorldFromArchive(World root, ZipArchive archive, string? entryPath = null)
+	internal static WorldData LoadPackedWorldFromArchive(World root, ZipArchive archive, string? entryPath = null)
 	{
 		CreatorProjectMetadata metadata;
 
@@ -434,6 +391,7 @@ public static partial class PackedFormat
 		foreach (ZipArchiveEntry entry in archive.Entries)
 		{
 			if (entry.FullName.EndsWith('/')) continue; // Skip directories
+			if (GoScriptBuild.Projects.ProjectFileStore.LeaveOnDisk(root, entry, entry.FullName.SanitizePath())) continue; // GSB: big assets stay on disk
 			using Stream entryStream = entry.Open();
 			using MemoryStream ms = new();
 			entryStream.CopyTo(ms);

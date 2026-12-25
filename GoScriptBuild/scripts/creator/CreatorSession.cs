@@ -298,7 +298,7 @@ public partial class CreatorSession : Node, IDisposable
 			GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced);
 			GC.WaitForPendingFinalizers();
 
-			if (OpenedWorlds.Count == 0)
+			if (OpenedWorlds.Count == 0 && !GoScriptBuild.Graphics.PlaytestPause.KeepsOpen(this)) // GSB: map closed during a playtest
 			{
 				QueueDispose();
 			}
@@ -320,7 +320,7 @@ public partial class CreatorSession : Node, IDisposable
 			// Load world
 			try
 			{
-				GoScriptBuildFormat.LoadWorld(root, worldData, migrateCoords);
+				GoScriptBuild.Projects.WorldLoadScreen.Load(root, worldData, migrateCoords, placePath.GetFile()); // GSB: loading bar, then "Starting the world"
 				GoScriptBuild.Projects.InlineScriptFiles.LinkAll(root); // scripts with inline code get a .luau file, so saving keeps them
 				root.InvokeReady();
 			}

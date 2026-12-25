@@ -25,7 +25,9 @@ public sealed partial class CoreUIService : Instance
 	private bool _useBackpack = true;
 	private bool _useMenuButton = true;
 	private bool _useEmoteWheel = true;
+	private bool _useDefaultEmotes = true;
 	private bool _canRespawn = true;
+	private bool _useTouchControls = true;
 	private CtrlLockCursorEnum _ctrlLockCursor = CtrlLockCursorEnum.Chevron;
 
 	public CoreUIRoot CoreUI = null!;
@@ -111,6 +113,22 @@ public sealed partial class CoreUIService : Instance
 		set { _useEmoteWheel = value; RefreshCoreUIsVisibility(); OnPropertyChanged(); }
 	}
 
+	/// <summary>The built-in emotes on the emote wheel. Off: only the world's own Emote objects show.</summary>
+	[Editable, ScriptProperty]
+	public bool UseDefaultEmotes
+	{
+		get => _useDefaultEmotes;
+		set { _useDefaultEmotes = value; OnPropertyChanged(); }
+	}
+
+	/// <summary>The walking stick, jump button and camera drag on a touch screen. Off: the world draws its own buttons.</summary>
+	[Editable, ScriptProperty]
+	public bool UseTouchControls
+	{
+		get => _useTouchControls;
+		set { _useTouchControls = value; RefreshCoreUIsVisibility(); OnPropertyChanged(); }
+	}
+
 	[Editable, ScriptProperty]
 	public bool CanRespawn
 	{
@@ -125,8 +143,9 @@ public sealed partial class CoreUIService : Instance
 		base.Init();
 	}
 
-	private void RefreshCoreUIsVisibility()
+	internal void RefreshCoreUIsVisibility()
 	{
+		Root?.PlayerGUI?.ShowTouchControls(UseTouchControls);
 		if (CoreUI != null)
 		{
 			CoreUI.UserCard.Visible = UseUserCard;
@@ -143,6 +162,7 @@ public sealed partial class CoreUIService : Instance
 			}
 			CoreUI.MenuButton.Visible = UseMenuButton;
 			CoreUI.EmoteWheel.UseEmoteWheel = UseEmoteWheel;
+			CoreUI.GetNode<Godot.Control>("Control/JumpButton").Visible = UseTouchControls && Root.Input.IsTouchscreen;
 		}
 	}
 

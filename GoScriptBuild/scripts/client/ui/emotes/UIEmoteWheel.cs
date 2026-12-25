@@ -28,6 +28,7 @@ public partial class UIEmoteWheel : Control
 	private readonly Dictionary<string, UIEmoteItem> _keyToItem = [];
 	private UIEmoteItem? _oldItem = null;
 	private bool _hoveringClose = false;
+	private string[] _names = []; // GSB: the world's own emotes and the built-in ones
 
 	public bool UseEmoteWheel = true;
 
@@ -35,9 +36,6 @@ public partial class UIEmoteWheel : Control
 	{
 		_emoteItemPacked = GD.Load<PackedScene>(EmoteItemPath);
 		_dividerPacked = GD.Load<PackedScene>(EmoteDividerPath);
-		PlaceEmotes();
-		PlaceDividers();
-
 		_closeButton.MouseEntered += OnCloseMouseEntered;
 		_closeButton.MouseExited += OnCloseMouseExited;
 	}
@@ -75,6 +73,7 @@ public partial class UIEmoteWheel : Control
 		EmoteWheelActive = true;
 		_oldItem?.IsActive = false;
 		_oldItem = null;
+		Refresh();
 		_animPlay.Play("open");
 	}
 
@@ -85,21 +84,39 @@ public partial class UIEmoteWheel : Control
 		_animPlay.Play("close");
 	}
 
+	// The list is read when the wheel opens: a world may add or take away emotes while it runs.
+	private void Refresh()
+	{
+		foreach (Node child in _emoteContainer.GetChildren())
+		{
+			_emoteContainer.RemoveChild(child);
+			child.QueueFree();
+		}
+		_keyToItem.Clear();
+		_names = GoScriptBuild.Avatar.EmoteWheelList.For(CoreUIRoot.Singleton?.Root);
+		// GSB: a phone or a small window is lower than the wheel, and its top and bottom emotes were off the screen.
+		Control wheel = _emotePivot.GetParent<Control>();
+		wheel.PivotOffset = wheel.Size / 2f;
+		wheel.Scale = Vector2.One * GoScriptBuild.Avatar.EmoteWheelList.Fit(GetViewportRect().Size);
+		PlaceEmotes();
+		PlaceDividers();
+	}
+
 	private void PlaceEmotes()
 	{
-		int count = Player.EmoteWheelList.Length;
+		int count = _names.Length;
 		if (count == 0) return;
 		float step = Mathf.Tau / count;
 		for (int i = 0; i < count; i++)
 		{
 			_emotePivot.Rotation = Mathf.Pi + (step * i);
-			AddEmoteAtTarget(Player.EmoteWheelList[i]);
+			AddEmoteAtTarget(_names[i]);
 		}
 	}
 
 	private void PlaceDividers()
 	{
-		int count = Player.EmoteWheelList.Length;
+		int count = _names.Length;
 		if (count < 2 || _dividerPacked == null) return;
 		float step = Mathf.Tau / count;
 		for (int i = 0; i < count; i++)
@@ -126,6 +143,8 @@ public partial class UIEmoteWheel : Control
 				CoreUIRoot.Singleton.Root.Players.LocalPlayer.PlayEmote(selected);
 			}
 			CloseEmoteWheel();
+			GetViewport().SetInputAsHandled(); // GSB: the click chose an emote, it must not fire the gun too
+			return;
 		}
 		if (@event.IsActionPressed("toggle_emote"))
 		{
@@ -155,7 +174,7 @@ public partial class UIEmoteWheel : Control
 
 	private int GetSelectedEmoteIndex()
 	{
-		int count = Player.EmoteWheelList.Length;
+		int count = _names.Length;
 
 		float angle = GetCursorAngle();
 
@@ -175,7 +194,7 @@ public partial class UIEmoteWheel : Control
 	private string GetSelectedEmoteName()
 	{
 		int index = GetSelectedEmoteIndex();
-		return Player.EmoteWheelList[index];
+		return _names[index];
 	}
 
 	private UIEmoteItem? GetSelectedEmoteItem()

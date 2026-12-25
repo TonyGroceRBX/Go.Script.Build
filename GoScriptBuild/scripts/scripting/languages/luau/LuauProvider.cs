@@ -128,6 +128,7 @@ public sealed partial class LuauProvider : IScriptLanguageProvider
 		"CoreUI",
 		"Stats",
 		"Teams",
+		"Characters",
 		"Datastore",
 		"Http",
 		"Insert",

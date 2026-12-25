@@ -31,12 +31,14 @@ public partial class AssetLoader : Node
 	internal long AssetSizeBytes => _assetSizeBytes;
 	internal int PendingAssetsCount => _pendingRequests.Count;
 	internal int AssetCacheCount => _cache.Count;
+	internal void DropAll() { _cache.Clear(); Interlocked.Exchange(ref _assetSizeBytes, 0); } // GSB: Creator frees memory during a playtest
 
 	private readonly ConcurrentDictionary<AssetCacheKey, CacheItem> _cache = [];
 	private readonly ConcurrentDictionary<AssetCacheKey, Lazy<Task<CacheItem>>> _pendingRequests = [];
 	public int MaxConcurrentRequests { get; set; } = DefaultMaxConcurrentRequests;
 
-	private SemaphoreSlim _loadSlots = null!;
+	private GoScriptBuild.Net.LoadOrder? _order;
+	internal GoScriptBuild.Net.LoadOrder Order => _order ??= new(MaxConcurrentRequests); // GSB: nearest files first
 
 	public IAssetProvider AssetProvider = null!;
 
@@ -70,14 +72,11 @@ public partial class AssetLoader : Node
 
 	private async Task<CacheItem> LoadItem(CacheItem item, AssetCacheKey key)
 	{
-		if (_loadSlots == null)
-		{
-			_loadSlots = new(MaxConcurrentRequests);
-		}
-
-		await _loadSlots.WaitAsync();
+		string file = GoScriptBuild.Net.LoadOrder.NameOf(item.Type.ToString(), item.ID, item.LocalFilePath);
+		await Order.Enter(file);
 		try
 		{
+			GoScriptBuild.Graphics.MemoryRelief.ThrowIfOffloaded(); // GSB: no loading while the Creator is offloaded
 			CacheItem result = await LoadResource(item);
 			_cache[key] = result;
 			Interlocked.Add(ref _assetSizeBytes, result.SizeBytes);
@@ -86,7 +85,7 @@ public partial class AssetLoader : Node
 		finally
 		{
 			_pendingRequests.TryRemove(key, out _);
-			_loadSlots.Release();
+			Order.Leave(file);
 		}
 	}
 
@@ -113,7 +112,7 @@ public partial class AssetLoader : Node
 			CacheItem result = await task;
 			Callable.From(() => callback(result)).CallDeferred();
 		}
-		catch (OperationCanceledException) when (Globals.IsExiting)
+		catch (OperationCanceledException) when (Globals.IsExiting || GoScriptBuild.Graphics.MemoryRelief.Offloaded) // GSB: quiet while offloaded
 		{
 		}
 		catch (System.Net.Http.HttpRequestException exception) when (exception.StatusCode == System.Net.HttpStatusCode.NotFound)

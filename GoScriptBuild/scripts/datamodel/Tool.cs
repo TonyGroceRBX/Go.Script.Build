@@ -81,6 +81,11 @@ public sealed partial class Tool : RigidBody
 		}
 	}
 
+	/// <summary>GSB: how the character holds this; Auto picks it from the tool and its gun.</summary>
+	[Editable, ScriptProperty, SyncVar, DefaultValue(GoScriptBuild.Anim.HoldStyleEnum.Auto)]
+	public GoScriptBuild.Anim.HoldStyleEnum HoldStyle { get => _holdStyle; set { _holdStyle = value; OnPropertyChanged(); } }
+	private GoScriptBuild.Anim.HoldStyleEnum _holdStyle = GoScriptBuild.Anim.HoldStyleEnum.Auto;
+
 	[SyncVar, ScriptProperty]
 	public NPC? Holder
 	{

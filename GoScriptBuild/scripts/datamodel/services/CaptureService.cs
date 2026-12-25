@@ -57,14 +57,17 @@ public sealed partial class CaptureService : Instance
 		base.ExitTree();
 	}
 
-	public async void TakePhoto()
+	public async void TakePhoto(bool share = false)
 	{
 		if (Root.Environment.CurrentCamera == null) return;
 		_debounce = false;
+		ImageTexture? before = CurrentPhoto;
 		await TakePhotoAtDynamic(Root.Environment.CurrentCamera);
 		// Override debounce
 		_debounce = false;
+		if (CurrentPhoto == null || ReferenceEquals(CurrentPhoto, before)) return; // GSB: this world does not allow pictures
 		SaveCurrentPhoto();
+		if (share) GoScriptBuild.Photo.ScreenshotSharing.Share(Root, CurrentPhoto.GetImage()); // GSB: to the world's page (proprietary)
 	}
 
 	public override void Process(double delta)
@@ -125,7 +128,10 @@ public sealed partial class CaptureService : Instance
 		DateTime time = DateTime.Now;
 		string formattedTime = time.ToString("yyyyMMdd-hhmmss");
 		string filename = "GoScriptBuildScreenshot-" + formattedTime + ".png";
-		string baseFolder = System.Environment.GetFolderPath(System.Environment.SpecialFolder.MyPictures).PathJoin("GoScriptBuild");
+		// GSB: a phone, or a PC without a Pictures folder, gives an empty path: the picture then went to wherever the game was started from.
+		string pictures = OS.GetSystemDir(OS.SystemDir.Pictures);
+		if (pictures == "") pictures = System.Environment.GetFolderPath(System.Environment.SpecialFolder.MyPictures);
+		string baseFolder = (pictures == "" ? OS.GetUserDataDir() : pictures).PathJoin("GoScriptBuild");
 		if (!DirAccess.DirExistsAbsolute(baseFolder))
 		{
 			DirAccess.MakeDirRecursiveAbsolute(baseFolder);
@@ -246,6 +252,16 @@ public sealed partial class CaptureService : Instance
 		subview.QueueFree();
 
 		PostPhotoTaken();
+	}
+
+	// GSB: photo mode (scripts/goscriptbuild/photo) makes its own picture and hands it over.
+	internal void PlayShutter() => PrePhotoTake();
+	internal void TellPhotoTaken() => PostPhotoTaken();
+	internal void KeepPhoto(Image picture)
+	{
+		CurrentPhoto?.Dispose();
+		CurrentPhoto = ImageTexture.CreateFromImage(picture);
+		SaveCurrentPhoto();
 	}
 
 	private async void PostPhotoTaken()

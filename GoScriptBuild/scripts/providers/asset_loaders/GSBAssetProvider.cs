@@ -50,7 +50,7 @@ public class GSBAssetProvider : IAssetProvider
 			}
 			else
 			{
-				buffer = await world.Network.DownloadLocalAssetAsync(item.LocalFilePath);
+				buffer = await GoScriptBuild.Projects.LocalPackRead.Fetch(item.LocalFilePath, world.Network.ConnectedAddress + ":" + world.Network.CurrentPort, have => world.Network.DownloadLocalAssetAsync(item.LocalFilePath, have)); // GSB: local test pack, else our copy on disk, else a few at a time
 			}
 			item.DirectURL = "local://" + item.LocalFilePath;
 		}
@@ -217,10 +217,11 @@ public class GSBAssetProvider : IAssetProvider
 		{
 			using GltfDocument document = new();
 			using GltfState state = new() { CreateAnimations = true };
+			GoScriptBuild.Graphics.ServerSlim.ForMesh(state); // GSB: a server without a screen skips pictures
 
 			document.AppendFromBuffer(buffer, null, state);
 
-			return (Node3D)document.GenerateScene(state);
+			return GoScriptBuild.Graphics.MeshDetail.AddLods((Node3D)document.GenerateScene(state)); // GSB: distance detail levels
 		});
 
 		// Remove arbitrary nodes that may come with the GLTF (eg. Rigidbodies)
@@ -322,7 +323,7 @@ public class GSBAssetProvider : IAssetProvider
 							Image img = albedoTex.GetImage();
 							FixAlphaEdgesIfNeeded(img);
 							img.GenerateMipmaps();
-							material.AlbedoTexture = ImageTexture.CreateFromImage(img);
+							material.AlbedoTexture = GoScriptBuild.Graphics.TextureShare.Get(img); // GSB: identical pictures load once
 						}
 
 						material.TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmaps;

@@ -44,11 +44,6 @@ public partial class UIEmoteItem : Control
 	{
 		_activeIndicator.Visible = false;
 		_emoteLabel.Text = EmoteName;
-		string iconPath = GoScriptBuild.Avatar.Emotes.IconPath.PathJoin(EmoteName + ".svg"); // GSB: our own icons
-
-		if (ResourceLoader.Exists(iconPath))
-		{
-			_iconRect.Texture = GD.Load<Texture2D>(iconPath);
-		}
+		GoScriptBuild.Avatar.EmoteWheelList.Dress(_iconRect, EmoteName, CoreUIRoot.Singleton?.Root); // GSB: our own icons and the world's
 	}
 }

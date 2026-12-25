@@ -65,6 +65,12 @@ public class DefaultMovement : IPlayerMovement
 					camLocked = cam.IsFirstPerson;
 					break;
 			}
+			// GSB: with a gun whose BodyFollowsAim is on, the body turns to the aim (proprietary)
+			if (!camLocked && Target.RotationMode == Player.PlayerRotationModeEnum.Automatic && GoScriptBuild.Weapons.GunClient.FacingFor(Target, sprint && moveDirection != Vector3.Zero) is Quaternion aim)
+			{
+				camLocked = true;
+				camRotation = aim;
+			}
 		}
 
 		return new()
@@ -81,6 +87,7 @@ public class DefaultMovement : IPlayerMovement
 
 	public void ProcessInput(InputSnapshot snapshot)
 	{
+		snapshot = GoScriptBuild.Stancing.Stances.Step(Target, snapshot); // GSB: crouching and lying down
 		bool isOnFloor = Target.CharBody3D.IsOnFloor();
 		CharacterModel.CharacterModelStateEnum finalState = CharacterModel.CharacterModelStateEnum.Idle;
 
@@ -93,7 +100,7 @@ public class DefaultMovement : IPlayerMovement
 
 		if (Target.CanMove && !Target.IsDead)
 		{
-			float gdWalkSpeed = Target.WalkSpeed;
+			float gdWalkSpeed = Target.WalkSpeed * GoScriptBuild.Stancing.Stances.Speed(Target.Stance);
 			bool sprinting = snapshot.Sprint;
 
 			Vector3 moveDirection = snapshot.MoveDirection;
@@ -127,7 +134,8 @@ public class DefaultMovement : IPlayerMovement
 
 			if (Target.IsClimbing)
 			{
-				float climbSpeed = forwardInput * gdWalkSpeed * Target.ClimbingTruss!.ClimbSpeed;
+				// GSB: a ladder caught in a fall is held still until the forward key is let go once.
+				float climbSpeed = GoScriptBuild.Climbing.LadderReach.ClimbInput(Target, forwardInput) * gdWalkSpeed * (Target.ClimbingTruss?.ClimbSpeed ?? 1f); // GSB: no Truss on a ladder of rungs
 
 				// Lock to vertical only and add vertical velocity
 				Target.CharacterVelocity = vertical * climbSpeed;
@@ -230,10 +238,11 @@ public class DefaultMovement : IPlayerMovement
 
 		Target.ApplyInternalVelocity(Target.CharacterVelocity);
 		Target.CharBody3D.Velocity = Target.CharacterVelocity;
-		Target.CharBody3D.MoveAndSlide();
+		GoScriptBuild.Avatar.TrunkOnly.Slide(Target); // GSB: arms may be left out
 
 		if (isOnFloor && Target.IsMoving && !Target.IsClimbing && !Target.IsSitting)
 		{
+			using GoScriptBuild.Avatar.TrunkOnly _ = new(Target); // GSB
 			Target.TryStepUp();
 		}
 	}

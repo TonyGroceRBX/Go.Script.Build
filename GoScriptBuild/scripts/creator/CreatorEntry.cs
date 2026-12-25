@@ -42,9 +42,9 @@ public partial class CreatorEntry : Node
 				deeplinkPlaceId = parsed.Value.PlaceId;
 				if (parsed.Value.Action == "edit")
 				{
-					// Worlds are not hosted by the website (creators keep their own project files), so there is
-					// nothing to download. Start normally; open your project from the Creator's start screen.
-					GD.Print($"Deeplink 'edit' for place #{deeplinkPlaceId}: open your local project from the Creator.");
+					// A game shared through GitHub connections is fetched and opened by GameRepoLink (started from Globals),
+					// after asking. Any other game's files are only on its creator's computer: open that project yourself.
+					GD.Print($"Deeplink 'edit' for place #{deeplinkPlaceId}.");
 				}
 				else if (parsed.Value.Action == "join")
 				{

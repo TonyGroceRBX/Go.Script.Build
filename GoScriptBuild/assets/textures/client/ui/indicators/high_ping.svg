@@ -1,6 +1,7 @@
 <svg width="28" height="28" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
-<rect width="28" height="28" rx="4" fill="#FFBC58"/>
-<path d="M8 21V17" stroke="#3A2B14" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-<path opacity="0.2" d="M14 21L14 11" stroke="#3A2B14" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-<path opacity="0.2" d="M20 21L20 7" stroke="#3A2B14" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<!-- GoScriptBuild: drawn for this project. -->
+<rect x="1" y="1" width="26" height="26" rx="7" fill="#F5B342"/>
+<path d="M6.5 12.5C10.8 8.3 17.2 8.3 21.5 12.5" stroke="#33240C" stroke-width="2.2" stroke-linecap="round" opacity="0.45"/>
+<path d="M9.3 15.6C12 13 16 13 18.7 15.6" stroke="#33240C" stroke-width="2.2" stroke-linecap="round" opacity="0.75"/>
+<circle cx="14" cy="19.6" r="1.7" fill="#33240C"/>
 </svg>

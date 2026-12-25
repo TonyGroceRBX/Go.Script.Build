@@ -27,6 +27,7 @@ public enum UpscalerOption
 
 public enum GraphicsPreset
 {
+	VeryLow = -1, // below Low, so the saved and scripted numbers of the others stay
 	Low,
 	Medium,
 	High,

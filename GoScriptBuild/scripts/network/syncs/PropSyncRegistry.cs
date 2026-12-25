@@ -44,6 +44,19 @@ internal static partial class PropSyncRegistry
 		_declaredProps[type] = props;
 	}
 
+	/// <summary>
+	/// Every synced property in the order its number comes from. A property added, renamed or moved changes this
+	/// text, and with it SecureLink.Version, so two builds that would misread each other do not connect.
+	/// </summary>
+	internal static string DescribeAll()
+	{
+		List<string> all = [];
+		foreach ((Type type, PropSyncProp[] props) in _declaredProps)
+			all.Add($"{type.FullName}: {string.Join(' ', Array.ConvertAll(props, static p => p.Name))}");
+		all.Sort(string.CompareOrdinal);
+		return string.Join('\n', all);
+	}
+
 	private static Dictionary<string, PropSyncProp> Resolve(Type type)
 	{
 		Dictionary<string, PropSyncProp> baseMap = type.BaseType != null && type.BaseType != typeof(object) ? GetProps(type.BaseType) : [];

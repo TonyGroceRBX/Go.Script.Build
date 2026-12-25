@@ -29,7 +29,7 @@ warnings/check_invalid_track_paths=false
 [application]
 
 config/name="GoScriptBuild"
-config/version="1.0.5"
+config/version="1.0.6"
 run/main_scene="uid://c2tql65t73ak5"
 config/use_custom_user_dir=true
 config/custom_user_dir_name="GoScriptBuildClient"
@@ -73,7 +73,7 @@ project/solution_directory="../"
 
 [editor_plugins]
 
-enabled=PackedStringArray("res://addons/DeeplinkPlugin/plugin.cfg", "res://addons/GoScriptBuildExportPlugin/plugin.cfg")
+enabled=PackedStringArray("res://addons/GoScriptBuildExportPlugin/plugin.cfg")
 
 [gui]
 
@@ -458,6 +458,7 @@ occlusion_culling/bvh_build_quality=0
 textures/canvas_textures/default_texture_filter=2
 rendering_device/driver.windows="d3d12"
 renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
 textures/vram_compression/import_etc2_astc=true
 lights_and_shadows/directional_shadow/size.mobile=512
 reflections/sky_reflections/ggx_samples.mobile=2
@@ -467,6 +468,7 @@ environment/defaults/default_clear_color=Color(0.06666667, 0.08235294, 0.1098039
 occlusion_culling/use_occlusion_culling=true
 mesh_lod/lod_change/threshold_pixels=0.0
 lights_and_shadows/positional_shadow/atlas_size.mobile=512
+anti_aliasing/quality/msaa_3d.mobile=0
 
 [shader_globals]
 

@@ -92,7 +92,7 @@ public sealed partial class InputService : Instance
 		}
 	}
 	[ScriptProperty] public Vector2 MouseDelta { get; private set; } = Vector2.Zero;
-	[ScriptProperty] public Vector2 MousePosition => OverrideMousePos ? OverrideMousePosTo : GDNode.GetViewport().GetMousePosition();
+	[ScriptProperty] public Vector2 MousePosition => GoScriptBuild.Touch.TouchPad.HasFire ? GDNode.GetViewport().GetVisibleRect().GetCenter() : OverrideMousePos ? OverrideMousePosTo : GoScriptBuild.Pacing.MouseAt.Get(GDNode.GetViewport()); // GSB: read once a frame
 	[ScriptLegacyProperty("MousePosition")] public Vector3 LegacyMousePosition => new(MousePosition.X, ScreenHeight - MousePosition.Y, 0);
 	[ScriptProperty] public int ScreenWidth => (int)GDNode.GetViewport().GetVisibleRect().Size.X;
 	[ScriptProperty] public int ScreenHeight => (int)GDNode.GetViewport().GetVisibleRect().Size.Y;
@@ -258,7 +258,9 @@ public sealed partial class InputService : Instance
 			IsTouchscreen = true;
 		}
 
-		if (Globals.IsMobileBuild)
+		if (Root?.SessionType == World.SessionTypeEnum.Client && GoScriptBuild.Touch.TouchPad.Testing) IsTouchscreen = true; // GSB: before the world's scripts ask
+
+		if (IsTouchscreen)
 		{
 			LastInputType = InputTypeEnum.Touch;
 		}
@@ -418,7 +420,7 @@ public sealed partial class InputService : Instance
 
 	private void RecomputeMouseMode()
 	{
-		if (!IsGameFocused || !IsWindowFocused)
+		if (!IsGameFocused || !IsWindowFocused || IsTouchscreen) // GSB: a finger needs the whole screen, also when the mouse plays the finger
 		{
 			Input.MouseMode = Input.MouseModeEnum.Visible;
 			return;
@@ -467,15 +469,23 @@ public sealed partial class InputService : Instance
 		AxisValueChanged.Invoke(axis, value);
 	}
 
+	/// <summary>GSB: a PC player turned the phone controls on or off to test them.</summary>
+	internal void SetTouchTest(bool on)
+	{
+		IsTouchscreen = on;
+		LastInputType = on ? InputTypeEnum.Touch : InputTypeEnum.Keyboard;
+	}
+
 	public void OnInput(Godot.InputEvent @event)
 	{
 		if (@event.IsEcho()) return;
+		if (GoScriptBuild.Touch.TouchPad.Swallows(@event)) return; // GSB: a finger on a button or looking around is not a click
 		if (IsGameFocused)
 		{
 			GodotInputEvent?.Invoke(@event);
 		}
 
-		if (GetInputType(@event) is InputTypeEnum inputType)
+		if (GetInputType(@event) is InputTypeEnum inputType && !(IsTouchscreen && !Globals.IsMobileBuild && @event is InputEventMouse))
 		{
 			LastInputType = inputType;
 		}

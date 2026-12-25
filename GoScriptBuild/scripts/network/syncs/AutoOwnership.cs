@@ -66,7 +66,7 @@ internal sealed class AutoOwnership
 	{
 		if (root.SessionType == World.SessionTypeEnum.Creator) return;
 		bool auto = root.Players.AutoNetworkOwnership;
-		Player[] players = auto ? root.Players.GetPlayers() : [];
+		Player[] players = auto ? [.. root.Players.GetPlayers().Where(p => p.HasAllFiles || p.PeerID == 1)] : []; // GSB: parts would fall through ground that player's game has not loaded
 		double now = World.LocalClock;
 		var owners = new (int PeerID, Vector3 Position)[players.Length];
 		for (int i = 0; i < players.Length; i++)

@@ -2,7 +2,7 @@
 
 [ext_resource type="Theme" uid="uid://2f3k1nh6p5ac" path="res://resources/themes/hud.tres" id="1_fcg3x"]
 [ext_resource type="Script" uid="uid://bbx4nvyqmxmjc" path="res://scripts/client/ui/core/notification/UIMessageNotification.cs" id="2_a4bay"]
-[ext_resource type="Texture2D" uid="uid://fo1oqj1ky03n" path="res://assets/textures/client/ui/achievement/badge_default.png" id="4_xv8gi"]
+[ext_resource type="Texture2D" uid="uid://24okhik7lcdx" path="res://assets/goscriptbuild/branding/icon.png" id="4_xv8gi"]
 
 [sub_resource type="Animation" id="Animation_sivp6"]
 length = 0.001

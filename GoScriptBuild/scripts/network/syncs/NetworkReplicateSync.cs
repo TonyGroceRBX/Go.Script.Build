@@ -12,6 +12,7 @@ using GoScriptBuild.Utils.Compression;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using static GoScriptBuild.Datamodel.Services.NetworkService;
 
 namespace GoScriptBuild.Networking.Synchronizers;
@@ -19,7 +20,6 @@ namespace GoScriptBuild.Networking.Synchronizers;
 [Internal]
 public sealed partial class NetworkReplicateSync : Instance
 {
-	private const int PlaceReplicationChunkSize = 300;
 	private const double RemovedKeepTime = 30;
 	internal NetworkService NetService = null!;
 
@@ -34,6 +34,9 @@ public sealed partial class NetworkReplicateSync : Instance
 	private double _removedSweep;
 	private readonly HashSet<NetReplicateData> _worldReplicateSet = [];
 	private readonly Dictionary<NetworkedObject, bool> _pendingSends = [];
+	private readonly GoScriptBuild.Net.WorldParts<NetReplicateData[]> _worldParts = new();
+	private readonly GoScriptBuild.Net.BuildBudget _worldBudget = new(GoScriptBuild.Net.BuildBudget.Joining); // one for all parts
+	private ulong _worldBuildStart;
 
 	private static readonly bool _useNetworkLog = false;
 
@@ -55,25 +58,108 @@ public sealed partial class NetworkReplicateSync : Instance
 
 		game.NetSendAllPropUpdate(plr.PeerID);
 
-		SendChunk(netObjs, plr, true);
+		_ = SendWorld(netObjs, plr);
+	}
+
+	// A part per frame (GSB). Do not go back to one message: packing a big map stops the server for everyone.
+	// What changes meanwhile is safe: updates, moves and removals carry numbers, and an object that is not
+	// there yet waits for its parent.
+	private async Task SendWorld(NetworkedObject[] netObjs, Player plr)
+	{
+		int peerID = plr.PeerID, parts = 0, packedBytes = 0, sentBytes = 0;
+		ulong start = Time.GetTicksMsec();
+		double first = 0, longest = 0; // the first part of a server's first join also waits for .NET to compile this code
+		try
+		{
+			List<NetworkedObject> part = [];
+			List<NetReplicateData> data = [];
+			long partStart = 0;
+			await NetService.WorldSending.Send(netObjs.Length, Globals.Singleton.WaitFrame, () => IsDeleted || plr.IsDeleted || NetService.NetInstance == null, i =>
+			{
+				if (partStart == 0) partStart = System.Diagnostics.Stopwatch.GetTimestamp();
+				if (netObjs[i].IsDeleted) return;
+				part.Add(netObjs[i]);
+				PackNetObj(netObjs[i], data);
+			}, last =>
+			{
+				NetService.TransformSync.SendChunk(part, plr);
+				byte[] packed = SerializeUtils.Serialize<NetReplicateData[]>([.. data]);
+				byte[] rawData = ZstdCompressionUtils.Compress(packed);
+				RpcId(peerID, nameof(NetRecvWorldPart), rawData, netObjs.Length, last);
+				part.Clear();
+				data.Clear();
+				parts++;
+				packedBytes += packed.Length;
+				sentBytes += rawData.Length;
+				double took = partStart == 0 ? 0 : System.Diagnostics.Stopwatch.GetElapsedTime(partStart).TotalMilliseconds;
+				partStart = 0;
+				if (parts == 1) first = took;
+				else longest = Math.Max(longest, took);
+				if (last) GSB.Print($"[Server] Sent {netObjs.Length} objects to {plr.Name} in {parts} parts over {Time.GetTicksMsec() - start} ms, first {first:0.0} ms, longest after it {longest:0.0} ms, {packedBytes / 1024} KB to {sentBytes / 1024} KB");
+			});
+		}
+		catch (Exception ex)
+		{
+			// A world with a hole in it must not look like a finished one
+			GSB.PrintErr("[Server] Could not send the world: ", ex);
+			if (!IsDeleted && !plr.IsDeleted) NetService.DisconnectPeer(peerID, "The server could not send the world.", DisconnectionCodeEnum.NetInstanceFailure);
+		}
 	}
 
 	[NetRpc(AuthorityMode.Server, TransferMode = TransferMode.Reliable)]
-	private async void NetRecvChunk(byte[] rawBytes, bool isPlaceReplicate)
+	private async void NetRecvWorldPart(byte[] rawBytes, int total, bool last)
+	{
+		if (_worldBuildStart == 0)
+		{
+			_worldBuildStart = Time.GetTicksMsec();
+			GoScriptBuild.Projects.HiddenWorld.Hide(); // GSB: nothing to see until it is built
+		}
+		InstanceToBeLoadedCount = Math.Max(total, 1);
+		try
+		{
+			await _worldParts.Add(++_recvSeq, Task.Run(() => SerializeUtils.Deserialize<NetReplicateData[]>(ZstdCompressionUtils.DecompressMessage(rawBytes))!), last, async (seq, data, isLast) =>
+			{
+				if (IsDeleted) return;
+				await BuildChunk(data, seq, true);
+				if (!isLast || IsDeleted) return;
+				GSB.Print($"[Client] World of {total} objects built in {Time.GetTicksMsec() - _worldBuildStart} ms");
+				CheckWorldBuilt(); // the last objects may already be there
+			});
+		}
+		catch (Exception ex)
+		{
+			GSB.PrintErr("[Client] Could not read the world: ", ex);
+			NetService.DisconnectSelf("The world could not be read.", DisconnectionCodeEnum.NetInstanceFailure);
+		}
+	}
+
+	[NetRpc(AuthorityMode.Server, TransferMode = TransferMode.Reliable)]
+	private async void NetRecvChunk(byte[] rawBytes)
 	{
 		_recvSeq++;
 		ulong seq = _recvSeq;
-		NetReplicateData[] netObjsData = SerializeUtils.Deserialize<NetReplicateData[]>(ZstdCompressionUtils.Decompress(rawBytes))!;
+		// Unpacked on another thread: a big map is tens of megabytes, and the window must keep answering.
+		// The order is safe: _recvSeq was taken above, so removals that arrive meanwhile count as newer.
+		NetReplicateData[] netObjsData = await Task.Run(() => SerializeUtils.Deserialize<NetReplicateData[]>(ZstdCompressionUtils.DecompressMessage(rawBytes))!);
+		if (IsDeleted) return;
+		await BuildChunk(netObjsData, seq, false);
+	}
+
+	private async Task BuildChunk(NetReplicateData[] netObjsData, ulong seq, bool isPlaceReplicate)
+	{
 		foreach (NetReplicateData data in netObjsData)
 		{
 			if (_removedIDs.TryGetValue(data.NetworkID, out var removed) && removed.Seq < seq) _removedIDs.Remove(data.NetworkID);
 		}
 
 		// Wait frame for all deletion to finish
-		await Globals.Singleton.WaitFrame();
-		await Globals.Singleton.WaitFrame();
-
-		NetReplicateData[][] chunked = ArrayUtils.Chunk(netObjsData, PlaceReplicationChunkSize);
+		// (not for parts of the arriving world: IDs are never used twice, and a frame for each part adds up)
+		if (!isPlaceReplicate)
+		{
+			await Globals.Singleton.WaitFrame();
+			await Globals.Singleton.WaitFrame();
+			if (IsDeleted) return;
+		}
 
 		foreach (NetReplicateData data in netObjsData)
 		{
@@ -82,61 +168,55 @@ public sealed partial class NetworkReplicateSync : Instance
 			if (isPlaceReplicate)
 			{
 				_worldReplicateSet.Add(data);
-				InstanceToBeLoadedCount += 1;
 			}
 		}
 
-		foreach (NetReplicateData[] chunk in chunked)
+		GoScriptBuild.Net.BuildBudget budget = isPlaceReplicate ? _worldBudget : new(GoScriptBuild.Net.BuildBudget.Playing);
+		foreach (NetReplicateData data in netObjsData)
 		{
-			foreach (NetReplicateData data in chunk)
+			if (budget.Spent)
 			{
-				if (_useNetworkLog) { GSB.Print($"[Net] [{NetService.LocalPeerID}] on the way {data.Name}"); }
-
-				if (data.ParentNodeID == null)
-				{
-					if (_useNetworkLog) { GSB.Print($"[Net] [{NetService.LocalPeerID}] {data.Name} no parent"); }
-					CountInstanceLoaded(null);
-					continue;
-				}
-
-				string parentID = data.ParentNodeID;
-				string parentPath = data.ParentNodePath;
-				NetworkedObject? parentNode = NetService.Root.GetNetObjectFromID(parentID);
-
-				// Fallback to path;
-				parentNode ??= NetService.Root.GetNetObj(parentPath);
-
-				if (IsRemovedAfter(data.NetworkID, seq) || IsRemovedAfter(parentID, seq))
-				{
-					if (_useNetworkLog) { GSB.Print($"[Net] [{NetService.LocalPeerID}] {data.Name} removed"); }
-					if (!IsRemovedAfter(data.NetworkID, seq)) _removedIDs[data.NetworkID] = _removedIDs[parentID];
-					if (isPlaceReplicate && _worldReplicateSet.Remove(data)) CountInstanceLoaded(null);
-					continue;
-				}
-
-				if (parentNode != null)
-				{
-					if (_useNetworkLog) { GSB.Print($"[Net] [{NetService.LocalPeerID}] Chunk Replicate {data.Name}"); }
-					parentNode?.RecvReplicate(data);
-				}
-				else
-				{
-					List<NetReplicateData> value = GetPendingReplicates(parentID);
-					if (_useNetworkLog) { GSB.Print($"[Net] [{NetService.LocalPeerID}] Pending {data.Name}"); }
-					value.Add(data);
-				}
+				await Globals.Singleton.WaitFrame();
+				if (IsDeleted) return;
+				budget.NextFrame();
 			}
-			// hope and prayers
-			await Globals.Singleton.WaitFrame();
+
+			if (_useNetworkLog) { GSB.Print($"[Net] [{NetService.LocalPeerID}] on the way {data.Name}"); }
+
+			if (data.ParentNodeID == null)
+			{
+				if (_useNetworkLog) { GSB.Print($"[Net] [{NetService.LocalPeerID}] {data.Name} no parent"); }
+				CountInstanceLoaded(null);
+				continue;
+			}
+
+			string parentID = data.ParentNodeID;
+			string parentPath = data.ParentNodePath;
+			NetworkedObject? parentNode = NetService.Root.GetNetObjectFromID(parentID);
+
+			// Fallback to path;
+			parentNode ??= NetService.Root.GetNetObj(parentPath);
+
+			if (IsRemovedAfter(data.NetworkID, seq) || IsRemovedAfter(parentID, seq))
+			{
+				if (_useNetworkLog) { GSB.Print($"[Net] [{NetService.LocalPeerID}] {data.Name} removed"); }
+				if (!IsRemovedAfter(data.NetworkID, seq)) _removedIDs[data.NetworkID] = _removedIDs[parentID];
+				if (isPlaceReplicate && _worldReplicateSet.Remove(data)) CountInstanceLoaded(null);
+				continue;
+			}
+
+			if (parentNode != null)
+			{
+				if (_useNetworkLog) { GSB.Print($"[Net] [{NetService.LocalPeerID}] Chunk Replicate {data.Name}"); }
+				parentNode?.RecvReplicate(data);
+			}
+			else
+			{
+				List<NetReplicateData> value = GetPendingReplicates(parentID);
+				if (_useNetworkLog) { GSB.Print($"[Net] [{NetService.LocalPeerID}] Pending {data.Name}"); }
+				value.Add(data);
+			}
 		}
-	}
-
-	public void SendChunk(NetworkedObject[] netObjs, Player plr, bool isPlaceReplicate = false)
-	{
-		NetService.TransformSync.SendChunk(netObjs, plr);
-		byte[] rawData = ZstdCompressionUtils.Compress(SerializeUtils.Serialize(PackNetObjs(netObjs)));
-
-		RpcId(plr.PeerID, nameof(NetRecvChunk), rawData, isPlaceReplicate);
 	}
 
 	// Fallsafe for pending replicates
@@ -183,7 +263,7 @@ public sealed partial class NetworkReplicateSync : Instance
 
 		//GD.PushWarning("Broadcast chunk ", netObjs.Length);
 
-		Rpc(nameof(NetRecvChunk), rawData, false);
+		Rpc(nameof(NetRecvChunk), rawData);
 	}
 
 	public static void MarkChunkOverride(NetworkedObject[] netObjs)
@@ -196,29 +276,22 @@ public sealed partial class NetworkReplicateSync : Instance
 
 	private static NetReplicateData[] PackNetObjs(IReadOnlyList<NetworkedObject> netObjs)
 	{
-		return PackNetObjs(netObjs, 0, netObjs.Count);
+		List<NetReplicateData> netObjsData = new(netObjs.Count);
+		foreach (NetworkedObject netObj in netObjs) PackNetObj(netObj, netObjsData);
+		return [.. netObjsData];
 	}
 
-	private static NetReplicateData[] PackNetObjs(IReadOnlyList<NetworkedObject> netObjs, int start, int count)
+	private static void PackNetObj(NetworkedObject netObj, List<NetReplicateData> netObjsData)
 	{
-		List<NetReplicateData> netObjsData = new(count);
+		// If no sync, skip
+		if (netObj.GetType().IsDefinedCached(typeof(NoSyncAttribute), false)) return;
 
-		int end = start + count;
-		for (int i = start; i < end; i++)
-		{
-			NetworkedObject netObj = netObjs[i];
-			// If no sync, continue
-			if (netObj.GetType().IsDefinedCached(typeof(NoSyncAttribute), false)) continue;
+		if (!netObj.ShouldReplicate) return;
 
-			if (!netObj.ShouldReplicate) continue;
-
-			NetReplicateData data = netObj.GetNetReplicateData();
-			data.IsSyncOnce = true;
-			netObjsData.Add(data);
-			if (_useNetworkLog) { GSB.Print($"[Net] Packing {netObj.Name}"); }
-		}
-
-		return [.. netObjsData];
+		NetReplicateData data = netObj.GetNetReplicateData();
+		data.IsSyncOnce = true;
+		netObjsData.Add(data);
+		if (_useNetworkLog) { GSB.Print($"[Net] Packing {netObj.Name}"); }
 	}
 
 	private void CheckLeftoverReplication(NetworkedObject node)
@@ -257,13 +330,14 @@ public sealed partial class NetworkReplicateSync : Instance
 		InstanceLoadedCount += 1;
 		if (InstanceToBeLoadedCount != 0 && !NetService.IsPlaceReplicationDone)
 		{
-			InstanceLoadedProgress?.Invoke(InstanceLoadedCount, InstanceToBeLoadedCount);
-
-			if (_worldReplicateSet.Count == 0)
-			{
-				NetService.NetWorldSyncd();
-			}
+			InstanceLoadedProgress?.Invoke(Math.Min(InstanceLoadedCount, InstanceToBeLoadedCount), InstanceToBeLoadedCount);
+			CheckWorldBuilt();
 		}
+	}
+
+	private void CheckWorldBuilt()
+	{
+		if (_worldParts.AllHere && _worldReplicateSet.Count == 0) NetService.NetWorldSyncd();
 	}
 
 	public void SendNetReplicate(NetworkedObject netObj, bool isSyncOnce = false)
@@ -337,7 +411,7 @@ public sealed partial class NetworkReplicateSync : Instance
 		_recvSeq++;
 		ulong seq = _recvSeq;
 
-		NetReplicateData[] netObjsData = SerializeUtils.Deserialize<NetReplicateData[]>(ZstdCompressionUtils.Decompress(rawBytes))!;
+		NetReplicateData[] netObjsData = SerializeUtils.Deserialize<NetReplicateData[]>(ZstdCompressionUtils.DecompressMessage(rawBytes))!;
 
 		foreach (NetReplicateData data in netObjsData)
 		{
@@ -385,7 +459,8 @@ public sealed partial class NetworkReplicateSync : Instance
 	private void MarkRemoved(string netID, ulong seq)
 	{
 		double now = World.LocalClock;
-		if (now - _removedSweep > 1)
+		// Not while the map is arriving: an object of it can be built long after it was removed
+		if (now - _removedSweep > 1 && NetService.IsPlaceReplicationDone)
 		{
 			_removedSweep = now;
 			foreach (var (id, removed) in _removedIDs.ToArray())
@@ -395,6 +470,8 @@ public sealed partial class NetworkReplicateSync : Instance
 		}
 		_removedIDs[netID] = (seq, now);
 		NetService.TransformSync.DropPendingTransform(netID);
+		// Removed while it waited for its parent: it will never be built, so joining must not wait for it
+		if (_worldReplicateSet.Remove(new() { NetworkID = netID })) CountInstanceLoaded(null);
 		if (_pendingReplicates.Remove(netID, out List<NetReplicateData>? children))
 		{
 			foreach (NetReplicateData child in children)
@@ -415,7 +492,7 @@ public sealed partial class NetworkReplicateSync : Instance
 
 		if (_useNetworkLog) { GSB.Print($"[Net] Recv Replicate {replicateData.Name}"); }
 
-		NetworkedObject? parent = NetService.Root.GetObjectFromID(parentID);
+		NetworkedObject? parent = NetService.Root.GetNetObjectFromID(parentID);
 
 		// Fallback to path
 		parent ??= NetService.Root.GetNetObj(parentNodePath);
@@ -508,6 +585,7 @@ public sealed partial class NetworkReplicateSync : Instance
 		_pendingReplicates.Clear();
 		_removedIDs.Clear();
 		_worldReplicateSet.Clear();
+		_worldParts.Clear();
 		InstanceLoadedProgress = null;
 		base.PreDelete();
 	}

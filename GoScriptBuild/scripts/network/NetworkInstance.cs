@@ -54,6 +54,10 @@ public class NetworkInstance
 
 	public ICollection<int> PeerIds => IdToPeer.Keys;
 	private int _peerCounter = 1;
+	internal readonly GoScriptBuild.Net.ConnectionGuard Guard = new(); // GSB: limits per connected computer
+	private GoScriptBuild.Net.SecureLink? _link; // GSB: encryption, on the joining side
+	private bool _connected, _ended;
+	private Func<bool>? _connect;
 
 	public event Action<int>? PeerConnected;
 	public event Action<int>? PeerDisconnected;
@@ -82,13 +86,24 @@ public class NetworkInstance
 		{
 			GSB.PrintErr("Couldn't create host: ", e);
 		}
+		else
+		{
+			GoScriptBuild.Net.SecureLink.Serve(_peer); // GSB: encrypted
+		}
 
 		IsServer = true;
 
 		PostPeerCreate();
 	}
 
-	public async Task CreateClient(string address, int port)
+	public async Task CreateClient(string address, int port, bool checkIdentity = true, string? certificate = null)
+	{
+		_link = new(address, port, checkIdentity, certificate); // GSB: encrypted
+		_connect = () => StartConnecting(address, port);
+		if (_connect()) PostPeerCreate();
+	}
+
+	private bool StartConnecting(string address, int port)
 	{
 		Error e = _peer.CreateHost(DefaultCapacity, ChannelCount);
 		_peer.BandwidthLimit(BandwidthInLimit, BandwidthOutLimit);
@@ -97,12 +112,33 @@ public class NetworkInstance
 		if (e != Error.Ok)
 		{
 			GSB.PrintErr("Couldn't create host: ", e);
-			return;
+			return false;
 		}
 
-		_peer.ConnectToHost(address, port);
+		_link!.Secure(_peer);
+		_peer.ConnectToHost(address, port, ChannelCount, GoScriptBuild.Net.SecureLink.Version);
+		return true;
+	}
 
-		PostPeerCreate();
+	/// <summary>While connecting: tries again when it is time to. False when there is nothing left to do on this pass.</summary>
+	private bool KeepConnecting()
+	{
+		if (_ended) return false;
+		NetInstanceErrorEnum? over = _link!.SomeoneElseAnswers() ? NetInstanceErrorEnum.OtherServer : null;
+		GoScriptBuild.Net.SecureLink.Next next = _link.WhatNow();
+		if (over == null && next == GoScriptBuild.Net.SecureLink.Next.GiveUp) over = NetInstanceErrorEnum.NoAnswer;
+		if (over is { } reason)
+		{
+			_ended = true;
+			EnqueueEvent(DeferredNetworkEvent.ClientError(reason));
+			return false;
+		}
+		if (next == GoScriptBuild.Net.SecureLink.Next.TryAgain)
+		{
+			_peer.Destroy();
+			_connect!();
+		}
+		return true;
 	}
 
 	/// <summary>
@@ -174,6 +210,7 @@ public class NetworkInstance
 			{
 				if (GodotObject.IsInstanceValid(pk)) pk.PeerDisconnect();
 			}
+			_link?.Close();
 			if (GodotObject.IsInstanceValid(_peer))
 			{
 				_peer.Flush();
@@ -242,6 +279,7 @@ public class NetworkInstance
 	{
 		int processedEvents = 0;
 		int processedPackets = 0;
+		if (_link != null && !_connected && !KeepConnecting()) return;
 		Godot.Collections.Array serviceData = _peer.Service();
 		while (true)
 		{
@@ -265,9 +303,20 @@ public class NetworkInstance
 				if (!IsServer)
 				{
 					peerID = 1;
+					_connected = true;
+					_link?.Close();
 				}
 				else
 				{
+					// GSB: turned away before it gets a number, so nothing it sends is ever read
+					int no = (int)serviceData[2] != GoScriptBuild.Net.SecureLink.Version ? GoScriptBuild.Net.SecureLink.OtherVersion
+						: !Guard.Connected(_peerCounter + 1, fromPeer.GetRemoteAddress()) ? GoScriptBuild.Net.SecureLink.TooManyWaiting : 0;
+					if (no != 0)
+					{
+						fromPeer.PeerDisconnect(no);
+						serviceData = _peer.Service(0);
+						continue;
+					}
 					_peerCounter++;
 					peerID = _peerCounter;
 				}
@@ -289,7 +338,8 @@ public class NetworkInstance
 			else if (eventType == ENetConnection.EventType.Disconnect)
 			{
 				if (fromPeer == null) { GSB.PrintWarn("Disconnect received but peer is null, return"); return; }
-				HandlePeerDisconnected(peerID, fromPeer);
+				if (!IsServer && Reason((int)serviceData[2]) is { } reason) EnqueueEvent(DeferredNetworkEvent.ClientError(reason));
+				else if (!IsServer || peerID != 0) HandlePeerDisconnected(peerID, fromPeer); // 0: one that was turned away
 			}
 			else if (eventType == ENetConnection.EventType.Receive)
 			{
@@ -306,6 +356,17 @@ public class NetworkInstance
 						_ => TransferMode.Unreliable,
 					};
 					byte[] data = fromPeer.GetPacket();
+					if (IsServer)
+					{
+						var verdict = Guard.Message(peerID, data.Length, m == TransferMode.Reliable, Time.GetTicksUsec() / 1e6);
+						if (verdict == GoScriptBuild.Net.ConnectionGuard.Verdict.Close)
+						{
+							GSB.PrintWarn($"Closed the connection of peer {peerID}: too many messages.");
+							LetGo(peerID, fromPeer, GoScriptBuild.Net.SecureLink.TooManyMessages);
+							break;
+						}
+						if (verdict == GoScriptBuild.Net.ConnectionGuard.Verdict.Drop) continue;
+					}
 
 					EnqueueEvent(DeferredNetworkEvent.MessageReceived(peerID, data, m));
 					processedPackets++;
@@ -318,8 +379,23 @@ public class NetworkInstance
 			}
 			else if (eventType == ENetConnection.EventType.Error)
 			{
+				if (_link != null && !_connected)
+				{
+					// GSB: no server there yet, or not the one this player knows. KeepConnecting tries again.
+					_link.Refused();
+					return;
+				}
+				if (_link != null)
+				{
+					// GSB: the server closed the encrypted connection, or is gone
+					if (_ended) return;
+					_ended = true;
+					EnqueueEvent(DeferredNetworkEvent.ClientDisconnected());
+					return;
+				}
 				GSB.PrintErr("Client error");
 				EnqueueEvent(DeferredNetworkEvent.ClientError(NetInstanceErrorEnum.NetworkError));
+				return; // asking again at once would only repeat it
 			}
 			else if (eventType == ENetConnection.EventType.None) return;
 
@@ -333,6 +409,15 @@ public class NetworkInstance
 			serviceData = _peer.Service(0);
 		}
 	}
+
+	/// <summary>Why the connection ended, when there is more to say than "disconnected".</summary>
+	private NetInstanceErrorEnum? Reason(int number) => number switch
+	{
+		GoScriptBuild.Net.SecureLink.OtherVersion => NetInstanceErrorEnum.OtherVersion,
+		GoScriptBuild.Net.SecureLink.TooManyMessages => NetInstanceErrorEnum.TooManyMessages,
+		GoScriptBuild.Net.SecureLink.TooManyWaiting => NetInstanceErrorEnum.TooManyWaiting,
+		_ => _connected ? null : NetInstanceErrorEnum.NoAnswer
+	};
 
 	private void CheckSilence()
 	{
@@ -393,8 +478,7 @@ public class NetworkInstance
 				}
 				else if (action.Force)
 				{
-					peer.PeerDisconnectNow();
-					HandlePeerDisconnected(action.TargetID, peer);
+					LetGo(action.TargetID, peer, 0);
 				}
 				else
 				{
@@ -422,12 +506,25 @@ public class NetworkInstance
 		}
 	}
 
+	/// <summary>
+	/// Ends a connection from this side. From here on nothing it sends is read.
+	/// Do-Not-Break: never PeerDisconnectNow or Reset here. The engine (4.7, ENetConnection::service) then goes on
+	/// using the list entry it has just deleted, which crashes the server at random; kicking a player did that.
+	/// </summary>
+	private void LetGo(int peerID, ENetPacketPeer peer, int reason)
+	{
+		peer.SetTimeout(4, 1000, 3000); // one that does not answer is not waited for
+		peer.PeerDisconnect(reason);
+		HandlePeerDisconnected(peerID, peer);
+	}
+
 	private void HandlePeerDisconnected(int peerID, ENetPacketPeer peer)
 	{
 		IdToPeer.TryRemove(peerID, out _);
 		PeerRoundTrips.TryRemove(peerID, out _);
 		PeerPings.TryRemove(peerID, out _);
 		PeerToId.TryRemove(peer, out _);
+		Guard.Disconnected(peerID);
 		if (IsServer)
 		{
 			EnqueueEvent(DeferredNetworkEvent.PeerDisconnected(peerID));
@@ -525,7 +622,12 @@ public class NetworkInstance
 	{
 		DataChannelConnectFailure,
 		DataChannelAuthFailure,
-		NetworkError
+		NetworkError,
+		NoAnswer,
+		OtherServer,
+		OtherVersion,
+		TooManyMessages,
+		TooManyWaiting
 	}
 
 	private enum NetworkActionKind : byte

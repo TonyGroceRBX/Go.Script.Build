@@ -221,6 +221,7 @@ public sealed partial class Globals : Node
 		GetTree().QuitOnGoBack = false;
 #if CREATOR
 		GoScriptBuild.TeamCreate.TeamInviteLink.Watch(ReadCmdArgs());
+		GoScriptBuild.Projects.GameRepoLink.Watch(ReadCmdArgs()); // GSB: Edit in Creator for a shared game
 #endif
 
 		// Link with GoScriptBuild's Private API Components
@@ -409,26 +410,20 @@ public sealed partial class Globals : Node
 			return mat;
 		}
 
-		if (variant != "") return _materialCache[(material, isOpaque, variant)] = GoScriptBuild.Materials.MaterialVariants.MakeMaterial(LoadMaterial(material, alpha), material, variant, isOpaque);
+		if (variant != "") return _materialCache[(material, isOpaque, variant)] = GoScriptBuild.Graphics.SurfaceDetail.Track(GoScriptBuild.Materials.MaterialVariants.MakeMaterial(LoadMaterial(material, alpha), material, variant, isOpaque), LoadMaterial(material, alpha));
 
 		mat = ResourceLoader.Load<Material>($"res://resources/materials/parts/{material}.tres", cacheMode: ResourceLoader.CacheMode.Ignore);
 		if (!isOpaque && mat is ShaderMaterial shadMat && shadMat.Shader.ResourcePath.EndsWith("part.gdshader"))
 		{
 			shadMat.Shader = ResourceLoader.Load<Shader>("res://resources/shaders/part/part_transparent.gdshader");
 		}
-		_materialCache[(material, isOpaque, "")] = mat;
+		_materialCache[(material, isOpaque, "")] = GoScriptBuild.Graphics.SurfaceDetail.Track(mat);
 		return mat;
 	}
 
 	public static void SetNormalMapsEnabled(bool enabled)
 	{
-		foreach (var mat in _materialCache.Values)
-		{
-			if (mat is ShaderMaterial shaderMat)
-			{
-				shaderMat.SetShaderParameter("use_normal_texture", enabled);
-			}
-		}
+		GoScriptBuild.Graphics.SurfaceDetail.SetBumps(enabled); // GSB: also reaches materials loaded later
 	}
 
 	public static Material LoadSkybox(string materialName)
@@ -741,6 +736,7 @@ public sealed partial class Globals : Node
 
 	public static Node LoadEntry(AppEntryEnum appEntry)
 	{
+		if (appEntry == AppEntryEnum.MobileUI && GoScriptBuild.Mobile.SiteScreen.Available) return new GoScriptBuild.Mobile.SiteScreen { Name = "SiteScreen" }; // GSB: the Android app opens on the website
 		string sceneToLoad = appEntry switch
 		{
 			AppEntryEnum.Client => "res://scenes/client/client.tscn",

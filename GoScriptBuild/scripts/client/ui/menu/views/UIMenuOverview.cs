@@ -36,6 +36,7 @@ public sealed partial class UIMenuOverview : UIMenuViewBase
 		_leaveButton.Pressed += OnLeave;
 		_reportButton.Pressed += OnReport;
 		GoScriptBuild.Look.GsbLook.AddResume(_screenshotButton, () => Menu.CoreUI.GameMenu.HideMenu());
+		GoScriptBuild.Look.GsbLook.AddMenuButton(_screenshotButton, "PhotoMode", "Photo", GoScriptBuild.Look.GsbPalette.Blue, OnPhotoMode); // GSB
 		_reportButton.Visible = GoScriptBuild.Safety.ReportWindow.Attach(Menu.CoreUI.Root); // GSB: reports to moderators
 		base._Ready();
 	}
@@ -47,6 +48,12 @@ public sealed partial class UIMenuOverview : UIMenuViewBase
 		_leaveButton.Pressed -= OnLeave;
 		_reportButton.Pressed -= OnReport;
 		base._ExitTree();
+	}
+
+	private void OnPhotoMode()
+	{
+		Menu.CoreUI.GameMenu.HideMenu();
+		GoScriptBuild.Photo.PhotoMode.Open(Menu.CoreUI.Root); // GSB
 	}
 
 	private void OnReport()
@@ -70,7 +77,7 @@ public sealed partial class UIMenuOverview : UIMenuViewBase
 	private void OnScreenshot()
 	{
 		Menu.CoreUI.GameMenu.HideMenu();
-		Menu.CoreUI.Root.Capture.TakePhoto();
+		Menu.CoreUI.Root.Capture.TakePhoto(share: true); // GSB: also goes on the game's page
 	}
 
 	public override void ShowView()

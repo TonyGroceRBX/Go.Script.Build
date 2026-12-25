@@ -14,8 +14,10 @@ using GoScriptBuild.Utils.Compression;
 using GoScriptBuild.Utils.DTOs;
 using System;
 using System.Buffers.Binary;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using static GoScriptBuild.Client.Networking.TransformPacket;
 using static GoScriptBuild.Datamodel.Services.NetworkService;
 
@@ -41,6 +43,7 @@ public partial class NetworkTransformSync : Instance
 	private const double ViewInterval = 0.2;
 	private const double ViewTimeout = 2;
 	private const int IndexSweepTicks = 20;
+	private const double IndexResetEvery = 30;
 	private const double IndexReuseDelay = 10;
 	private const double IndexRequestRetry = 1;
 	private const double HeldSnapshotTimeout = 2;
@@ -72,7 +75,10 @@ public partial class NetworkTransformSync : Instance
 	private readonly Dictionary<string, double> _indexRequests = [];
 	private readonly Dictionary<int, PeerSnapshot> _peerSnapshots = [];
 	private readonly Dictionary<Physical, (double Start, double Lag)> _bridges = [];
-	private readonly Queue<(ushort Index, double FreedAt)> _freeIndices = new();
+	private readonly GoScriptBuild.Net.NumberPool _numbers = new(ushort.MaxValue, IndexReuseDelay);
+	private readonly GoScriptBuild.Net.ResetLimit _indexReset = new(IndexResetEvery);
+	private readonly ConcurrentQueue<string> _deletedIDs = new();
+	private bool _indexOverflowLogged;
 	private readonly List<DueEntry> _dueEntries = [];
 	private readonly List<HeldSnapshot> _heldSnapshots = [];
 	private readonly Dictionary<ushort, (double Time, Vector3 Position, Vector3 Velocity)> _lastQueued = [];
@@ -81,7 +87,6 @@ public partial class NetworkTransformSync : Instance
 	private double _nextView;
 	private uint _snapshotTick;
 	private double _lastSnapshotTime;
-	private int _nextIndex;
 	private byte _indexEpoch = 0;
 	private double _tickTimer = 0.0;
 	private ulong _lastTickStep;
@@ -142,37 +147,48 @@ public partial class NetworkTransformSync : Instance
 
 	public void SyncAllTransformToPeer(int peerID)
 	{
-		NetBatchTransformData[] data = PackTransforms(NetService.Root.GetReplicateDescendants());
-
-		if (_sentChunks.Remove(peerID, out Dictionary<string, byte[]>? sent))
-		{
-			data = [.. data.Where(d => !sent.TryGetValue(d.NetID, out byte[]? v) || !v.AsSpan().SequenceEqual(d.Value))];
-		}
-
-		byte[] rawData = ZstdCompressionUtils.Compress(SerializeUtils.Serialize(data));
-		RpcId(peerID, nameof(NetRecvChunk), rawData, true);
+		_ = SendMoved(NetService.Root.GetReplicateDescendants(), peerID);
 	}
 
-	public void SendChunk(NetworkedObject[] netObjs, Player plr)
+	// What moved while the player was loading, a part per frame like the world itself (GSB)
+	private async Task SendMoved(NetworkedObject[] netObjs, int peerID)
+	{
+		_sentChunks.Remove(peerID, out Dictionary<string, byte[]>? sent);
+		try
+		{
+			List<NetBatchTransformData> data = [];
+			await NetService.WorldSending.Send(netObjs.Length, Globals.Singleton.WaitFrame, () => IsDeleted || NetService.NetInstance == null || NetService.Root.Players.GetPlayerFromPeerID(peerID) == null, i =>
+			{
+				if (netObjs[i] is not Dynamic dyn || dyn.IsDeleted) return;
+				byte[] value = TransformPayloadDto.ToArray(dyn.GetLocalTransform());
+				if (sent != null && sent.TryGetValue(dyn.NetworkedObjectID, out byte[]? before) && before.AsSpan().SequenceEqual(value)) return;
+				data.Add(new() { NetID = dyn.NetworkedObjectID, Value = value });
+			}, last =>
+			{
+				if (data.Count == 0 && !last) return;
+				RpcId(peerID, nameof(NetRecvChunk), ZstdCompressionUtils.Compress(SerializeUtils.Serialize<NetBatchTransformData[]>([.. data])), last);
+				data.Clear();
+			});
+		}
+		catch (Exception ex)
+		{
+			GSB.PrintErr("[Server] Could not send positions: ", ex);
+			if (!IsDeleted) NetService.DisconnectPeer(peerID, "The server could not send the world.", DisconnectionCodeEnum.NetInstanceFailure);
+		}
+	}
+
+	public void SendChunk(IReadOnlyList<NetworkedObject> netObjs, Player plr)
 	{
 		NetBatchTransformData[] data = PackTransforms(netObjs);
-		Dictionary<string, byte[]> sent = new(data.Length);
+		if (!_sentChunks.TryGetValue(plr.PeerID, out Dictionary<string, byte[]>? sent)) _sentChunks[plr.PeerID] = sent = [];
+		List<TransformIndexData> indices = [];
 
 		foreach (NetBatchTransformData d in data)
 		{
 			sent[d.NetID] = d.Value;
+			if (_transformIndices.TryGetValue(d.NetID, out ushort index)) indices.Add(new(d.NetID, index));
 		}
 
-		_sentChunks[plr.PeerID] = sent;
-
-		List<TransformIndexData> indices = [];
-		foreach (var (objID, index) in _transformIndices)
-		{
-			if (NetService.Root.GetNetObjectFromID(objID) != null)
-			{
-				indices.Add(new(objID, index));
-			}
-		}
 		RpcId(plr.PeerID, nameof(NetRecvTransformIndices), (int)_indexEpoch, SerializeUtils.Serialize<TransformIndexData[]>([.. indices]));
 
 		byte[] rawData = ZstdCompressionUtils.Compress(SerializeUtils.Serialize(data));
@@ -252,12 +268,12 @@ public partial class NetworkTransformSync : Instance
 		Rpc(nameof(NetRecvChunk), rawData, false);
 	}
 
-	private static NetBatchTransformData[] PackTransforms(NetworkedObject[] netObjs)
+	private static NetBatchTransformData[] PackTransforms(IReadOnlyList<NetworkedObject> netObjs)
 	{
 		List<NetBatchTransformData> data = [];
 		foreach (NetworkedObject item in netObjs)
 		{
-			if (item is Dynamic dyn)
+			if (item is Dynamic dyn && !dyn.IsDeleted)
 			{
 				data.Add(new()
 				{
@@ -272,7 +288,7 @@ public partial class NetworkTransformSync : Instance
 	[NetRpc(AuthorityMode.Server, TransferMode = TransferMode.Reliable)]
 	private void NetRecvChunk(byte[] rawBytes, bool isFirstInit)
 	{
-		NetBatchTransformData[] netObjsData = SerializeUtils.Deserialize<NetBatchTransformData[]>(ZstdCompressionUtils.Decompress(rawBytes))!;
+		NetBatchTransformData[] netObjsData = SerializeUtils.Deserialize<NetBatchTransformData[]>(ZstdCompressionUtils.DecompressMessage(rawBytes))!;
 
 		foreach (NetBatchTransformData item in netObjsData)
 		{
@@ -379,7 +395,7 @@ public partial class NetworkTransformSync : Instance
 		double now = World.LocalClock;
 		foreach (var (objID, pending) in _pendingTransforms)
 		{
-			if (now - pending.At > PendingTransformTimeout) _pendingTransforms.Remove(objID);
+			if (GoScriptBuild.Projects.PendingPositions.MayExpire(NetService.IsPlaceReplicationDone, now - pending.At, PendingTransformTimeout)) _pendingTransforms.Remove(objID); // GSB: never while the map is still arriving
 		}
 	}
 
@@ -411,7 +427,8 @@ public partial class NetworkTransformSync : Instance
 		_transformIndices.Clear();
 		_transformIndexIDs.Clear();
 		_indexRequests.Clear();
-		_freeIndices.Clear();
+		_numbers.Clear();
+		_deletedIDs.Clear();
 		_heldSnapshots.Clear();
 		base.PreDelete();
 	}
@@ -553,8 +570,7 @@ public partial class NetworkTransformSync : Instance
 
 		if (!AddTransformIndex(objID, out index))
 		{
-			ResetTransformIndices();
-			AddTransformIndex(objID, out index);
+			if (!TryResetTransformIndices() || !AddTransformIndex(objID, out index)) return;
 		}
 		Rpc(nameof(NetRecvTransformIndices), (int)_indexEpoch, SerializeUtils.Serialize<TransformIndexData[]>([new(objID, index)]));
 	}
@@ -633,11 +649,18 @@ public partial class NetworkTransformSync : Instance
 			}
 
 			if (transform?.Data is not { Length: 20 }) return;
+			if (!GoScriptBuild.Net.ReportedMotion.IsUsable(transform.Position, velocity, time))
+			{
+				LogRejected($"[Net] Peer {fromPeer} sent a position that is not a number for {objID}");
+				return;
+			}
 			if (dyn.HasPendingNetWrite) return;
 			if (dyn.IsAwaitingWriteAck(writeSeq)) return;
 			time = Mathf.Clamp(time, NetService.Root.NetTime - maxAge, NetService.Root.NetTime + MaxFutureTime);
 			if (lerpTransform && time < dyn.LastNetSampleTime) return;
 			if (dyn.LastServerWrite > NetService.Root.NetTime - MaxPastTime && time < dyn.LastServerWrite + ServerWriteGrace(fromPeer)) return;
+
+			if (!GoScriptBuild.Net.MovementCheck.Allowed(dyn, transform.Position)) return; // GSB: speed and teleport cheats (proprietary)
 
 			// server-side validation
 			if (!dyn.TransformNetworkCheck(transform))
@@ -728,9 +751,14 @@ public partial class NetworkTransformSync : Instance
 			{
 				if (!AddTransformIndex(data.ObjID, out index))
 				{
-					ResetTransformIndices();
-					SendReliableTransforms(batch);
-					return;
+					if (TryResetTransformIndices())
+					{
+						SendReliableTransforms(batch);
+						return;
+					}
+					// More moving objects than numbers: send this one by its full ID.
+					SendWithoutIndex(data);
+					continue;
 				}
 				newIndices.Add(new(data.ObjID, index));
 			}
@@ -774,9 +802,13 @@ public partial class NetworkTransformSync : Instance
 			{
 				if (!AddTransformIndex(data.ObjID, out index))
 				{
-					ResetTransformIndices();
-					QueueSnapshot(batch);
-					return;
+					if (TryResetTransformIndices())
+					{
+						QueueSnapshot(batch);
+						return;
+					}
+					// No number left: players see this object again where it comes to rest (a reliable update).
+					continue;
 				}
 				newIndices.Add(new(data.ObjID, index));
 			}
@@ -843,34 +875,31 @@ public partial class NetworkTransformSync : Instance
 
 	private bool AddTransformIndex(string objID, out ushort index)
 	{
-		if (!TryTakeIndex(out index)) return false;
+		if (!_numbers.TryTake(World.LocalClock, out index)) return false;
 		_transformIndices[objID] = index;
 		_transformIndexIDs[index] = objID;
 		return true;
 	}
 
-	private bool TryTakeIndex(out ushort index)
+	/// <summary>
+	/// An object left the world, so its number can be used again. Do not go back to looking every number
+	/// up to find the deleted ones: on a big map that stopped the server for 75 ms each second.
+	/// </summary>
+	internal void ForgetObject(string objID)
 	{
-		if (_freeIndices.TryPeek(out var free) && World.LocalClock - free.FreedAt >= IndexReuseDelay)
-		{
-			index = _freeIndices.Dequeue().Index;
-			return true;
-		}
-		index = (ushort)_nextIndex;
-		bool available = _nextIndex < ushort.MaxValue;
-		_nextIndex++;
-		return available;
+		if (NetService.IsServer) _deletedIDs.Enqueue(objID);
 	}
 
 	private void FreeDeletedIndices()
 	{
 		double now = World.LocalClock;
-		foreach (var (objID, index) in _transformIndices.Where(p => NetService.Root.GetNetObjectFromID(p.Key) == null).ToArray())
+		while (_deletedIDs.TryDequeue(out string? objID))
 		{
+			if (!_transformIndices.TryGetValue(objID, out ushort index) || NetService.Root.GetNetObjectFromID(objID) != null) continue;
 			_transformIndices.Remove(objID);
 			_transformIndexIDs.Remove(index);
 			_lastQueued.Remove(index);
-			_freeIndices.Enqueue((index, now));
+			_numbers.GiveBack(index, now);
 			foreach (PeerSnapshot peer in _peerSnapshots.Values)
 			{
 				peer.Forget(index);
@@ -888,6 +917,7 @@ public partial class NetworkTransformSync : Instance
 	private static uint GetMaxPeriod(Vector3 spin)
 	{
 		float turn = spin.Length() * (float)TickInterval;
+		if (turn * 8 <= Mathf.Pi / 2) return 8;
 		if (turn * 4 <= Mathf.Pi / 2) return 4;
 		if (turn * 2 <= Mathf.Pi / 2) return 2;
 		return 1;
@@ -903,12 +933,15 @@ public partial class NetworkTransformSync : Instance
 		if (NetService.NetInstance == null) return;
 		_snapshotTick++;
 		double baseTime = NetService.Root.NetTime;
-		int credit = (int)Mathf.Min(SnapshotBudgetBytes * (World.LocalClock - _lastSnapshotTime), SnapshotBurstBytes);
+		// GSB: a host's upload speed is shared out among the players (SendBudget); with no limit set it is as before.
+		int budget = GoScriptBuild.Net.SendBudget.BytesPerSecond(_peerSnapshots.Count);
+		int tickBytes = Math.Max(1, (int)(budget * TickInterval)), burstBytes = tickBytes * 10;
+		int credit = (int)Mathf.Min(budget * (World.LocalClock - _lastSnapshotTime), burstBytes);
 		_lastSnapshotTime = World.LocalClock;
 
 		foreach (var (peerID, peer) in _peerSnapshots)
 		{
-			peer.Credit = Mathf.Min(peer.Credit + credit, SnapshotBurstBytes);
+			peer.Credit = Mathf.Min(peer.Credit + credit, burstBytes);
 			if (peer.Queued.Count == 0) continue;
 
 			Vector3? focus = NetService.Root.Players.GetPlayerFromPeerID(peerID)?.GetGlobalPosition();
@@ -945,7 +978,7 @@ public partial class NetworkTransformSync : Instance
 			}
 			if (_dueEntries.Count == 0) continue;
 
-			uint throttle = (uint)((dueBytes + SnapshotTickBytes - 1) / SnapshotTickBytes);
+			uint throttle = (uint)((dueBytes + tickBytes - 1) / tickBytes);
 			if (dueBytes > peer.Credit)
 			{
 				_dueEntries.Sort((a, b) => b.Priority.CompareTo(a.Priority));
@@ -956,7 +989,7 @@ public partial class NetworkTransformSync : Instance
 			foreach (DueEntry due in _dueEntries)
 			{
 				SnapshotEntry entry = peer.Queued[due.Index];
-				if (due.Size > peer.Credit + (entry.Urgent ? SnapshotBurstBytes : 0)) continue;
+				if (due.Size > peer.Credit + (entry.Urgent ? burstBytes : 0)) continue;
 				if (length + due.Size > MaxSnapshotPacketSize)
 				{
 					SendSnapshotPacket(peerID, packet, length, baseTime, origin, throttle);
@@ -967,7 +1000,7 @@ public partial class NetworkTransformSync : Instance
 				peer.Credit -= due.Size;
 				if (entry.Velocity.Length() > ImportantSpeed) peer.Fast.Add(due.Index);
 				else peer.Fast.Remove(due.Index);
-				int periodBits = due.Period >= 4 ? 2 : due.Period >= 2 ? 1 : 0;
+				int periodBits = due.Period >= 8 ? 3 : due.Period >= 4 ? 2 : due.Period >= 2 ? 1 : 0;
 				byte flags = (byte)((entry.Lerp ? LerpFlag : 0) | (periodBits << PeriodShift) | (entry.Rest ? RestFlag : 0));
 				Vector3 spin = GetSpinToSend(entry, _snapshotTick - entry.Since);
 				length += WriteCompactEntry(packet.AsSpan(length), due.Index, entry.Transform, entry.Time, baseTime, flags, entry.Velocity, spin, origin);
@@ -1007,11 +1040,35 @@ public partial class NetworkTransformSync : Instance
 	{
 		_transformIndices.Clear();
 		_transformIndexIDs.Clear();
-		_freeIndices.Clear();
+		_numbers.Clear();
 		_lastQueued.Clear();
 		_peerSnapshots.Clear();
-		_nextIndex = 0;
 		_indexEpoch++;
+	}
+
+	/// <summary>Start the number table over, unless that was done a moment ago and did not help.</summary>
+	private bool TryResetTransformIndices()
+	{
+		if (_indexReset.TryReset(World.LocalClock))
+		{
+			ResetTransformIndices();
+			return true;
+		}
+		if (!_indexOverflowLogged)
+		{
+			_indexOverflowLogged = true;
+			GSB.PrintWarn($"[Net] More than {ushort.MaxValue} objects are moving at once. Some of them will move less smoothly for players.");
+		}
+		return false;
+	}
+
+	private void SendWithoutIndex(BatchTransformData data)
+	{
+		TransformPayloadDto payload = new(data.Transform);
+		foreach (int peerID in NetService.NetInstance!.PeerIds)
+		{
+			if (data.ExcludePeer != peerID) RpcId(peerID, nameof(NetRecvUpdateTransformReliable), data.ObjID, payload, data.Lerp);
+		}
 	}
 
 	[NetRpc(AuthorityMode.Server, TransferMode = TransferMode.Reliable, TransferChannel = ReliableTransformChannel)]
@@ -1248,7 +1305,8 @@ public partial class NetworkTransformSync : Instance
 			return period;
 		}
 
-		private static uint PeriodFor(float distance) => distance < NearDistance ? 1u : distance < MidDistance ? 2u : 4u;
+		// GSB: a fourth step for what is over a kilometre away on a big map.
+		private static uint PeriodFor(float distance) => GoScriptBuild.Net.SendBudget.PeriodFor(distance);
 	}
 
 	private struct PendingTransform()

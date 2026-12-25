@@ -304,7 +304,9 @@ public sealed partial class Camera : Dynamic
 
 	// TODO: shared sensitivity?
 	[ScriptProperty]
-	public float Sensitivity => Root.SessionType == World.SessionTypeEnum.Creator ? 1 : ClientSettingsService.Instance.Get<float>(ClientSettingKeys.General.CameraSensitivity) * _sensitivityMultipler;
+	public float Sensitivity => Root.SessionType == World.SessionTypeEnum.Creator ? 1 : ClientSettingsService.Instance.Get<float>(ClientSettingKeys.General.CameraSensitivity) * _sensitivityMultipler * AimSensitivity;
+
+	internal float AimSensitivity = 1f; // slower while the local player aims a gun (GunClient)
 
 	[ScriptProperty]
 	public float HorizontalSpeed
@@ -506,7 +508,7 @@ public sealed partial class Camera : Dynamic
 				if (Root.Input.CursorLocked)
 				{
 					Root.Input.CursorVisible = false;
-					Input.MouseMode = Input.MouseModeEnum.Captured;
+					if (!Root.Input.IsTouchscreen) Input.MouseMode = Input.MouseModeEnum.Captured; // GSB: a finger needs the whole screen for its buttons
 					Root.Input.OverrideMousePosTo = GDNode.GetViewport().GetVisibleRect().GetCenter();
 					Root.Input.OverrideMousePos = true;
 					_turning = true;
@@ -952,6 +954,13 @@ public sealed partial class Camera : Dynamic
 	{
 		_deltaPitch += Mathf.DegToRad(delta.Y * pitchFactor * VerticalSpeed * Sensitivity);
 		_deltaYaw += Mathf.DegToRad(delta.X * yawFactor * HorizontalSpeed * Sensitivity);
+	}
+
+	/// <summary>GSB: turns the view by these angles (radians): up, and to the left.</summary>
+	internal void TurnBy(float up, float left)
+	{
+		_deltaPitch += up;
+		_deltaYaw += left;
 	}
 
 	public void ReceiveDragTouchInput(InputEventScreenDrag dragEvent)

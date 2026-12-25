@@ -41,6 +41,7 @@ public sealed partial class Mesh : Entity
 	private VisibleOnScreenNotifier3D? _animNotifier;
 	private readonly List<SurfaceMaterial> _materials = [];
 	private Resource? _prevResource;
+	private MeshPaint? _paint;
 
 	private static readonly ConditionalWeakTable<Godot.Mesh, Shape3D> _convexShapesCache = [];
 	private static readonly ConditionalWeakTable<Godot.Mesh, Shape3D> _concaveShapesCache = [];
@@ -401,6 +402,9 @@ public sealed partial class Mesh : Entity
 		}
 	}
 
+	/// <summary>The loaded model's own box, before this mesh's size; null while it loads.</summary>
+	internal Aabb? ModelBounds => _meshNode != null && Node.IsInstanceValid(_meshNode) ? _meshNode.CalculateBounds() : null;
+
 	public override void HiddenChanged(bool to)
 	{
 		_meshNode?.Visible = !to;
@@ -613,7 +617,22 @@ public sealed partial class Mesh : Entity
 				transparency = color.A < 1 ? BaseMaterial3D.TransparencyEnum.Alpha : BaseMaterial3D.TransparencyEnum.Disabled;
 
 			item.Apply(new(color, assetTexture ?? original.Texture, transparency, godotFilter));
+			item.Paint(_paint?.For(item.Name));
 		}
+	}
+
+	/// <summary>Lays a MeshPaint over the materials; the newest one wins.</summary>
+	internal void PutPaint(MeshPaint paint)
+	{
+		_paint = paint;
+		foreach (SurfaceMaterial item in _materials) item.Paint(paint.For(item.Name));
+	}
+
+	internal void TakePaint(MeshPaint paint)
+	{
+		if (_paint != paint) return;
+		_paint = null;
+		foreach (SurfaceMaterial item in _materials) item.Paint(null);
 	}
 
 	private static StandardMaterial3D DuplicateMaterial(StandardMaterial3D source)
@@ -859,17 +878,28 @@ public sealed partial class Mesh : Entity
 		private readonly StandardMaterial3D _material;
 		private MaterialState _state;
 		private bool _isOverridden;
+		private Material? _paint;
 
 		public SurfaceMaterial(MeshInstance3D meshInstance, int surface, StandardMaterial3D source)
 		{
 			_meshInstance = meshInstance;
 			_surface = surface;
 			_material = DuplicateMaterial(source);
+			Name = source.ResourceName;
 			OriginalState = new(source.AlbedoColor, source.AlbedoTexture, source.Transparency, source.TextureFilter);
 			_state = OriginalState;
 		}
 
 		public MaterialState OriginalState { get; }
+		public string Name { get; }
+
+		/// <summary>Paint over this surface; null shows its own material again.</summary>
+		public void Paint(Material? paint)
+		{
+			if (_paint == paint || !GodotObject.IsInstanceValid(_meshInstance)) return;
+			_paint = paint;
+			_meshInstance.SetSurfaceOverrideMaterial(_surface, paint ?? (_isOverridden ? _material : null));
+		}
 
 		public void Apply(MaterialState state)
 		{
@@ -877,7 +907,7 @@ public sealed partial class Mesh : Entity
 			{
 				if (_isOverridden)
 				{
-					_meshInstance.SetSurfaceOverrideMaterial(_surface, null);
+					_meshInstance.SetSurfaceOverrideMaterial(_surface, _paint);
 					_isOverridden = false;
 				}
 				return;
@@ -891,7 +921,7 @@ public sealed partial class Mesh : Entity
 
 			if (!_isOverridden)
 			{
-				_meshInstance.SetSurfaceOverrideMaterial(_surface, _material);
+				_meshInstance.SetSurfaceOverrideMaterial(_surface, _paint ?? _material);
 				_isOverridden = true;
 			}
 		}

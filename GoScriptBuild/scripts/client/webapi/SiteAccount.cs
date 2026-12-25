@@ -25,6 +25,8 @@ public static class SiteAccount
 	public static string Token { get; private set; } = "";
 	public static string Username { get; private set; } = "";
 	public static bool IsSignedIn => !string.IsNullOrEmpty(Token);
+	/// <summary>Raised after signing in or out. GSB.</summary>
+	public static event Action? SessionChanged;
 
 	/// <summary>Loads the saved token. Returns true if one exists (it may have expired; use <see cref="VerifyAsync"/>).</summary>
 	public static bool Load()
@@ -82,12 +84,14 @@ public static class SiteAccount
 		cfg.SetValue("account", "token", token);
 		cfg.SetValue("account", "username", username);
 		cfg.Save(File);
+		SessionChanged?.Invoke();
 	}
 
 	public static void SignOut()
 	{
 		Token = ""; Username = "";
 		DirAccess.RemoveAbsolute(ProjectSettings.GlobalizePath(File));
+		SessionChanged?.Invoke();
 	}
 
 	/// <summary>Asks the website whether the saved token is still good. Network errors keep the token (offline play).</summary>

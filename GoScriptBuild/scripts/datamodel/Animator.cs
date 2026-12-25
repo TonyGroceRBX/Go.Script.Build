@@ -52,6 +52,7 @@ public partial class Animator : Instance
 	private AnimationPlayer? _directPlayer;
 	private bool _directAnimationActive;
 	internal bool IsDirectAnimationPlaying => _directAnimationActive;
+	internal bool IsOverlayPlaying => GodotObject.IsInstanceValid(_directOverlay) && _directOverlay!.IsPlaying;
 	private string _customAnimationData = "[]";
 	private readonly HashSet<string> _embeddedAnimationNames = new(StringComparer.Ordinal);
 	internal static event Action<Animator>? AnimationReady;
@@ -258,7 +259,9 @@ public partial class Animator : Instance
 	public override void EnterTree()
 	{
 		base.EnterTree();
-		if (_animationInitialized) AnimationReady?.Invoke(this);
+		if (!_animationInitialized) return;
+		AnimationReady?.Invoke(this);
+		PlayStartAnimation();
 	}
 
 	[NetRpc(AuthorityMode.Authority, TransferMode = TransferMode.Reliable)]
@@ -348,6 +351,7 @@ public partial class Animator : Instance
 	{
 		_directPlayer = player;
 		_animationInitialized = true;
+		PlayStartAnimation();
 		foreach (GsbAnimFile clip in CustomAnimations.Values) ImportCustomAnimation(clip);
 		foreach (var (key, source) in _meshLibraries.ToArray()) ApplyMeshAnimationLibrary(key, source.LibraryKey, source.Library, source.Type);
 		PostAnimationImport();
@@ -365,8 +369,15 @@ public partial class Animator : Instance
 		if (!_directPlayer.HasAnimationLibrary(libraryKey)) _directPlayer.AddAnimationLibrary(libraryKey, new AnimationLibrary());
 		AnimationLibrary library = _directPlayer.GetAnimationLibrary(libraryKey);
 		string name = (oneShot ? "shot_" : "play_") + Convert.ToHexString(Encoding.UTF8.GetBytes(key));
-		Animation animation = (Animation)_directPlayer.GetAnimation(source).DuplicateDeep();
-		animation.LoopMode = loop;
+		// Every character of this kind plays the same copy, kept with the clip it was made from: a copy each cost a third of the time a soldier took to appear.
+		Animation original = _directPlayer.GetAnimation(source);
+		StringName kept = "gsb_alias_" + (int)loop;
+		if (!original.HasMeta(kept) || original.GetMeta(kept).As<Animation>() is not { } animation)
+		{
+			animation = (Animation)original.DuplicateDeep();
+			animation.LoopMode = loop;
+			original.SetMeta(kept, animation);
+		}
 		if (library.HasAnimation(name)) library.RemoveAnimation(name);
 		library.AddAnimation(name, animation);
 		(oneShot ? _directOneShotKeys : _directAnimationKeys)[key] = libraryKey + "/" + name;
@@ -395,6 +406,8 @@ public partial class Animator : Instance
 			if (GodotObject.IsInstanceValid(_directOverlay)) _directOverlay!.QueueFree();
 			_directOverlay = new DirectAnimationOverlay { Name = "AnimatorOneShot", Active = false };
 			skeleton.AddChild(_directOverlay);
+			// GSB: the hands on a gun and the first person eye are placed after the clip, not before it.
+			if (skeleton.GetNodeOrNull("HeldPose") is { } held) skeleton.MoveChild(held, -1);
 		}
 		_directOverlay!.PlayClip(clip);
 		_pendingDirectOneShot = null;

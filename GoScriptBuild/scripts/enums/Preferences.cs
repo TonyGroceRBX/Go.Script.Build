@@ -9,6 +9,7 @@ namespace GoScriptBuild.Enums;
 [ScriptEnum("GraphicsPreset")]
 public enum GraphicsPresetEnum
 {
+	VeryLow = -1,
 	Low,
 	Medium,
 	High,

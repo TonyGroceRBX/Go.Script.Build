@@ -716,10 +716,10 @@ public sealed partial class CreatorService : Node, IScriptObject
 
 	public async Task StartLocalTestOnEntry(string projectPath, string entryPath, string debugID, int port, bool isSubplace, Vector3? spawnPos = null, float? spawnRot = null, bool lanHost = false, bool lanDedicated = false)
 	{
-		string tempPath = Path.GetTempPath();
+		string tempPath = GoScriptBuild.Projects.LocalTestFiles.Folder(); // GSB: on disk; /tmp is often memory
 		string placeFilePath = tempPath.PathJoin("pt_test_" + new DateTimeOffset(DateTime.Now).Millisecond + ".zip");
 
-		await PackedFormat.PackProjectToFile(projectPath, placeFilePath, Interface.LoadOverlay.CreateProgressReporter("Starting local test..."));
+		await GoScriptBuild.Projects.LocalTestFiles.PackForTest(projectPath, placeFilePath, Interface.LoadOverlay.CreateProgressReporter("Starting local test..."), !lanHost && !lanDedicated); // GSB: fast, on disk, Creator idles
 		Interface.LoadOverlay?.Hide();
 		string banFilePath = Path.Join(projectPath, ".gsb", "bans.txt");
 		StartLocalTestServer(placeFilePath, entryPath, debugID, port, isSubplace, spawnPos, spawnRot, lanHost, lanDedicated, banFilePath);

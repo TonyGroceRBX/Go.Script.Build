@@ -206,6 +206,13 @@ public static class ProjectManager
 
 				// Copy file
 				byte[] fileData = Godot.FileAccess.GetFileAsBytes(sourcePath);
+				if (fileName == GoScriptBuild.Projects.TemplateFiles.Archive)
+				{
+					// GSB: a template's many own files come in one archive, unpacked into the new project
+					GoScriptBuild.Projects.TemplateFiles.Unpack(fileData, destDir);
+					fileName = dir.GetNext();
+					continue;
+				}
 				File.WriteAllBytes(destPath, fileData);
 			}
 

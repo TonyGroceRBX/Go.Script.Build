@@ -56,7 +56,7 @@ dist/
 *.pkg
 *.zip
 *.tar.gz
-GoScriptBuild/android/build/*.apk
+GoScriptBuild/android/build/
 
 # Obsidian editor state
 .obsidian/

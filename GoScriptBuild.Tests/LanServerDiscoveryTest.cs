@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 
 namespace GoScriptBuild.Tests;
 
+[Collection("LanDiscovery")] // both answer discovery pings on this computer; in parallel one test's ping was answered by the other's server
 public class LanServerDiscoveryTest
 {
 	[Fact]

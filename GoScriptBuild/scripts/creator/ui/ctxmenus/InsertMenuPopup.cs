@@ -84,12 +84,13 @@ public partial class InsertMenuPopup : PopupPanel
 		{
 			"Sound",
 		},
-		[new() { Title = "Characters", RecommendOn = [typeof(CharacterModel)] }] = new()
+		[new() { Title = "Characters", RecommendOn = [typeof(CharacterModel), typeof(Characters)] }] = new()
 		{
 			"Accessory",
 			"Shirt",
 			"Pants",
 			"NPC",
+			"CharacterRule",
 			"Tool",
 		},
 		[new() { Title = "Weapons", RecommendOn = [typeof(Tool)] }] = new() { "Gun", "M1 Garand", "Thompson", "Kar98k", "Snowball Rifle", "Snowball SMG", "Snowball MG", "Bazooka", "Tank", "Turret", "VehicleWeapon", "ArmorZone" }, // GSB weapons
@@ -121,6 +122,7 @@ public partial class InsertMenuPopup : PopupPanel
 			"UIGridLayout",
 			"UIScrollView",
 			"UIViewport",
+			"UIModelView",
 			"UICorner",
 			"UIStroke",
 			"UIShadow",

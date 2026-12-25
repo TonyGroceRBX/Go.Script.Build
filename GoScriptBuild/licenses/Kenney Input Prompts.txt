@@ -1,0 +1,11 @@
+Input Prompts
+
+Created and distributed by Kenney (www.kenney.nl)
+
+License: Creative Commons Zero (CC0 1.0)
+http://creativecommons.org/publicdomain/zero/1.0/
+
+You can use this content for personal, educational, and commercial purposes.
+Crediting 'Kenney' or 'www.kenney.nl' is appreciated and not required.
+
+Used for the keyboard, mouse and gamepad pictures in assets/textures/client/prompt/glyphs/.

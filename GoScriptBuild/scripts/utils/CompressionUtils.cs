@@ -18,12 +18,18 @@ public static class ZstdCompressionUtils
 		return compressed.ToArray();
 	}
 
-	public static byte[] Decompress(byte[] compressedData)
+	/// <summary>The most a message from the other side may unpack to. The world comes in parts far smaller than this.</summary>
+	public const int LargestMessage = 256 * 1024 * 1024;
+
+	/// <summary>Unpacks data that came over the network: a tiny message made to fill the memory throws instead.</summary>
+	public static byte[] DecompressMessage(byte[] compressedData) => Decompress(compressedData, LargestMessage);
+
+	public static byte[] Decompress(byte[] compressedData, int largest = int.MaxValue)
 	{
 		if (compressedData == null || compressedData.Length == 0) return [];
 
 		using Decompressor decompressor = new();
-		Span<byte> decompressed = decompressor.Unwrap(compressedData);
+		Span<byte> decompressed = decompressor.Unwrap(compressedData, largest);
 		return decompressed.ToArray();
 	}
 

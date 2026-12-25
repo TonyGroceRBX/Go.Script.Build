@@ -189,10 +189,24 @@ public partial class UIToolItem : Button
 		}
 	}
 
+	/// <summary>Smaller letters for a long word, so a name breaks between words and never inside one ("Grenad e").</summary>
+	private void FitName()
+	{
+		_toolNameLabel.RemoveThemeFontSizeOverride("font_size");
+		Font font = _toolNameLabel.GetThemeFont("font");
+		int size = _toolNameLabel.GetThemeFontSize("font_size");
+		float widest = 0;
+		foreach (string word in _toolNameLabel.Text.Split(' '))
+			widest = Mathf.Max(widest, font.GetStringSize(word, HorizontalAlignment.Left, -1, size).X);
+		float room = CustomMinimumSize.X - 18;
+		if (room > 0 && widest > room) _toolNameLabel.AddThemeFontSizeOverride("font_size", Mathf.Max(9, (int)(size * room / widest)));
+	}
+
 	private void UpdateName()
 	{
 		var name = LinkedTool.DisplayName;
 		_toolNameLabel.Text = name != string.Empty ? name : LinkedTool.Name;
+		FitName();
 	}
 
 	private void OnToolEquipped()

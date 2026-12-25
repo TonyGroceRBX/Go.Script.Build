@@ -65,6 +65,20 @@ public static class GraphicsPresetManager
 
 	private static readonly Dictionary<GraphicsPreset, PresetData> Presets = new()
 	{
+		[GraphicsPreset.VeryLow] = new(
+			RenderScale: 1.0f, // sharp: the time is saved on the view, shadows and surfaces instead
+			Msaa: MsaaOption.Disabled,
+			ScreenSpaceAA: ScreenSpaceAAOption.Off,
+			ShadowQuality: ShadowQuality.Off,
+			ShadowDistance: 100f,
+			Glow: false,
+			Ssao: false,
+			Ssr: false,
+			Ssil: false,
+			Sdfgi: false,
+			NormalMaps: false,
+			EffectsQuality: EffectsQualityOption.Low
+		),
 		[GraphicsPreset.Low] = new(
 			RenderScale: 0.75f,
 			Msaa: MsaaOption.Disabled,

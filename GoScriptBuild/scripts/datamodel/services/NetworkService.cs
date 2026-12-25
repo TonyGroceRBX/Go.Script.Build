@@ -68,7 +68,12 @@ public sealed partial class NetworkService : Instance
 
 	private static readonly Dictionary<NetworkInstance.NetInstanceErrorEnum, string> _netInstanceErrorMessages = new()
 	{
-		{ NetworkInstance.NetInstanceErrorEnum.DataChannelConnectFailure, "Couldn't connect to the data channel, please try rejoining" }
+		{ NetworkInstance.NetInstanceErrorEnum.DataChannelConnectFailure, "Couldn't connect to the data channel, please try rejoining" },
+		{ NetworkInstance.NetInstanceErrorEnum.NoAnswer, "The server did not answer. It may be offline, or run an older version of GoScriptBuild than you." },
+		{ NetworkInstance.NetInstanceErrorEnum.OtherServer, "This is not the server you joined before at this address. Someone may be pretending to be it, so nothing was sent. If you know the server was moved or set up again, you can trust it." },
+		{ NetworkInstance.NetInstanceErrorEnum.OtherVersion, "You and this server have different versions of GoScriptBuild. Update your game, or ask the server's owner to update." },
+		{ NetworkInstance.NetInstanceErrorEnum.TooManyMessages, "Your game sent too much to the server, so the connection was closed." },
+		{ NetworkInstance.NetInstanceErrorEnum.TooManyWaiting, "Too many players from your address are joining at once. Please try again in a moment." }
 	};
 
 	public event Action? ServerStarted;
@@ -108,6 +113,7 @@ public sealed partial class NetworkService : Instance
 	// Rate limiters
 	private readonly Dictionary<int, RateLimiters> _peerRateLimiters = [];
 	private readonly Lock _rateLimiterLock = new();
+	private readonly GoScriptBuild.Net.LoginGate _loginGate = new();
 
 	private Players _players = null!;
 	private sealed class LocalAssetDownload
@@ -116,10 +122,10 @@ public sealed partial class NetworkService : Instance
 		public byte[][] Chunks = [];
 		public int ReceivedCount;
 		public int TotalBytes;
-		public readonly TaskCompletionSource<byte[]> Completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
+		public readonly TaskCompletionSource<byte[]?> Completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
 	}
 	private readonly ConcurrentDictionary<string, LocalAssetDownload> _localAssetDownloads = [];
-	private readonly Dictionary<int, (double WindowStart, int Count)> _localAssetRequestCounts = [];
+	private readonly GoScriptBuild.Projects.LocalAssetSending _localAssetSending = new(); // GSB: paced, once per file
 	private LanServerDiscoveryHost? _lanDiscoveryHost;
 	private CancellationTokenSource? _directoryCancellation;
 
@@ -138,11 +144,14 @@ public sealed partial class NetworkService : Instance
 	public bool StopWhenEmpty = false;
 	// Started by the website's hosting (GSB_SERVER_ID): it sends its own heartbeat, and players join with website tickets.
 	internal bool IsHostedServer;
+	internal readonly GoScriptBuild.Net.WorldSending WorldSending = new(); // GSB: sends the world to joining players in parts
 	public NetworkModeEnum NetworkMode { get; set; } = NetworkModeEnum.Client;
 
 	/// <summary>Place/world ID this server is hosting (set when server starts via SendServerListen). Null for LAN-only servers.</summary>
 	public int? PlaceId { get; private set; }
 	internal string? JoinTicket;
+	internal string? ServerCertificate; // GSB: what the website says this world's server must show
+	private bool _websiteJoin; // GSB: joined with a website ticket, see Net.SecureLink
 	private long _siteStartedAt;
 	private int _sitePlayersPeak;
 
@@ -226,7 +235,7 @@ public sealed partial class NetworkService : Instance
 			download.Completion.TrySetCanceled();
 		}
 		_localAssetDownloads.Clear();
-		_localAssetRequestCounts.Clear();
+		_localAssetSending.Clear();
 		_pendingReplications.Clear();
 		lock (_rateLimiterLock)
 		{
@@ -304,6 +313,7 @@ public sealed partial class NetworkService : Instance
 			{
 				string networkId = netMsg.Target[2..];
 				netObj = Root.GetNetObjectFromID(networkId);
+				if (!IsLoggedIn(fromPeer) && netObj != this) return; // nothing else exists for them yet, so don't wait for it either
 				if (netObj == null || !netObj.IsPropReady)
 				{
 					DispatchWhenReady(fromPeer, netMsg, tfm, networkId);
@@ -326,6 +336,9 @@ public sealed partial class NetworkService : Instance
 			}
 		}
 	}
+
+	/// <summary>On the server: does this connection have a player yet? The server itself always counts.</summary>
+	private bool IsLoggedIn(int peerID) => !IsServer || peerID == 1 || _players.GetPlayerFromPeerID(peerID) != null;
 
 	private async void DispatchWhenReady(int fromPeer, InternalNetMsg.InternalNetMsgPayload netMsg, TransferMode tfm, string networkId)
 	{
@@ -359,6 +372,7 @@ public sealed partial class NetworkService : Instance
 
 			RpcDispatchEntry dispatch = RpcDispatchRegistry.GetEntry(netObj.GetType(), netMsg.TargetMethod);
 			ValidateAuthority(dispatch, netObj, originFromPeer, tfm, netMsg);
+			if (IsServer && fromPeer != 1 && !(netObj == this ? _loginGate.Allow(fromPeer, IsLoggedIn(fromPeer), dispatch.Name) : IsLoggedIn(fromPeer))) return;
 
 			if (netMsg.BroadcastAll && IsServer)
 			{
@@ -515,7 +529,16 @@ public sealed partial class NetworkService : Instance
 		NetInstance.ClientError += ConnectionFailed;
 		NetInstance.ClientDisconnected += ServerDisconnected;
 
-		await NetInstance.CreateClient(address, port);
+		_websiteJoin = JoinTicket != null || IsProd;
+		try
+		{
+			await NetInstance.CreateClient(address, port, !_websiteJoin, ServerCertificate);
+		}
+		catch (NetworkException ex)
+		{
+			DisconnectSelf(ex.Message, DisconnectionCodeEnum.NetInstanceFailure);
+			return;
+		}
 
 		SetupPeer();
 		OnSessionStarted();
@@ -564,6 +587,7 @@ public sealed partial class NetworkService : Instance
 							ServerVersion = Globals.AppVersion,
 							PlayersPeak = _sitePlayersPeak,
 							StartedAt = _siteStartedAt,
+							ServerCertificate = GoScriptBuild.Net.SecureLink.OwnCertificate is { Length: > 0 } own ? own : null, // GSB: so players reach this server and no other
 							ServerPort = CurrentPort, // GSB: the listing follows the port this server really uses
 						});
 					}
@@ -636,7 +660,7 @@ public sealed partial class NetworkService : Instance
 		if (!string.IsNullOrEmpty(peerIp)) _peerIps[peerID] = peerIp!;
 
 		bool requireAccount = !string.IsNullOrWhiteSpace(ServerAccountEndpoint) || LocalAccountMode;
-		RpcId(peerID, nameof(NetRequestAuth), peerID, requireAccount, ServerAccountEndpoint, LocalAccountMode);
+		RpcId(peerID, nameof(NetRequestAuth), peerID, requireAccount, ServerAccountEndpoint, LocalAccountMode, GoScriptBuild.Net.SecureLink.OwnCertificate);
 
 		await Globals.Singleton.WaitAsync(requireAccount ? 180 : AuthWaitTimeoutSec);
 		if (IsShuttingDown || IsDeleted) return;
@@ -656,7 +680,8 @@ public sealed partial class NetworkService : Instance
 			_peerRateLimiters.Remove(peerID);
 		}
 		TransformSync.ForgetPeer(peerID);
-		_localAssetRequestCounts.Remove(peerID);
+		_loginGate.Forget(peerID);
+		_localAssetSending.Forget(peerID);
 
 		Player? plr = _players.GetPlayerFromPeerID(peerID);
 		if (plr != null)
@@ -695,6 +720,8 @@ public sealed partial class NetworkService : Instance
 	{
 		if (IsDisconnected) return;
 		GSB.Print("Shutting down network instance.");
+		GoScriptBuild.Projects.HiddenWorld.Show(); // GSB: if this was still loading
+		GoScriptBuild.Net.NearFirst.Stop();
 		IsDisconnected = true;
 		IsShuttingDown = true;
 		NetInstance?.Shutdown();
@@ -713,9 +740,10 @@ public sealed partial class NetworkService : Instance
 	}
 
 	[NetRpc(AuthorityMode.Server, TransferMode = TransferMode.Reliable)]
-	private void NetRequestAuth(int peerID, bool requireServerAccount, string serverAccountEndpoint, bool localAccount)
+	private void NetRequestAuth(int peerID, bool requireServerAccount, string serverAccountEndpoint, bool localAccount, string certificate)
 	{
 		LocalPeerID = peerID;
+		GoScriptBuild.Net.SecureLink.Learn(ConnectedAddress, CurrentPort, certificate, _websiteJoin); // GSB
 
 		if (Globals.IsInGDEditor)
 		{
@@ -743,6 +771,11 @@ public sealed partial class NetworkService : Instance
 			DisconnectSelf(AuthFailureMessage, DisconnectionCodeEnum.AuthFailure);
 			return;
 		}
+		if (requireServerAccount && Entry.GuestOnly)
+		{
+			DisconnectSelf("This game asks for a login. Games on your Wi-Fi are joined as a guest only, so your password is safe.", DisconnectionCodeEnum.AuthFailure);
+			return;
+		}
 		if (requireServerAccount)
 		{
 			Entry.PromptServerAccount(serverAccountEndpoint, localAccount, token =>
@@ -758,6 +791,11 @@ public sealed partial class NetworkService : Instance
 	private void NetLocalAuthRequest(string username, string password, bool register)
 	{
 		if (!IsServer) return;
+		if (RemoteSenderId != 1 && NetInstance?.Guard.TryPassword(RemoteSenderId, Time.GetTicksUsec() / 1e6) != true)
+		{
+			RpcId(RemoteSenderId, nameof(NetLocalAuthResponse), false, string.Empty, "Too many tries. Wait a minute, then try again.");
+			return;
+		}
 		_localAccounts ??= new LocalAccountService(ServerDataDir);
 
 		LocalAccountService.AuthResult res = register
@@ -1049,6 +1087,7 @@ public sealed partial class NetworkService : Instance
 
 		// Add to peer id lookup
 		_players.PeerIDToPlayer.TryAdd(peerID, plr);
+		NetInstance.Guard.LoggedIn(peerID); // GSB: from here on a player's allowance
 
 		plr.PeerID = peerID;
 		plr.UserID = userData.Id;
@@ -1123,6 +1162,7 @@ public sealed partial class NetworkService : Instance
 
 		PeerPreInit?.Invoke(peerID);
 		ReplicateSync.SyncPlaceToPlayer(plr);
+		SendModelPlaces(plr);
 
 		// Connection timeout
 		double start = World.LocalClock;
@@ -1208,7 +1248,13 @@ public sealed partial class NetworkService : Instance
 		{
 			errMsg = preMsg;
 		}
-		DisconnectSelf(errMsg, DisconnectionCodeEnum.NetInstanceFailure);
+		if (netInstanceError == NetworkInstance.NetInstanceErrorEnum.OtherServer && _websiteJoin)
+		{
+			// GSB: the website decides here, so there is nothing for the player to trust
+			DisconnectSelf(GoScriptBuild.Net.WebsiteServer.OtherServerMessage, DisconnectionCodeEnum.NetInstanceFailure);
+			return;
+		}
+		DisconnectSelf(errMsg, netInstanceError == NetworkInstance.NetInstanceErrorEnum.OtherServer ? DisconnectionCodeEnum.OtherServer : DisconnectionCodeEnum.NetInstanceFailure);
 	}
 
 	private void ServerDisconnected()
@@ -1326,7 +1372,9 @@ public sealed partial class NetworkService : Instance
 		// Give freshly-replicated world geometry a moment to finish initializing its collision
 		// before the local player is spawned and unanchored, otherwise the character can fall
 		// through the baseplate/terrain during the first frames.
-		await Globals.Singleton.WaitAsync(1.0f);
+		await GoScriptBuild.Projects.WorldAssetsWait.UntilLoaded(); // GSB: also waits for every mesh and picture in sight
+		if (IsShuttingDown || IsDeleted) return;
+		GoScriptBuild.Net.NearFirst.Enter(Root, () => RpcId(1, nameof(NetHasAllFiles)));
 
 		// Request for Localplayer
 		if (_players != null)
@@ -1337,6 +1385,37 @@ public sealed partial class NetworkService : Instance
 		{
 			DisconnectSelf("INTERNAL BUG: Players not found, at script sync flow", DisconnectionCodeEnum.PlayersNotFound);
 		}
+	}
+
+	[NetRpc(AuthorityMode.Any, TransferMode = TransferMode.Reliable)]
+	private void NetHasAllFiles()
+	{
+		if (IsServer && _players.GetPlayerFromPeerID(RemoteSenderId) is { } plr) plr.HasAllFiles = true;
+	}
+
+	// GSB: the size and place of each model, again while models are still loading on this server
+	private async void SendModelPlaces(Player plr)
+	{
+		try
+		{
+			for (int i = 0; i < 40; i++)
+			{
+				var (places, all) = await GoScriptBuild.Net.ModelPlaces.Look(Root);
+				if (IsShuttingDown || IsDeleted || plr.IsDeleted || plr.HasAllFiles) return;
+				RpcId(plr.PeerID, nameof(NetRecvModelPlaces), GoScriptBuild.Net.ModelPlaces.Pack(places));
+				if (all) return;
+				await Globals.Singleton.WaitAsync(3);
+				if (IsShuttingDown || IsDeleted || plr.IsDeleted) return;
+			}
+		}
+		catch (Exception ex) { GSB.PrintErr("[Server] Could not measure the models; this player waits for every file: ", ex); }
+	}
+
+	[NetRpc(AuthorityMode.Server, TransferMode = TransferMode.Reliable)]
+	private void NetRecvModelPlaces(byte[] packed)
+	{
+		try { GoScriptBuild.Net.NearFirst.Receive(packed); }
+		catch (Exception ex) { GSB.PrintWarn("Could not read the model list, waiting for every file instead: ", ex.Message); }
 	}
 
 	[NetRpc(AuthorityMode.Any, TransferMode = TransferMode.Reliable)]
@@ -1477,7 +1556,7 @@ public sealed partial class NetworkService : Instance
 		[JsonInclude]
 		public string NetID = null!;
 		[JsonInclude]
-		public byte[] Bytecode = null!;
+		public string Source = null!;
 	}
 
 	private async Task PublishDirectoryHeartbeatAsync(int port, CancellationToken cancellationToken)
@@ -1519,7 +1598,8 @@ public sealed partial class NetworkService : Instance
 		}
 	}
 
-	internal async Task<byte[]> DownloadLocalAssetAsync(string relativePath)
+	/// <summary>A project file from the server, or null when <paramref name="have"/> (our copy's fingerprint) is current.</summary>
+	internal async Task<byte[]?> DownloadLocalAssetAsync(string relativePath, string have = "")
 	{
 		if (IsServer)
 		{
@@ -1539,7 +1619,7 @@ public sealed partial class NetworkService : Instance
 
 		try
 		{
-			RpcId(1, nameof(NetRequestLocalAsset), requestId, relativePath);
+			RpcId(1, nameof(NetRequestLocalAsset), requestId, relativePath, have);
 			return await download.Completion.Task.WaitAsync(TimeSpan.FromSeconds(90));
 		}
 		finally
@@ -1549,21 +1629,16 @@ public sealed partial class NetworkService : Instance
 	}
 
 	[NetRpc(AuthorityMode.Any, TransferMode = TransferMode.Reliable)]
-	private void NetRequestLocalAsset(string requestId, string relativePath)
+	private async void NetRequestLocalAsset(string requestId, string relativePath, string have)
 	{
 		int peerID = RemoteSenderId;
 		if (!IsServer || _players.GetPlayerFromPeerID(peerID) == null || requestId.Length != 32) return;
 
-		double now = World.LocalClock;
-		var rate = _localAssetRequestCounts.GetValueOrDefault(peerID, (WindowStart: now, Count: 0));
-		if (now - rate.WindowStart >= 60) rate = (now, 0);
-		if (++rate.Count > 120)
+		if (!_localAssetSending.Allow(peerID, relativePath, World.LocalClock)) // GSB: each file once free, repeats limited
 		{
-			_localAssetRequestCounts[peerID] = rate;
 			RpcId(peerID, nameof(NetRecvLocalAssetFailure), requestId, "Too many local asset requests.");
 			return;
 		}
-		_localAssetRequestCounts[peerID] = rate;
 
 		string normalized = relativePath.Replace('\\', '/');
 		if (normalized.Length > 240 || !normalized.StartsWith("assets/local/", StringComparison.Ordinal) || normalized.Split('/').Any(part => part is "" or "." or ".."))
@@ -1588,16 +1663,28 @@ public sealed partial class NetworkService : Instance
 			return;
 		}
 
+		// GSB: the player still has this file from an earlier visit
+		if (have is { Length: 64 }) // a hostile game may send null
+		{
+			bool same = await Task.Run(() => GoScriptBuild.Projects.LocalAssetCache.Fingerprint(fileBytes) == have);
+			if (IsDeleted || NetInstance == null || _players.GetPlayerFromPeerID(peerID) == null) return;
+			if (same)
+			{
+				RpcId(peerID, nameof(NetRecvLocalAssetUnchanged), requestId);
+				return;
+			}
+		}
+
 		const int chunkSize = 16 * 1024;
 		int chunkCount = Math.Max(1, (fileBytes.Length + chunkSize - 1) / chunkSize);
 		RpcId(peerID, nameof(NetRecvLocalAssetStart), requestId, chunkCount, fileBytes.Length);
-		for (int index = 0; index < chunkCount; index++)
-		{
-			int offset = index * chunkSize;
-			int length = Math.Min(chunkSize, fileBytes.Length - offset);
-			byte[] chunk = length > 0 ? fileBytes.AsSpan(offset, length).ToArray() : [];
-			RpcId(peerID, nameof(NetRecvLocalAssetChunk), requestId, index, chunk);
-		}
+		_localAssetSending.Queue(peerID, fileBytes, (index, chunk) => RpcId(peerID, nameof(NetRecvLocalAssetChunk), requestId, index, chunk)); // GSB: sent a piece per frame
+	}
+
+	[NetRpc(AuthorityMode.Server, TransferMode = TransferMode.Reliable)]
+	private void NetRecvLocalAssetUnchanged(string requestId)
+	{
+		if (!IsServer && _localAssetDownloads.TryGetValue(requestId, out LocalAssetDownload? download)) download.Completion.TrySetResult(null);
 	}
 
 	[NetRpc(AuthorityMode.Server, TransferMode = TransferMode.Reliable)]
@@ -1673,7 +1760,8 @@ public sealed partial class NetworkService : Instance
 		IntegrityFail,
 		NetInstanceFailure,
 		ServerFull,
-		Banned
+		Banned,
+		OtherServer
 	}
 
 	public enum NetworkModeEnum

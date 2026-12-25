@@ -227,7 +227,8 @@ public class GSBSignal : IScriptObject
 	public void Disconnect(GSBCallback action)
 	{
 		if (_ptSet?.Remove(action) != true) return;
-		_ptCallbacks?.Remove(action);
+		int at = _ptCallbacks?.LastIndexOf(action) ?? -1; // GSB: from the back: a one-time handler firing is last, so this is
+		if (at >= 0) _ptCallbacks!.RemoveAt(at);           // instant (searching from the front froze big maps for seconds)
 		ScriptService.FreePTCallback(action);
 
 		if (action.FromScript != null)

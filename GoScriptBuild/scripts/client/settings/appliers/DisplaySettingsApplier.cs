@@ -54,6 +54,7 @@ public sealed partial class DisplaySettingsApplier : Node
 
 	private static void ApplyFullscreen()
 	{
+		if (Globals.IsMobileBuild) return; // GSB: always full screen in a game, see ClientEntry
 		bool fullscreen = ClientSettingsService.Instance.Get<bool>(SharedSettingKeys.Display.Fullscreen);
 		var defaultMode = DisplayServer.WindowMode.Maximized;
 		if (Globals.IsInGDEditor)

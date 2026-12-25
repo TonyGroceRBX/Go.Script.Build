@@ -141,6 +141,7 @@ public sealed partial class Menu : PanelContainer
 				new MenuButtonItem() { Text = "Version History...", RequireGameOpen = true, Pressed = GoScriptBuild.Projects.ProjectHistoryDialog.Open },
 				new MenuSeperatorItem(),
 				new MenuButtonItem() { Text = "Team Create...", Pressed = GoScriptBuild.TeamCreate.TeamCreateDialog.Open },
+				new MenuButtonItem() { Text = "Shared Game (GitHub)...", RequireGameOpen = true, Pressed = GoScriptBuild.Projects.GameRepoDialog.Open }, // GSB
 				new MenuButtonItem() {
 					Text = "Publish",
 					RequireGameOpen = true,
@@ -379,6 +380,7 @@ public sealed partial class Menu : PanelContainer
 						CreatorService.Singleton.StartLocalTest(true);
 					}
 				},
+				new MenuButtonItem() { Text = "Test my game...", RequireGameOpen = true, Pressed = GoScriptBuild.GameTest.GameTestWindow.Open }, // GSB
 				new MenuSeperatorItem(),
 				new MenuButtonItem() {
 					Text = "Manage Addons",

@@ -58,6 +58,8 @@ public sealed partial class DatastoreService : Instance
 	[ScriptMethod]
 	public Datastore GetPlayerDatastore(Player player, string key)
 	{
+		// GSB: a store opened while the player was here stays open for the last save, in Players.PlayerRemoved.
+		if (player != null && datastores.TryGetValue($"{player.UserID}-{key}", out Datastore? open)) return open;
 		if (player == null || Root.Players.GetPlayerFromPeerID(player.PeerID) != player)
 			throw new InvalidOperationException("Player data can only be opened for a connected player.");
 		if (key.Length > 20)

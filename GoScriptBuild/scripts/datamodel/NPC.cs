@@ -37,6 +37,7 @@ public partial class NPC : Physical
 	private Vector3 _seatOffset = new(0, 1.7f, 0);
 	private float _health = 100;
 	private RemoteTransform3D? _toolRemoteTransform;
+	internal RemoteTransform3D? ToolMount => _toolRemoteTransform; // GSB: for HeldPose
 	private float _maxHealth = 100;
 	private float _jumpPower = 36;
 	private float _walkSpeed = 16;
@@ -246,6 +247,12 @@ public partial class NPC : Physical
 			if (_health <= 0 && !IsDead)
 			{
 				TriggerNPCDead();
+			}
+			else if (GoScriptBuild.Avatar.AvatarRagdoll.ComesBack(IsDead, _health, this is Player, Root?.Network?.IsServer ?? true))
+			{
+				// GSB: Respawn() runs on the server. Another screen only sees the health come back, and has to stand the body up itself.
+				// Do-Not-Break: without this a respawned bot walked and shot as a limp body and could not be seen to die again.
+				StandUpAgain();
 			}
 			Nametag?.UpdateNameTag();
 			OnPropertyChanged();
@@ -572,6 +579,8 @@ public partial class NPC : Physical
 	{
 		if (n is Tool t)
 		{
+			// GSB: the "equip" message can come before the tool itself and then runs out of time. A tool in the hand is a held tool.
+			HoldingTool ??= t;
 			InternalAttachTool(t);
 		}
 	}
@@ -723,6 +732,7 @@ public partial class NPC : Physical
 			}
 
 			Velocity = Vector3.Zero;
+			if (this is Player rider) GoScriptBuild.Net.NearFirst.Holds(rider); // GSB: stops the vehicle at ground that is still loading
 			FollowSeat();
 			Character?.PlayIdle();
 			return;
@@ -730,13 +740,18 @@ public partial class NPC : Physical
 
 		if (MovementMode == PlayerMovementModeEnum.Scripted) return;
 		if (this is Player plr && !plr.IsLocal) return;
+		if (this is Player waiting && GoScriptBuild.Net.NearFirst.Holds(waiting)) // GSB: no ground here yet
+		{
+			CharacterVelocity = CharBody3D.Velocity = Vector3.Zero;
+			return;
+		}
 
 		if (Root.Network.LocalPeerID != NetworkAuthority && ExistInNetwork) return;
 		if (IsDead)
 		{
 			// Keep the controller swept against world geometry even during a death clip.
 			CharBody3D.Velocity = CharacterVelocity.Project(Vertical) + Root.Environment.Gravity * (float)delta;
-			CharBody3D.MoveAndSlide();
+			GoScriptBuild.Avatar.TrunkOnly.Slide(this); // GSB: arms may be left out
 			CharacterVelocity = CharBody3D.Velocity;
 			UpdateVelocityInternal(CharacterVelocity);
 			return;
@@ -858,7 +873,7 @@ public partial class NPC : Physical
 		CharacterVelocity = velo;
 		UpdateVelocityInternal(CharacterVelocity);
 		CharBody3D.Velocity = Velocity;
-		CharBody3D.MoveAndSlide();
+		GoScriptBuild.Avatar.TrunkOnly.Slide(this); // GSB: arms may be left out
 		CharacterVelocity = CharBody3D.Velocity;
 		UpdateVelocityInternal(CharacterVelocity);
 	}
@@ -895,7 +910,8 @@ public partial class NPC : Physical
 
 		if (this is not Player && Character is GoScriptBuildModel ptmodel)
 		{
-			ptmodel.StartRagdoll(Velocity);
+			// GSB: the rig every avatar has; the old one only where a model still brings its own.
+			if (!GoScriptBuild.Avatar.AvatarRagdoll.TryStart(this, ptmodel)) ptmodel.StartRagdoll(Velocity);
 		}
 		IsDead = true;
 		Died.Invoke();
@@ -1338,14 +1354,19 @@ public partial class NPC : Physical
 	{
 		Health = MaxHealth;
 		Anchored = false;
-		IsDead = false;
-
+		StandUpAgain();
 		if (Character is GoScriptBuildModel ptmodel)
 		{
 			ptmodel.StopRagdoll();
 		}
 		CharacterVelocity = Vector3.Zero;
+	}
 
+	/// <summary>GSB: alive again on this screen: no longer dead, the limp body gone, colliding as it is set to.</summary>
+	private void StandUpAgain()
+	{
+		IsDead = false;
+		if (Character is GoScriptBuildModel model) GoScriptBuild.Avatar.AvatarRagdoll.Stop(model);
 		OverrideCanCollide = false;
 		UpdateCollision();
 	}

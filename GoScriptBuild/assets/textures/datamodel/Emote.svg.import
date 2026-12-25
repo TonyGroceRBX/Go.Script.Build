@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bson6kj5hlwyh"
-path="res://.godot/imported/plus.png-b40e0f3dcceb4bfd178fd54cc746229e.ctex"
+uid="uid://cgup8vhl53gj0"
+path="res://.godot/imported/Emote.svg-f6fbac527a2ebc484a9b32aef8102941.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/textures/client/ui/playerlist/badges/plus.png"
-dest_files=["res://.godot/imported/plus.png-b40e0f3dcceb4bfd178fd54cc746229e.ctex"]
+source_file="res://assets/textures/datamodel/Emote.svg"
+dest_files=["res://.godot/imported/Emote.svg-f6fbac527a2ebc484a9b32aef8102941.ctex"]
 
 [params]
 
@@ -38,3 +38,6 @@ process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
 detect_3d/compress_to=1
+svg/scale=1.0
+editor/scale_with_editor_scale=false
+editor/convert_colors_with_editor_theme=false

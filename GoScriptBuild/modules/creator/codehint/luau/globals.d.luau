@@ -70,6 +70,8 @@ declare Stats: Stats
 
 declare Teams: Teams
 
+declare Characters: Characters
+
 declare Datastore: DatastoreService
 
 declare Http: HttpService

@@ -506,6 +506,7 @@ public partial class Dynamic : Instance
 	internal bool UpdateTransformTick(double delta)
 	{
 		if (!_isDirty) { return false; }
+		if (GoScriptBuild.Pacing.BodyPace.Holds(this, ref delta)) return true; // GSB: a far soldier is moved less often
 
 		Transform3D old = _currentTransform;
 
@@ -761,7 +762,8 @@ public partial class Dynamic : Instance
 			}
 			catch (Exception ex)
 			{
-				GSB.PrintErr(ex);
+				// GSB: say which object it was. A place that is not a number came from somewhere, and the log could not tell from where.
+				GSB.PrintErr($"{dyn.GetType().Name} \"{dyn.Name}\" in \"{dyn.Parent?.Name}\" could not take its new place:", ex);
 			}
 		}
 	}
@@ -821,6 +823,7 @@ public partial class Dynamic : Instance
 
 	private void SendNetTransformUnreliable(Transform3D current, bool lerp = true, bool rest = false, Vector3? velocity = null)
 	{
+		if (this is Player rider && !Root.Network.IsServer) current = GoScriptBuild.Avatar.Riding.ForTheServer(rider, current); // GSB: on a moving deck
 		TransformPayloadDto payload = TransformPayloadDto.FromGDTransform(current);
 		velocity ??= GetNetSendVelocity(rest);
 

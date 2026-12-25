@@ -2,6 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+using GoScriptBuild.Shared;
 using GoScriptBuild.Shared.Settings;
 using System.Collections.Generic;
 
@@ -102,6 +103,47 @@ public static class ClientSettingsRegistry
 				ValueKind = SettingValueKind.Bool,
 				ControlKind = SettingControlKind.Toggle,
 				DefaultValue = true
+			});
+
+		defs.Add(ClientSettingKeys.General.TouchTest,
+			new SettingDef<bool>
+			{
+				Key = ClientSettingKeys.General.TouchTest,
+				SupportedPredicate = () => !Globals.IsMobileBuild,
+				SectionKey = "general",
+				Label = "Phone controls (test)",
+				Description = "Shows the buttons phone players get, to try them out with the mouse. Off for normal play.",
+				ValueKind = SettingValueKind.Bool,
+				ControlKind = SettingControlKind.Toggle,
+				DefaultValue = false
+			});
+
+		// GSB: both rows are only there for accounts the website allows them for (GoScriptBuild.Viewing.ViewerContent).
+		defs.Add(ClientSettingKeys.General.ShowBlood,
+			new SettingDef<bool>
+			{
+				Key = ClientSettingKeys.General.ShowBlood,
+				SupportedPredicate = () => GoScriptBuild.Viewing.ViewerContent.BloodUnlocked,
+				SectionKey = "general",
+				Label = "Blood",
+				Description = "Shows blood in worlds that have it. For accounts aged 16 and older.",
+				ValueKind = SettingValueKind.Bool,
+				ControlKind = SettingControlKind.Toggle,
+				DefaultValue = true
+			});
+
+		defs.Add(ClientSettingKeys.General.ShowGore,
+			new SettingDef<bool>
+			{
+				Key = ClientSettingKeys.General.ShowGore,
+				SupportedPredicate = () => GoScriptBuild.Viewing.ViewerContent.GoreUnlocked,
+				SectionKey = "general",
+				Label = "Gore",
+				Description = "Shows severe injuries in worlds that have them. Needs Blood on. For accounts aged 18 and older.",
+				ValueKind = SettingValueKind.Bool,
+				ControlKind = SettingControlKind.Toggle,
+				DefaultValue = false,
+				Conditions = [new SettingCondition<bool> { Target = ClientSettingKeys.General.ShowBlood, Predicate = on => on }]
 			});
 
 		defs.Add(ClientSettingKeys.General.MasterVolume,

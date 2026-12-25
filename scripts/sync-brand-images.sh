@@ -1,30 +1,28 @@
 #!/usr/bin/env bash
-# Replace every app branding image with the art served by the GSB website.
+# Makes every app picture with our logo from one file: GoScriptBuild/assets/goscriptbuild/brand/logo.svg,
+# the same logo as the website's /brand/logo.svg (public/brand/logo.svg in the website repo).
 #
 #   ./scripts/sync-brand-images.sh
 #
-# Source of truth: https://goscriptbuild.com/brand/{logo.svg,icon.webp,icon_white.webp,boot_splash.webp}
-# Nothing here is drawn locally: the site owns the brand art. Rerun this script
-# after a brand change on the website. Needs rsvg-convert and imagemagick.
+# Rerun it after the logo changes. Needs rsvg-convert and imagemagick.
 set -euo pipefail
-BASE="https://goscriptbuild.com/brand"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 G="$ROOT/GoScriptBuild"
-WORK="$ROOT/.brand_sync"
-mkdir -p "$WORK" "$G/assets/textures/logo"
+LOGO="$G/assets/goscriptbuild/brand/logo.svg"
+WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
-curl -fsS --max-time 30 "$BASE/logo.svg" -o "$WORK/logo.svg"
-curl -fsS --max-time 30 "$BASE/icon.webp" -o "$WORK/icon.webp"
-curl -fsS --max-time 30 "$BASE/icon_white.webp" -o "$WORK/icon_white.webp"
-curl -fsS --max-time 30 "$BASE/boot_splash.webp" -o "$WORK/boot_splash.webp"
-
-# Master renders straight from the site files.
+cp "$LOGO" "$WORK/logo.svg"
+# Android cuts its own shape out of the icon, so there the sign alone is used: in colour, and in white for themed icons.
+grep -v '<rect' "$LOGO" > "$WORK/sign.svg"
+sed -E 's/stroke="#[0-9A-Fa-f]{6}"/stroke="#FFFFFF"/g' "$WORK/sign.svg" > "$WORK/sign_white.svg"
 rsvg-convert -w 512 "$WORK/logo.svg" -o "$WORK/logo_512.png"
 rsvg-convert -w 1024 "$WORK/logo.svg" -o "$WORK/logo_1024.png"
-convert "$WORK/icon.webp" -resize 512x512 -background none -gravity center -extent 512x512 "$WORK/icon_512.png"
-convert "$WORK/icon_white.webp" -resize 512x512 -background none -gravity center -extent 512x512 "$WORK/icon_white_512.png"
-convert "$WORK/boot_splash.webp" -resize 1920x1080! "$WORK/boot.png"
+cp "$WORK/logo_512.png" "$WORK/icon_512.png"
+rsvg-convert -w 400 "$WORK/sign.svg" -o "$WORK/sign.png"
+rsvg-convert -w 400 "$WORK/sign_white.svg" -o "$WORK/sign_white.png"
+rsvg-convert -w 512 "$WORK/sign_white.svg" -o "$WORK/icon_white_512.png"
+convert -size 1920x1080 xc:'#16191E' \( "$WORK/logo_512.png" -resize 256x256 \) -gravity center -composite "$WORK/boot.png"
 
 L="$G/assets/textures/logo"
 cp "$WORK/logo_1024.png" "$L/logo.png"
@@ -38,9 +36,9 @@ for app in client creator; do
   for f in android linux windows mac; do
     [ -f "$L/$app/$f.png" ] && convert "$WORK/icon_512.png" -resize 256x256 "$L/$app/$f.png"
   done
-  [ -f "$L/$app/AndroidAdaptiveBackground.png" ] && convert -size 432x432 xc:'#16191E' "$L/$app/AndroidAdaptiveBackground.png"
-  [ -f "$L/$app/AndroidAdaptiveForeground.png" ] && convert "$WORK/icon_512.png" -resize 300x300 -background none -gravity center -extent 432x432 "$L/$app/AndroidAdaptiveForeground.png"
-  [ -f "$L/$app/AndroidAdaptiveMonochrome.png" ] && convert "$WORK/icon_white_512.png" -resize 300x300 -background none -gravity center -extent 432x432 "$L/$app/AndroidAdaptiveMonochrome.png"
+  [ -f "$L/$app/AndroidAdaptiveBackground.png" ] && convert -size 432x432 xc:'#1E222A' "$L/$app/AndroidAdaptiveBackground.png"
+  [ -f "$L/$app/AndroidAdaptiveForeground.png" ] && convert "$WORK/sign.png" -background none -gravity center -extent 432x432 "$L/$app/AndroidAdaptiveForeground.png"
+  [ -f "$L/$app/AndroidAdaptiveMonochrome.png" ] && convert "$WORK/sign_white.png" -background none -gravity center -extent 432x432 "$L/$app/AndroidAdaptiveMonochrome.png"
 done
 
 # Shared branding folder used by the menus and splash.
@@ -52,6 +50,8 @@ cp "$WORK/icon_512.png"  "$B/icon.png"
 cp "$WORK/icon_white_512.png" "$B/gsb_logo_white.png"
 cp "$WORK/icon_512.png"  "$B/goscriptbuild.png"
 cp "$WORK/logo.svg"      "$B/gsb_banner.svg"
+cp "$WORK/sign_white.svg" "$B/gsb_logo_white.svg"
+convert -size 1280x720 xc:'#16191E' \( "$WORK/logo_512.png" -resize 300x300 \) -gravity center -composite "$B/place_thumbnail.png"
 rm -f "$B/gsb_logo_color.svg.png"
 
-echo "Brand images synced from $BASE"
+echo "Brand images made from $LOGO"

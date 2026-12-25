@@ -583,7 +583,7 @@ public sealed partial class World : Instance
 
 	internal void UnregisterNetworkedObject(NetworkedObject netObj)
 	{
-		NetworkObjects.TryRemove(netObj.NetworkedObjectID, out _);
+		if (NetworkObjects.TryRemove(netObj.NetworkedObjectID, out _)) Network?.TransformSync?.ForgetObject(netObj.NetworkedObjectID);
 	}
 
 	internal void RegisterObject(NetworkedObject netObj)
@@ -696,6 +696,8 @@ public sealed partial class World : Instance
 			players = Globals.LoadInstance<Players>(Root);
 			players.NetworkParent = this;
 		}
+
+		if (FindChild<Characters>("Characters") == null) { Characters looks = Globals.LoadInstance<Characters>(Root); looks.NetworkParent = this; MoveChild(looks, players.Index + 1); } // player looks, listed below Players (proprietary)
 
 		ScriptService? scriptService = FindChild<ScriptService>("ScriptService");
 

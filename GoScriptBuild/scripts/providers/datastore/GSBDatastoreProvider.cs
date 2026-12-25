@@ -141,15 +141,18 @@ public class GSBDatastoreProvider : IDatastoreProvider
 			new("data", json.ToJsonString()),
 		];
 		FormUrlEncodedContent formContent = new(formVariables);
-		if (OS.HasEnvironment("GSB_SERVER_ID"))
+		System.Threading.Interlocked.Increment(ref _writing);
+		try
 		{
-			System.Threading.Interlocked.Increment(ref _writing);
-			try { await HostedRequest("set-data",formContent); }
-			finally { System.Threading.Interlocked.Decrement(ref _writing); }
-			return;
+			if (OS.HasEnvironment("GSB_SERVER_ID"))
+			{
+				await HostedRequest("set-data",formContent);
+				return;
+			}
+			using var req = await _client.PostAsync(Globals.ApiUrl("/v1/game/server/datastore/set-data"), formContent);
+			await BodyOf(req);
 		}
-
-		using var req = await _client.PostAsync(Globals.ApiUrl("/v1/game/server/datastore/set-data"), formContent);
+		finally { System.Threading.Interlocked.Decrement(ref _writing); }
 	}
 
 	private async Task LoadDatastore()
@@ -162,7 +165,19 @@ public class GSBDatastoreProvider : IDatastoreProvider
 			return;
 		}
 		using var req = await _client.GetAsync(Globals.ApiUrl("/v1/game/server/datastore/get-data?key=" + Uri.EscapeDataString(_dsKey)));
-		LoadDatastoreJSON(await req.Content.ReadAsStringAsync());
+		string body = await BodyOf(req);
+		_data.Clear();
+		LoadDatastoreJSON(body);
+	}
+
+	/// <summary>
+	/// The website's answer, or an exception when it refused or could not be reached. Do not break: a refusal is also JSON, and
+	/// read as data it looks like a player without progress, whose real progress a game would then overwrite.
+	/// </summary>
+	public static async Task<string> BodyOf(HttpResponseMessage response)
+	{
+		if (!response.IsSuccessStatusCode) throw new HttpRequestException($"The website did not accept the request ({(int)response.StatusCode}).");
+		return await response.Content.ReadAsStringAsync();
 	}
 
 	private void LoadDatastoreJSON(string jsonData)

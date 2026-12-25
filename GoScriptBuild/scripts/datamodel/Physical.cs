@@ -221,6 +221,7 @@ public partial class Physical : Dynamic
 	{
 		bool finalVal = _anchored;
 		if (GoScriptBuild.Physics.HeldParts.IsHeld(this)) finalVal = true; // GSB: a held tool's parts do not fall away from it
+		if (GoScriptBuild.Net.NearFirst.HoldsBody(this)) finalVal = true; // GSB: the ground here is still loading
 
 		if (Root != null && Root.Network != null)
 		{
@@ -243,6 +244,7 @@ public partial class Physical : Dynamic
 		}
 
 		ApplyFreeze(finalVal);
+		GoScriptBuild.Physics.LooseBodies.Track(this, _anchored); // GSB: water checks only loose bodies
 
 		if (Root != null && Root.Network != null)
 		{
@@ -487,6 +489,7 @@ public partial class Physical : Dynamic
 	public override void PreDelete()
 	{
 		Root?.Network?.TransformSync.Ownership.Remove(this);
+		GoScriptBuild.Physics.LooseBodies.Forget(this); // GSB
 		Root?.Network?.TransformSync.EndBridge(this, false);
 		ClearCollisionBody();
 		Root?.Loaded.Disconnect(OnRootReady);

@@ -112,12 +112,13 @@ public static class SharedSettingsRegistry
 					Key = SharedSettingKeys.Graphics.Preset,
 					SectionKey = "graphics",
 					Label = "Graphics Preset",
-					Description = "Sets every option below at once. Low suits older or built-in graphics, Medium most laptops, High and Ultra gaming graphics cards.\nThe first start picks one for your PC; changing any single option makes it Custom.",
+					Description = "Sets every option below at once. Very Low is for very old PCs: a sharp picture with a short view and plain surfaces. Low suits older or built-in graphics, Medium most laptops, High and Ultra gaming graphics cards.\nThe first start picks one for your PC; changing any single option makes it Custom.",
 					ValueKind = SettingValueKind.Enum,
 					ControlKind = SettingControlKind.Dropdown,
 					DefaultValue = GraphicsPreset.Medium,
 					Options =
 					[
+						new() { Value = GraphicsPreset.VeryLow, Label = "Very Low (old PCs)" },
 						new() { Value = GraphicsPreset.Low, Label = "Low" },
 						new() { Value = GraphicsPreset.Medium, Label = "Medium" },
 						new() { Value = GraphicsPreset.High, Label = "High" },
@@ -218,7 +219,7 @@ public static class SharedSettingsRegistry
 					Key = SharedSettingKeys.Graphics.DynamicResolution,
 					SectionKey = "graphics",
 					Label = "Dynamic Resolution",
-					Description = "While the game runs below the target framerate, the 3D resolution drops a step at a time (never under half the screen) and climbs back when there is room. Menus stay sharp.",
+					Description = "While the game runs below the target framerate, the 3D resolution drops a step at a time (never under half the screen, and less far on Low and Very Low) and climbs back when there is room. Menus stay sharp.",
 					ValueKind = SettingValueKind.Bool,
 					ControlKind = SettingControlKind.Toggle,
 					DefaultValue = true
@@ -242,6 +243,7 @@ public static class SharedSettingsRegistry
 				new SettingDef<MsaaOption>
 				{
 					Key = SharedSettingKeys.Graphics.Msaa,
+					SupportedPredicate = () => !Globals.IsMobileBuild, // GSB: black picture on some phones, see HardwareTier.EdgeSmoothing
 					SectionKey = "graphics",
 					Label = "MSAA Level",
 					Description = "Smooths jagged edges on 3D shapes by drawing edges more than once. 2x is light, 8x is heavy on the graphics card.",
@@ -495,6 +497,7 @@ public static class SharedSettingsRegistry
 			},
 		};
 
+		GoScriptBuild.Graphics.DrawDistanceSettings.AddTo(defs); // GSB: Draw Distance and Mesh Detail
 		SettingDef.ValidateAll(defs.Values);
 		return defs;
 	}

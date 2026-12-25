@@ -14,6 +14,8 @@
 	<PropertyGroup Condition=" '$(GodotTargetPlatform)' == 'android' Or '$(GodotTargetPlatform)' == 'ios' ">
 		<DisableUnsupportedError>true</DisableUnsupportedError>
 		<PublishAotUsingRuntimePack>true</PublishAotUsingRuntimePack>
+		<!-- GSB: off by default for phone builds; animations and other saved data are read and written this way. -->
+		<JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
 		<IsCreator>false</IsCreator>
 		<IsMobile>true</IsMobile>
 		<DefineConstants>$(DefineConstants);CLIENT</DefineConstants>

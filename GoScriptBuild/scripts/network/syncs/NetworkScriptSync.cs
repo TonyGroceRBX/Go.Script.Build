@@ -49,7 +49,7 @@ public partial class NetworkScriptSync : Instance
 						RpcId(peerID, nameof(NetLogCompileError), ex.Message);
 						continue;
 					}
-					data.Add(new() { NetID = cs.NetworkedObjectID, Bytecode = cs.Bytecode! });
+					data.Add(new() { NetID = cs.NetworkedObjectID, Source = cs.Source });
 				}
 			}
 		}
@@ -65,7 +65,7 @@ public partial class NetworkScriptSync : Instance
 		NetBatchScriptData[] scriptsData;
 		try
 		{
-			scriptsData = SerializeUtils.Deserialize<NetBatchScriptData[]>(ZstdCompressionUtils.Decompress(rawBytes)) ?? [];
+			scriptsData = SerializeUtils.Deserialize<NetBatchScriptData[]>(ZstdCompressionUtils.DecompressMessage(rawBytes)) ?? [];
 		}
 		catch (Exception ex)
 		{
@@ -82,7 +82,7 @@ public partial class NetworkScriptSync : Instance
 				if (obj is Datamodel.Script s)
 				{
 					if (_useNetworkLog) { GSB.Print($"[Net] [ScriptSync] Recv {s.Name} source"); }
-					s.Bytecode = item.Bytecode;
+					SetSource(s, item.Source);
 				}
 			}
 			else
@@ -118,18 +118,37 @@ public partial class NetworkScriptSync : Instance
 				RpcId(r, nameof(NetLogCompileError), ex.Message);
 				return;
 			}
-			RpcId(r, nameof(NetRecvSource), netID, script.Bytecode);
+			RpcId(r, nameof(NetRecvSource), netID, script.Source);
 		}
 	}
 
 	[NetRpc(AuthorityMode.Server, TransferMode = TransferMode.Reliable)]
-	private void NetRecvSource(string netID, byte[] byteCode)
+	private void NetRecvSource(string netID, string source)
 	{
 		NetworkedObject? obj = NetService.Root.GetNetObjectFromID(netID);
 		if (obj != null && obj is ClientScript script)
 		{
-			script.Bytecode = byteCode;
+			SetSource(script, source);
 			script.TryRun();
+		}
+	}
+
+	/// <summary>
+	/// A script from the server, compiled here. Do not break: never load compiled code from a server.
+	/// Luau does not check compiled code, so a server run by a stranger could crash the player's game or
+	/// worse with it. Text can only ever become code our own compiler made.
+	/// </summary>
+	private static void SetSource(Datamodel.Script script, string? source)
+	{
+		script.Bytecode = null;
+		script.Source = string.IsNullOrWhiteSpace(source) ? "" : source;
+		try
+		{
+			script.TryCompile();
+		}
+		catch (Exception ex)
+		{
+			GSB.PrintErr($"[ScriptSync] {script.Name} did not compile: ", ex.Message);
 		}
 	}
 

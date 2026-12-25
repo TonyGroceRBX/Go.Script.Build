@@ -41,6 +41,8 @@ public partial class DisconnectedUI : CanvasLayer
 		Input.MouseMode = Input.MouseModeEnum.Visible;
 		_reasonLabel.Text = reason;
 		_codeLabel.Text = "Code: " + code;
+		if (code == NetworkService.DisconnectionCodeEnum.OtherServer)
+			GoScriptBuild.Net.TrustServerButton.AddBeside(_quitButton, _reasonLabel, _entry.NetworkService.ConnectedAddress, _entry.NetworkService.CurrentPort); // GSB
 		_animPlay.Play("appear");
 	}
 }

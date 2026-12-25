@@ -275,14 +275,14 @@ public sealed partial class Environment : Instance
 	public RayResult? Raycast(Vector3 origin, Vector3 direction, float maxDistance = 10000f, Instance[]? ignoreList = null, uint passthroughMask = 0)
 	{
 		PhysicsDirectSpaceState3D spaceState = Root.World3D.DirectSpaceState;
-		Godot.Collections.Array<Rid> ignoreRids = [];
+		// GSB: the query, its list and each answer are given back as soon as the ray is done, not left for the garbage
+		// collector. A script that casts thousands of rays a second (bots learning a map) left tens of thousands of them
+		// a second to be freed on the collector's own thread, and a server doing that while a player joined stopped with
+		// "Disposable not registered".
+		Godot.Collections.Array<Rid> ignoreRids = ignoreList != null ? PhysicalsToArray(ignoreList) : [];
+		using Godot.Collections.Array ignoreRidsOwner = (Godot.Collections.Array)ignoreRids;
 
-		if (ignoreList != null)
-		{
-			ignoreRids = PhysicalsToArray(ignoreList);
-		}
-
-		PhysicsRayQueryParameters3D query = new()
+		using PhysicsRayQueryParameters3D query = new()
 		{
 			From = origin,
 			To = origin + direction.Normalized() * maxDistance,
@@ -293,7 +293,7 @@ public sealed partial class Environment : Instance
 		while (true)
 		{
 			query.Exclude = ignoreRids;
-			Godot.Collections.Dictionary result = spaceState.IntersectRay(query);
+			using Godot.Collections.Dictionary result = spaceState.IntersectRay(query);
 
 			if (result.Count == 0) break;
 
@@ -474,9 +474,10 @@ public sealed partial class Environment : Instance
 		t.Basis = basis;
 		t = t.Scaled(Vector3.One);
 
-		PhysicsShapeQueryParameters3D query = new()
+		using BoxShape3D box = new() { Size = size }; // GSB: given back at once, as in Raycast
+		using PhysicsShapeQueryParameters3D query = new()
 		{
-			Shape = new BoxShape3D() { Size = size },
+			Shape = box,
 			Transform = t,
 			CollideWithAreas = true,
 			CollideWithBodies = true
@@ -488,16 +489,20 @@ public sealed partial class Environment : Instance
 	private Instance[] PerformOverlap(Instance[]? ignoreList, PhysicsShapeQueryParameters3D query)
 	{
 		PhysicsDirectSpaceState3D spaceState = Root.World3D.DirectSpaceState;
-		if (ignoreList != null)
+		Godot.Collections.Array<Rid>? exclude = ignoreList != null ? PhysicalsToArray(ignoreList) : null;
+		using Godot.Collections.Array? excludeOwner = exclude != null ? (Godot.Collections.Array)exclude : null; // GSB: given back at once, as in Raycast
+		if (exclude != null)
 		{
-			query.Exclude = PhysicalsToArray(ignoreList);
+			query.Exclude = exclude;
 		}
 
 		Godot.Collections.Array<Godot.Collections.Dictionary> results = spaceState.IntersectShape(query, MaxOverlaps);
+		using Godot.Collections.Array resultsOwner = (Godot.Collections.Array)results;
 		HashSet<Instance> intersects = [];
 
-		foreach (Godot.Collections.Dictionary result in results)
+		foreach (Godot.Collections.Dictionary found in results)
 		{
+			using Godot.Collections.Dictionary result = found;
 			Node collider = (Node)(GodotObject)result["collider"];
 			Instance? i = ColliderToInstance(collider);
 

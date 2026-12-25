@@ -19,6 +19,7 @@ public partial class LoadingGuy : Control
 		_pt.Position = new(0, 0, -10);
 		_pt.Rotation = new(0, 90, 0);
 		_pt.PlayRun();
+		GoScriptBuild.Graphics.LoadingGuyFit.Fit(GetNode<Camera3D>("SubViewport/Camera3D"), _pt.GDNode3D); // GSB: whole character in view
 	}
 
 	public override void _ExitTree()

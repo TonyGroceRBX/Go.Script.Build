@@ -386,19 +386,20 @@ public sealed partial class NetworkPropSync : Instance
 		RpcId(toPeerId, nameof(NetRecvPropUpdateBatch), netID, SerializeUtils.Serialize(propData));
 	}
 
-	public void BroadcastPropUpdateToServer(NetworkedObject netObj, PropSyncProp prop, object? propValue, bool unreliable)
+	/// <summary>False when it was not sent.</summary>
+	public bool BroadcastPropUpdateToServer(NetworkedObject netObj, PropSyncProp prop, object? propValue, bool unreliable)
 	{
-		if (!netObj.IsNetworkReady) return;
-		if (!netObj.Root.IsLoaded) return;
+		if (!netObj.IsNetworkReady) return false;
+		if (!netObj.Root.IsLoaded) return false;
 
-		if (!CheckPropHasAuthority(prop, netObj, NetService.LocalPeerID)) return;
+		if (!CheckPropHasAuthority(prop, netObj, NetService.LocalPeerID)) return false;
 
 		if (propValue is NetworkedObject nobj)
 		{
 			propValue = nobj.GetObjectRef();
 			if (propValue == null)
 			{
-				return;
+				return false;
 			}
 		}
 		string netID = netObj.NetworkedObjectID;
@@ -412,6 +413,7 @@ public sealed partial class NetworkPropSync : Instance
 		{
 			RpcId(1, nameof(NetRecvPropUpdateToServer), netID, (ushort)prop.Index, data);
 		}
+		return true;
 	}
 
 	[NetRpc(AuthorityMode.Any, TransferMode = TransferMode.Reliable)]

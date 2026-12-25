@@ -1097,10 +1097,15 @@ public partial class NetworkedObject : IScriptObject
 		if (!ShouldBroadcastPropChange(propertyName, entry.HasSyncVar, entry.AllowAuthorWrite, entry.ServerOnly, entry.Unreliable, current, out bool broadcastUnreliable))
 			return;
 
+		bool sent = true;
 		if (Root.Network.IsServer)
 			Root.Network.PropSync.BroadcastPropUpdate(this, entry, current, broadcastUnreliable);
 		else
-			Root.Network.PropSync.BroadcastPropUpdateToServer(this, entry, current, broadcastUnreliable);
+			sent = Root.Network.PropSync.BroadcastPropUpdateToServer(this, entry, current, broadcastUnreliable);
+
+		// Remember a value only once it was really sent. A value set before this computer was in charge of
+		// the object would otherwise count as sent and never reach the server until it changed again.
+		if (sent) (_lastSyncedValues ??= [])[propertyName] = current;
 	}
 
 	private bool ShouldBroadcastPropChange(string propertyName, bool hasSyncVar, bool allowAuthorWrite, bool serverOnly, bool unreliableFlag,
@@ -1119,8 +1124,6 @@ public partial class NetworkedObject : IScriptObject
 		{
 			if ((lastValue == null && current == null) || (lastValue != null && lastValue.Equals(current))) { return false; }
 		}
-
-		(_lastSyncedValues ??= [])[propertyName] = current;
 
 		if (!shouldBroadcast) return false;
 
@@ -1206,6 +1209,17 @@ public partial class NetworkedObject : IScriptObject
 		};
 	}
 
+	/// <summary>
+	/// The object an arriving one stands for, if this computer already has it: the one with the same
+	/// network ID, else a local child of that name the server has not claimed yet (Camera, SunLight).
+	/// Never a child that is another network object, or two objects with one name become one.
+	/// </summary>
+	internal static NetworkedObject? PickExisting(NetworkedObject? sameID, NetworkedObject? sameName, string networkID)
+	{
+		if (sameID != null) return sameID;
+		return sameName != null && (!sameName.ExistInNetwork || sameName.NetworkedObjectID == networkID) ? sameName : null;
+	}
+
 	internal void RecvReplicate(NetReplicateData data)
 	{
 		string objName = data.Name;
@@ -1223,6 +1237,7 @@ public partial class NetworkedObject : IScriptObject
 		{
 			existingObj = FindNonInstanceChild(objName);
 		}
+		existingObj = PickExisting(Root?.GetNetObjectFromID(data.NetworkID), existingObj, data.NetworkID);
 
 		if (existingObj != null)
 		{
@@ -1317,8 +1332,13 @@ public partial class NetworkedObject : IScriptObject
 	internal NetworkedObject[] GetReplicateDescendants()
 	{
 		List<NetworkedObject> instances = [];
+		AddReplicateDescendants(instances);
+		return [.. instances];
+	}
 
-		if (!ShouldReplicateChild) return [];
+	private void AddReplicateDescendants(List<NetworkedObject> instances)
+	{
+		if (!ShouldReplicateChild) return;
 
 		if (_nonInstanceChildren != null) instances.AddRange(_nonInstanceChildren);
 
@@ -1328,11 +1348,9 @@ public partial class NetworkedObject : IScriptObject
 			{
 				instances.Add(child);
 				// Recursively add descendants
-				instances.AddRange(child.GetReplicateDescendants());
+				child.AddReplicateDescendants(instances);
 			}
 		}
-
-		return [.. instances];
 	}
 
 	internal NetworkedObject[] GetNetworkedChildren()
@@ -1674,6 +1692,7 @@ public partial class NetworkedObject : IScriptObject
 				Root.Network.PropSync.BroadcastBatchedProps();
 			}
 			Root.Network.NetInstance.BroadcastMessage(msg, entry.TransferMode, entry.TransferChannel);
+			if (GoScriptBuild.Diagnostics.RpcTally.On) GoScriptBuild.Diagnostics.RpcTally.Add(methodName, msg.Length, Root.Players?.GetPlayers().Length ?? 0); // GSB: what a server sends most of
 		}
 		else
 		{
@@ -1711,6 +1730,7 @@ public partial class NetworkedObject : IScriptObject
 		{
 			GSB.Print($"RPCID {id} {methodName} ({msg.Length.Bytes().Kilobytes}kb) ({args?.Length ?? 0} args)");
 		}
+		if (GoScriptBuild.Diagnostics.RpcTally.On && Root.Network.IsServer) GoScriptBuild.Diagnostics.RpcTally.Add(methodName, msg.Length, 1); // GSB
 		if (Root.Network.IsServer && entry.TransferMode == TransferMode.Reliable && entry.TransferChannel == 0)
 		{
 			Root.Network.PropSync.BroadcastBatchedProps();

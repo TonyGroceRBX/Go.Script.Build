@@ -6,6 +6,7 @@ using Godot;
 using GoScriptBuild.Datamodel;
 using GoScriptBuild.Shared;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace GoScriptBuild.Client;
 
@@ -542,6 +543,7 @@ public partial class DatamodelBridge : Node3D
 	{
 		if (part.IsHidden || part.IsInTemporary) return false;
 		if (Part.IsInvisible(part)) return false; // GSB: Transparency 1 draws nothing (it still collides)
+		if (GoScriptBuild.Viewing.ContentTags.LeftOut(part)) return false; // GSB: marked "content:blood"/"content:gore" and not for this screen (proprietary)
 		if (!IsInstanceValid(part.GDNode3D) || !part.GDNode3D.IsInsideTree()) return false;
 		if (part.IsDeleted) return false;
 		return true;
@@ -609,33 +611,8 @@ public partial class DatamodelBridge : Node3D
 			return;
 		}
 
-		Vector3[] boxVertices = _boxOccluder.GetVertices();
-		int[] boxIndices = _boxOccluder.GetIndices();
-		List<Vector3> vertices = [];
-		List<int> indices = [];
-
-		foreach (Part part in chunk.Parts)
-		{
-			Transform3D transform = part.GetGlobalTransform();
-
-			foreach (int index in boxIndices)
-			{
-				indices.Add(vertices.Count + index);
-			}
-
-			foreach (Vector3 vertex in boxVertices)
-			{
-				vertices.Add(transform * vertex);
-			}
-		}
-
-		if (!chunk.Occluder.IsValid)
-		{
-			chunk.Occluder = RenderingServer.OccluderCreate();
-			chunk.Instance = RenderingServer.InstanceCreate2(chunk.Occluder, chunk.Scenario);
-		}
-
-		RenderingServer.OccluderSetMesh(chunk.Occluder, [.. vertices], [.. indices]);
+		// GSB: in pieces, because one big occluder can freeze Godot for good (see OccluderPieces)
+		chunk.Pieces.Set(chunk.Scenario, [.. chunk.Parts.Select(part => part.GetGlobalTransform())], _boxOccluder.GetVertices(), _boxOccluder.GetIndices());
 	}
 
 	private class PartHandle
@@ -669,14 +646,9 @@ public partial class DatamodelBridge : Node3D
 	{
 		public Vector3I Coord;
 		public Rid Scenario;
-		public Rid Occluder;
-		public Rid Instance;
+		public readonly GoScriptBuild.Graphics.OccluderPieces Pieces = new();
 		public HashSet<Part> Parts = new(ReferenceEqualityComparer.Instance);
 
-		public void Free()
-		{
-			if (Instance.IsValid) RenderingServer.FreeRid(Instance);
-			if (Occluder.IsValid) RenderingServer.FreeRid(Occluder);
-		}
+		public void Free() => Pieces.Free();
 	}
 }

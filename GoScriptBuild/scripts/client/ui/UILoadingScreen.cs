@@ -85,6 +85,7 @@ public partial class UILoadingScreen : Control
 	{
 		_entry.NetworkService.ClientReady += OnClientReady;
 		_entry.NetworkService.ClientWorldReady += OnWorldReady;
+		GoScriptBuild.Projects.WorldAssetsWait.Progress += (done, total) => { _statusProgressbar.MaxValue = total; _statusProgressbar.Value = done; SetStatusText($"Loading meshes and pictures: {done} of {total}"); }; // GSB
 		_entry.NetworkService.ReplicateSync.InstanceLoadedProgress += InstanceLoadedProgress;
 		_entry.NetworkService.ClientConnectedToServer += OnClientConnectedToServer;
 		_entry.TargetServerReady += OnServerReady;

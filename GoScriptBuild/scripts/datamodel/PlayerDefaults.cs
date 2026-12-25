@@ -29,6 +29,7 @@ public sealed partial class PlayerDefaults : HiddenBase
 	private bool _autoLoadAppearance;
 	private bool _loadAppearanceTools;
 	private Player.PlayerMovementModeEnum _movementMode;
+	private Enums.MovementChecksEnum _movementChecks;
 	private CharacterModel? _characterTemplate;
 
 	[Editable, ScriptProperty]
@@ -260,6 +261,18 @@ public sealed partial class PlayerDefaults : HiddenBase
 		}
 	}
 
+	/// <summary>How closely the server checks the speed players' computers report (GSB). Off by default: a world whose client scripts move the player themselves would break.</summary>
+	[Editable, ScriptProperty]
+	public Enums.MovementChecksEnum MovementChecks
+	{
+		get => _movementChecks;
+		set
+		{
+			_movementChecks = value;
+			OnPropertyChanged();
+		}
+	}
+
 	public Inventory? Inventory => FindChild<Inventory>("Inventory")!;
 
 	public override void Init()
@@ -289,5 +302,6 @@ public sealed partial class PlayerDefaults : HiddenBase
 		AutoLoadAppearance = true;
 		LoadAppearanceTools = true;
 		MovementMode = Player.PlayerMovementModeEnum.Default;
+		MovementChecks = Enums.MovementChecksEnum.Off;
 	}
 }

@@ -15,6 +15,27 @@ public sealed partial class SettingsSectionPage : VBoxContainer
 		SizeFlagsVertical = SizeFlags.ExpandFill;
 		AddThemeConstantOverride("separation", 12);
 
+		Build();
+		if (SectionKey == "general") GoScriptBuild.Viewing.ViewerContent.Changed += Rebuild; // GSB: the blood and gore rows come and go with the account
+		base._Ready();
+	}
+
+	public override void _ExitTree()
+	{
+		GoScriptBuild.Viewing.ViewerContent.Changed -= Rebuild;
+		base._ExitTree();
+	}
+
+	// GSB: which rows a page has can change while it is open (signing in or out).
+	private void Rebuild() => Callable.From(() =>
+	{
+		if (!IsInsideTree()) return;
+		foreach (Node child in GetChildren()) { RemoveChild(child); child.QueueFree(); }
+		Build();
+	}).CallDeferred();
+
+	private void Build()
+	{
 		var defs = ClientSettingsRegistry.Definitions.Values.Where(x => x.SectionKey == SectionKey).ToArray();
 
 		foreach (var def in defs)
@@ -43,7 +64,5 @@ public sealed partial class SettingsSectionPage : VBoxContainer
 			AddChild(new HSeparator());
 			AddChild(GD.Load<PackedScene>("res://scenes/shared/settings/licenses_row.tscn").Instantiate<UIViewLicensesRow>());
 		}
-
-		base._Ready();
 	}
 }

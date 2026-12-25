@@ -51,6 +51,8 @@ public sealed partial class ClientEntry : Node3D
 	public bool IsServerAccountSession { get; private set; }
 
 	public int TestUserID = 1144;
+	/// <summary>GSB: leave a game that asks for a login instead of showing the question.</summary>
+	public bool GuestOnly { get; private set; }
 	public int TestClientCount = 0;
 	public bool TestModeReady = false;
 
@@ -107,7 +109,7 @@ public sealed partial class ClientEntry : Node3D
 		string? joinTicket = data?.JoinTicket;
 		string? deeplinkAddress = joinTicket == null ? null : data?.ConnectAddress;
 		int deeplinkPort = data?.ConnectPort ?? 0;
-		int deeplinkPlaceId = 0;
+		int deeplinkPlaceId = data?.PlaceId ?? 0;
 		if (data == null && deeplinkUri != null)
 		{
 			var parsed = Globals.ParseDeeplink(deeplinkUri);
@@ -157,6 +159,12 @@ public sealed partial class ClientEntry : Node3D
 			connectAddress = deeplinkAddress;
 			portStr = deeplinkPort.ToString();
 			lanJoinAddress = deeplinkAddress; // reuse the direct-connect path (no site-hosted world)
+		}
+		if (data is { WifiGuest: true, ConnectAddress: { } wifiAddress })
+		{
+			// GSB: the phone app's "Play on this Wi-Fi": a plain LAN join
+			lanJoinAddress = wifiAddress;
+			GuestOnly = true;
 		}
 		nPlrStr ??= "1";
 
@@ -307,6 +315,7 @@ public sealed partial class ClientEntry : Node3D
 
 		// Use init flow in case it can be stopped by Rendering device switcher
 		settings.Init();
+		if (!Globals.IsHeadless) GoScriptBuild.Viewing.ViewerContentSite.Start(settings); // GSB: blood and gore by the account
 
 		AssetLoader.Singleton.MaxConcurrentRequests = ClientSettingsService.Instance.Get<int>(SharedSettingKeys.Advanced.AssetQueue);
 
@@ -531,9 +540,10 @@ public sealed partial class ClientEntry : Node3D
 							throw new ArgumentException("-place-id must be a positive website listing ID.");
 						if (networkService.LocalAccountMode || !string.IsNullOrEmpty(networkService.ServerAccountEndpoint))
 							throw new InvalidOperationException("Listed servers require website join tickets, not server-local accounts.");
-						string? ownerToken = System.Environment.GetEnvironmentVariable("GSB_SITE_TOKEN") ?? token ?? SiteAccount.Token;
+						// GSB: a server key speaks for one world only, so a rented machine needs no sign-in.
+						string? ownerToken = GameServerCredentials.ReadServerKey(System.Environment.GetEnvironmentVariable("GSB_SERVER_KEY")) ?? System.Environment.GetEnvironmentVariable("GSB_SITE_TOKEN") ?? token ?? SiteAccount.Token;
 						if (string.IsNullOrWhiteSpace(ownerToken))
-							throw new InvalidOperationException("A published server requires its owner's sign-in or GSB_SITE_TOKEN.");
+							throw new InvalidOperationException("A published server requires a server key (GSB_SERVER_KEY) or its owner's sign-in.");
 						Root.WorldID = sitePlaceId;
 						GoScriptBuild.Utils.GoScriptBuildAPI.SetAuthToken(ownerToken);
 						// Achievements, purchase checks, friends, chat log and datastores speak for this world.
@@ -542,6 +552,7 @@ public sealed partial class ClientEntry : Node3D
 					}
 					GSB.Print("Starting local server on " + port);
 					networkService.CreateServer(port);
+					GoScriptBuild.Hosting.ServerStop.Watch(networkService); // GSB: saves progress when the machine stops the server
 					if (cmdargs.ContainsKey("upnp")) GoScriptBuild.Hosting.RouterPort.Open(this, port); // GSB: router port while the server runs
 					if (lanHost)
 					{
@@ -609,7 +620,9 @@ public sealed partial class ClientEntry : Node3D
 				// world, so the title, icon, achievements and game.GameID can use it.
 				if (joinTicket != null && deeplinkPlaceId > 0) Root.WorldID = deeplinkPlaceId;
 				networkService.JoinTicket = joinTicket;
-				if (joinTicket != null && deeplinkPlaceId > 0) GoScriptBuild.Hosting.ListedJoin.ConnectNearby(connectAddress, port, deeplinkPlaceId, a => networkService.CreateClient(a, port));
+				if (joinTicket != null && deeplinkPlaceId > 0) GoScriptBuild.Hosting.ListedJoin.ConnectNearby(connectAddress, port, deeplinkPlaceId, 
+					(a, certificate) => { networkService.ServerCertificate = certificate; networkService.CreateClient(a, port); },
+					reason => networkService.DisconnectSelf(reason, NetworkService.DisconnectionCodeEnum.ConnectionFailure));
 				else networkService.CreateClient(connectAddress, port);
 			}
 			else
@@ -1011,6 +1024,7 @@ public sealed partial class ClientEntry : Node3D
 			args.AddRange(["--path", ProjectSettings.GlobalizePath("res://")]);
 		}
 		args.AddRange(["--windowed", "--log-file", logFilePath, "-network", "client", "-id", plrID.ToString(), "-ltchild", "-port", port.ToString()]);
+		args.AddRange(GoScriptBuild.Projects.LocalPackRead.ClientArgs()); // GSB: the game reads meshes from the test pack
 		if (lanSession)
 		{
 			args.AddRange(["-lan-join", "127.0.0.1"]);
@@ -1060,6 +1074,8 @@ public sealed partial class ClientEntry : Node3D
 		public string? ConnectAddress;
 		public int? ConnectPort;
 		public string? JoinTicket;
+		public int? PlaceId; // the website world JoinTicket is for
+		public bool WifiGuest; // GSB: join a LAN game as a guest, never with an account
 		public int? TestUserID;
 		public bool? TestIsServer;
 		public string? TestWorldPath;

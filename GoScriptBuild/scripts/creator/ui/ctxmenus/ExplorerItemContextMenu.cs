@@ -70,6 +70,7 @@ public partial class ExplorerItemContextMenu : ContextMenu
 			// TODO: Implement Open Documentation
 			//AddIconItem("book", "Open Documentation", 59);
 		}
+		if (GoScriptBuild.Looks.UseAsLook.Fits(Targets)) AddIconItem("shirt", "Use as player look", 65);
 		AddSeparator();
 		AddIconItem("lock", "Lock/Unlock", 61);
 		if (Target is ServerScript)
@@ -196,6 +197,11 @@ public partial class ExplorerItemContextMenu : ContextMenu
 						}
 					}
 					context.History.ToggleLockedDynamics([.. dyns]);
+					break;
+				}
+			case 65: // Use as player look
+				{
+					GoScriptBuild.Looks.UseAsLook.Run(targets, context.History);
 					break;
 				}
 			case 71: // Install as addon

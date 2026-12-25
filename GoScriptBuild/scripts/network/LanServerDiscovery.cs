@@ -229,7 +229,8 @@ public sealed class LanServerDiscoveryHost : IDisposable
 		byte[] probe = Encoding.UTF8.GetBytes(Probe);
 		foreach (IPAddress broadcast in GetBroadcastAddresses())
 		{
-			await client.SendAsync(probe, new IPEndPoint(broadcast, DiscoveryPort));
+			try { await client.SendAsync(probe, new IPEndPoint(broadcast, DiscoveryPort)); }
+			catch (SocketException) { } // a connection without broadcasts, such as a phone's mobile data: the others are still asked
 		}
 
 		List<LanServerInfo> servers = [];

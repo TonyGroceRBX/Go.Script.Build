@@ -63,6 +63,9 @@ public partial class UILeaderboardUserItem : Button
 		};
 		_statsBox.AddChild(l);
 		_statToLabel[stat] = l;
+		// GSB: with four stats there was no room left for the name, only "..."
+		_usernameLabel.CustomMinimumSize = new(100, 0);
+		CustomMinimumSize = new(_statsBox.GetParent<Control>().GetCombinedMinimumSize().X, CustomMinimumSize.Y);
 		UpdateStat(stat);
 	}
 

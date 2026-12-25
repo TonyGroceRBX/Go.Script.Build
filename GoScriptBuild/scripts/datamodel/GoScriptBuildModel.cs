@@ -78,8 +78,10 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 	internal AnimationPlayer AnimPlayer = null!;
 	internal AnimationTree AnimTree = null!;
 	private VisibleOnScreenNotifier3D? _screenNotifier;
+	private static readonly bool _logAnimation = System.Environment.GetEnvironmentVariable("GSB_ANIM_LOG") == "1"; // a line a second for each walking character: only when asked for
 	private bool _isOnScreen;
-	private double _skippedAnimTime;
+	private GoScriptBuild.Pacing.BodyPace? _pace;
+	internal GoScriptBuild.Pacing.BodyPace? Pace => _pace;
 
 	private AnimationPlayer? _glbAnimPlayer;
 	private bool _isSitting;
@@ -809,6 +811,7 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 	{
 		Pivot?.Scale = newSize;
 		CollisionPivot?.Scale = newSize;
+		if (Parent is Player { Stance: not Enums.PlayerStanceEnum.Stand } low) GoScriptBuild.Stancing.Stances.ShapeBody(low); // GSB
 		base.OnNodeSizeChanged(newSize);
 	}
 
@@ -822,14 +825,8 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 			UpdateClothMaterials();
 		}
 
-		if (_screenNotifier != null && (IsHidden || !_isOnScreen))
-		{
-			_skippedAnimTime += delta;
-			return;
-		}
-
-		delta += Mathf.Min(_skippedAnimTime, 5.0);
-		_skippedAnimTime = 0;
+		// GSB: a character far away, off the screen or on a server is worked on less often, with the time that has passed since.
+		if (!(_pace ??= new()).Due(this, _glbAnimPlayer, _screenNotifier == null || !IsHidden && _isOnScreen, ref delta)) return;
 
 		// Auto-detect equipped tool from parent Player/NPC so pressing "1" in hotbar
 		// sets isHoldingTool without relying on external SetHoldingTool() calls.
@@ -981,7 +978,7 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 					bool voiceActive = _voiceCooldown > 0f;
 					bool chatRecent = _chatCooldown > 0f;
 
-					if (_isHoldingTool && !string.IsNullOrEmpty(_glbToolIdleClip))
+					if (_isHoldingTool && HeldPose?.Active != true && !string.IsNullOrEmpty(_glbToolIdleClip)) // GSB: HeldPose places the arms
 					{
 						targetClip = _glbToolIdleClip;
 					}
@@ -1012,6 +1009,7 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 			}
 
 			if (GoScriptBuild.Water.SwimAnimation.Drive(this, ref _glbCurrentClip, (float)delta)) targetClip = _glbCurrentClip; // swim clips (proprietary)
+			else if (!isJumping && GoScriptBuild.Stancing.Stances.Drive(this, ref _glbCurrentClip, horizVel)) targetClip = _glbCurrentClip; // GSB: crouching, crawling
 
 			// During hold timer, keep current clip playing (prevents Sprint <-> Idle twitch)
 			if (targetClip == null && _locomotionHoldTimer > 0f)
@@ -1034,7 +1032,7 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 			// Right-arm tool hold override: when holding tool and moving/airborne,
 			// Walk/Sprint/Jump animate legs/torso/left arm normally but right arm
 			// stays raised holding the tool (Fish Overhand Idle pose).
-			if (_isHoldingTool && Skeleton != null && _rightArmIdleRotations.Count > 0 &&
+			if (_isHoldingTool && HeldPose?.Active != true && Skeleton != null && _rightArmIdleRotations.Count > 0 &&
 				(speed >= 0.6f || !isGrounded))
 			{
 				foreach (var kvp in _rightArmIdleRotations)
@@ -1046,7 +1044,7 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 			}
 
 			// Throttled debug log once per second when moving to verify Sprint/Walk Backward triggers
-			if (speed > 0.5f)
+			if (_logAnimation && speed > 0.5f)
 			{
 				_debugLogTimer += (float)delta;
 				if (_debugLogTimer >= 1.0f)

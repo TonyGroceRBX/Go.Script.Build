@@ -29,6 +29,7 @@ public sealed partial class GraphicsSettingsApplier : Node
 
 	public void ApplyViewportSettings()
 	{
+		ApplySurfaces();
 		ApplyRenderScale();
 		ApplyMsaa();
 		ApplyScreenSpaceAA();
@@ -65,6 +66,9 @@ public sealed partial class GraphicsSettingsApplier : Node
 		{
 			switch (change.Key)
 			{
+				case SharedSettingKeys.Graphics.Preset:
+					ApplySurfaces();
+					break;
 				case SharedSettingKeys.Graphics.RenderScale:
 					ApplyRenderScale();
 					break;
@@ -102,6 +106,11 @@ public sealed partial class GraphicsSettingsApplier : Node
 	{
 		bool enabled = Settings!.Get<bool>(SharedSettingKeys.PostProcessing.NormalMaps) && SharedSettingsRegistry.IsSupported(SharedSettingKeys.PostProcessing.NormalMaps);
 		Globals.SetNormalMapsEnabled(enabled);
+	}
+
+	private void ApplySurfaces()
+	{
+		GoScriptBuild.Graphics.SurfaceDetail.SetPlain(Settings!.Get<GraphicsPreset>(SharedSettingKeys.Graphics.Preset) == GraphicsPreset.VeryLow); // GSB
 	}
 
 	private void ApplyRenderScale()
@@ -161,7 +170,7 @@ public sealed partial class GraphicsSettingsApplier : Node
 
 	private void ApplyMsaa()
 	{
-		MsaaOption msaa = Settings!.Get<MsaaOption>(SharedSettingKeys.Graphics.Msaa);
+		MsaaOption msaa = GoScriptBuild.Graphics.HardwareTier.EdgeSmoothing(Settings!.Get<MsaaOption>(SharedSettingKeys.Graphics.Msaa), Globals.IsMobileBuild); // GSB
 		Viewport viewport = GetRenderViewport();
 		viewport.Msaa3D = msaa switch
 		{

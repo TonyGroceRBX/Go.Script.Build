@@ -13,6 +13,9 @@ public static class ClientSettingKeys
 		public const string MicVolume = "general.mic_volume";
 		public const string PushToTalk = "general.push_to_talk";
 		public const string CameraSensitivity = "general.camera_sensitivity";
+		public const string TouchTest = "general.touch_test";
+		public const string ShowBlood = "general.show_blood"; // GSB
+		public const string ShowGore = "general.show_gore"; // GSB
 	}
 
 	public static class Chat
