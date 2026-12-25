@@ -256,7 +256,9 @@ public sealed partial class Globals : Node
 	{
 		if (_isExiting) return;
 		GodotProcess?.Invoke(delta);
+		long began = GoScriptBuild.Diagnostics.SlowSteps.Begin();
 		Dynamic.FlushTransformUpdates();
+		GoScriptBuild.Diagnostics.SlowSteps.End(began, "moving");
 		base._Process(delta);
 	}
 

@@ -130,6 +130,8 @@ public sealed partial class ClientEntry : Node3D
 		cmdargs.TryGetValue("address", out string? connectAddress);
 		cmdargs.TryGetValue("world", out string? worldPath);
 		cmdargs.TryGetValue("place-id", out string? sitePlaceIdStr);
+		if (cmdargs.TryGetValue("updates", out string? updatesFolder) && updatesFolder.Length > 0 && cmdargs.ContainsKey("lan-dedicated") && !string.IsNullOrWhiteSpace(worldPath))
+			worldPath = GoScriptBuild.Hosting.ServerUpdater.Choose(updatesFolder, worldPath); // GSB: the newest version this server fetched
 		cmdargs.TryGetValue("port", out string? portStr);
 		cmdargs.TryGetValue("id", out string? testUserID);
 		cmdargs.TryGetValue("solo", out string? soloPath);
@@ -426,6 +428,7 @@ public sealed partial class ClientEntry : Node3D
 
 			GSB.Print($"World loaded in {sw.ElapsedMilliseconds}ms");
 			GoScriptBuild.Diagnostics.PerfReport.MaybeStart(Root);
+			GoScriptBuild.Diagnostics.SlowSteps.Start();
 		}
 
 		if (IsSoloTest && !isSubWorld)
@@ -553,6 +556,7 @@ public sealed partial class ClientEntry : Node3D
 					GSB.Print("Starting local server on " + port);
 					networkService.CreateServer(port);
 					GoScriptBuild.Hosting.ServerStop.Watch(networkService); // GSB: saves progress when the machine stops the server
+					GoScriptBuild.Hosting.ServerUpdater.Start(networkService); // GSB: the Creator's Update server button
 					if (cmdargs.ContainsKey("upnp")) GoScriptBuild.Hosting.RouterPort.Open(this, port); // GSB: router port while the server runs
 					if (lanHost)
 					{

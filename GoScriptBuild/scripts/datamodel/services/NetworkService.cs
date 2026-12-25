@@ -759,7 +759,7 @@ public sealed partial class NetworkService : Instance
 
 		string platformName = Globals.ResolveCurrentPlatform();
 
-		byte[] pk = [];
+		byte[] pk = GoScriptBuild.Net.AppFit.Hello(); // GSB: the server refuses an app older than itself
 
 		if (IntegrityCheckLayer != null)
 		{
@@ -950,6 +950,12 @@ public sealed partial class NetworkService : Instance
 				DisconnectPeer(peerID, IntegrityFailureMessage, DisconnectionCodeEnum.IntegrityFail);
 				return;
 			}
+		}
+		else if (peerID != 1 && GoScriptBuild.Net.AppFit.Refuse(pk, Globals.AppVersion) is { } tooOld) // GSB
+		{
+			GSB.Print("Refused a player whose app is older than this server.");
+			DisconnectPeer(peerID, tooOld, DisconnectionCodeEnum.AuthFailure);
+			return;
 		}
 
 		if (networkMode != (int)NetworkMode)
@@ -1650,7 +1656,10 @@ public sealed partial class NetworkService : Instance
 		byte[]? fileBytes;
 		try
 		{
-			fileBytes = Root.IO.ReadBytesFromPath(normalized);
+			// GSB: the big ones are read beside the game, or everybody stands still while one player joins
+			fileBytes = IOService.MayRead(normalized) ? await GoScriptBuild.Projects.ProjectFileStore.ReadAside(Root, normalized) : null;
+			if (IsDeleted || NetInstance == null || _players.GetPlayerFromPeerID(peerID) == null) return;
+			fileBytes ??= Root.IO.ReadBytesFromPath(normalized);
 		}
 		catch (Exception ex)
 		{

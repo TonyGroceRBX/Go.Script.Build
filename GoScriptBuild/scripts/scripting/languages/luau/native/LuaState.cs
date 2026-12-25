@@ -203,6 +203,7 @@ public partial class LuaState : IDisposable
 		int loadResult = NativeBindings.luau_load(_state, "=" + name, compiled, compiled.Length, 0);
 		if (loadResult != 0)
 		{
+			GoScriptBuild.Hosting.ServerUpdater.ScriptBroken(name); // GSB: a new version of a world that does not load goes back
 			throw new LuaException("Error loading bytecode: " + ToString(-1));
 		}
 		Loaded = loadResult == 0;

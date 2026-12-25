@@ -841,6 +841,7 @@ public sealed partial class GoScriptBuildModel : CharacterModel
 		if (_locomotionHoldTimer > 0f)
 			_locomotionHoldTimer -= (float)delta;
 
+		if (AnimTree?.Active == true) // GSB: a tree that does not run has nothing to blend; asking it took a tenth of a server's time
 		foreach (KeyValuePair<string, float> kvp in _blendTargets)
 		{
 			string propName = kvp.Key;

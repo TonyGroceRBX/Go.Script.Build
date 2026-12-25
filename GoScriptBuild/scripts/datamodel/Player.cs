@@ -832,7 +832,7 @@ public sealed partial class Player : NPC
 			}
 		}
 
-		if (@event.IsActionPressed("toggle_freecam") && (IsAdmin || IsCreator))
+		if (@event.IsActionPressed("toggle_freecam") && (IsAdmin || IsCreator) && !CanCrouch) // GSB: Shift+C is crouching on the run where C crouches
 		{
 			if (Root.Environment.CurrentCamera?.Mode == Camera.CameraModeEnum.Free)
 			{

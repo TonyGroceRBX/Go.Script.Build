@@ -35,6 +35,8 @@ public sealed partial class IOService : Instance
 		TempFilePath = Path.GetFullPath(Path.Join(Path.GetTempPath(), PolyCreatorTempPath));
 	}
 
+	internal static bool MayRead(string path) => AllowedReadExtensions.Contains(path.GetExtension());
+
 	[ScriptMethod(Permissions = Scripting.ScriptPermissionFlags.IORead)]
 	public byte[]? ReadBytesFromPath(string path)
 	{

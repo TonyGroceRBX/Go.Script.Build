@@ -28,6 +28,13 @@ public static class SiteAccount
 	/// <summary>Raised after signing in or out. GSB.</summary>
 	public static event Action? SessionChanged;
 
+	/// <summary>
+	/// The player's website sign-in for requests to the website: the one this start was given, or else the saved one.
+	/// Do-Not-Break: a game joined from the website is given a ticket and no sign-in (so none can reach a game server).
+	/// Whatever asked only for the first told players who were signed in to sign in.
+	/// </summary>
+	public static string ForWebsite(string given) => !string.IsNullOrEmpty(given) ? given : IsSignedIn || Load() ? Token : "";
+
 	/// <summary>Loads the saved token. Returns true if one exists (it may have expired; use <see cref="VerifyAsync"/>).</summary>
 	public static bool Load()
 	{

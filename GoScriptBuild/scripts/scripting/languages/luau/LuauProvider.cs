@@ -708,7 +708,9 @@ public sealed partial class LuauProvider : IScriptLanguageProvider
 					break;
 				}
 
+				long began = GoScriptBuild.Diagnostics.SlowSteps.ScriptIn(); // GSB: a server's log says which script held it up
 				LuaStatus status = thread.Resume(from, narg, sameRun);
+				GoScriptBuild.Diagnostics.SlowSteps.ScriptOut(began, script.Name);
 
 				if (!script.ShouldContinue) return;
 
@@ -756,6 +758,7 @@ public sealed partial class LuauProvider : IScriptLanguageProvider
 			if (isMainThread)
 			{
 				script.LuauMainThread = null;
+				GoScriptBuild.Hosting.ServerUpdater.ScriptBroken(script.LuaPath); // GSB: a new version whose script stops with an error goes back
 			}
 
 			if (throwError)

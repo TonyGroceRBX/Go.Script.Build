@@ -677,11 +677,19 @@ public partial class NPC : Physical
 		return v.Slide(axis) + value * axis;
 	}
 
+	/// <summary>A character this near its target (studs) no longer turns toward it.</summary>
+	public const float ArrivedWithin = 0.25f;
+
+	/// <summary>How fast to walk toward a target so that this step does not go past it. Public for tests.</summary>
+	public static float ArrivalSpeed(float walkSpeed, float distance, float delta) =>
+		delta > 0f && float.IsFinite(distance) ? Math.Min(walkSpeed, distance / delta) : walkSpeed;
+
 	public override void PhysicsProcess(double delta)
 	{
 		base.PhysicsProcess(delta);
 
 		if (Root == null || IsDeleted) return;
+		GoScriptBuild.Weapons.ShotView.Record(this); // GSB: a shot meets a character where the shooter saw it
 		if (Anchored || IsHidden) return;
 		if (!Root.IsLoaded) return;
 
@@ -792,16 +800,19 @@ public partial class NPC : Physical
 
 			if (walkTarget.HasValue)
 			{
-				Vector3 dir = (walkTarget.Value - GetGlobalPosition()).Slide(Vertical).Normalized();
-				CharacterVelocity = (dir * WalkSpeed).Slide(Vertical) + CharacterVelocity.Project(Vertical);
+				Vector3 way = (walkTarget.Value - GetGlobalPosition()).Slide(Vertical);
+				Vector3 dir = way.Normalized();
+				float distanceToTarget = way.Length();
+				// GSB: the last step ends at the target. Do-Not-Break: at full speed a character that was there went past it, turned
+				// round and came back, over and over, until a script gave it another target.
+				float speed = _navAgent == null ? ArrivalSpeed(WalkSpeed, distanceToTarget, (float)delta) : WalkSpeed;
+				CharacterVelocity = (dir * speed).Slide(Vertical) + CharacterVelocity.Project(Vertical);
 				// Apply rotation by move direction
 				Vector3 a = new Quaternion(Up, Vertical) * Forward;
 				float angle = Mathf.Asin(Mathf.Clamp(a.Cross(dir).Dot(Vertical), -1, 1));
 				if (a.Dot(dir) < 0) angle = Mathf.Pi - angle;
 				if (angle > Mathf.Pi) angle -= Mathf.Tau;
-				Quaternion = new Quaternion(Vertical, angle * MathUtils.ExpDecay((float)delta, BodyRotateLerp)) * Quaternion;
-
-				float distanceToTarget = GetGlobalPosition().DistanceTo(walkTarget.Value);
+				if (distanceToTarget > ArrivedWithin) Quaternion = new Quaternion(Vertical, angle * MathUtils.ExpDecay((float)delta, BodyRotateLerp)) * Quaternion;
 
 				if (distanceToTarget > 0.5f)
 				{

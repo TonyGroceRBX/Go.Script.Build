@@ -1840,7 +1840,9 @@ public partial class NetworkedObject : IScriptObject
 		if (IsDeleted) return;
 		try
 		{
+			long began = GoScriptBuild.Diagnostics.SlowSteps.Begin(); // GSB: a server's log says what held it up
 			Process(delta);
+			GoScriptBuild.Diagnostics.SlowSteps.End(began, GetType().Name);
 		}
 		catch (Exception ex)
 		{
@@ -1853,7 +1855,9 @@ public partial class NetworkedObject : IScriptObject
 		if (IsDeleted) return;
 		try
 		{
+			long began = GoScriptBuild.Diagnostics.SlowSteps.Begin();
 			PhysicsProcess(delta);
+			GoScriptBuild.Diagnostics.SlowSteps.End(began, GetType().Name);
 		}
 		catch (Exception ex)
 		{
